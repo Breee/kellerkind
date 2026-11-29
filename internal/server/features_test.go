@@ -6,6 +6,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/pquerna/otp/totp"
 )
 
 func TestHealthLocaleAndAccountLocaleFlow(t *testing.T) {
@@ -83,5 +86,41 @@ func TestBarcodeLookupRoute(t *testing.T) {
 	missing := call(t, admin, http.MethodGet, url+"4006040197219", nil, nil)
 	if missing.status != http.StatusNotFound || missing.json["error"] != "not_found" {
 		t.Fatalf("unknown code: %d %v", missing.status, missing.json)
+	}
+}
+
+func TestTOTPDisableOverHTTP(t *testing.T) {
+	h := newHarness(t, "admin", "")
+	admin := h.admin(t)
+	begin := call(t, admin, http.MethodPost, h.ts.URL+"/api/me/totp", nil, nil)
+	if begin.status != http.StatusOK || begin.json["secret"] == nil {
+		t.Fatalf("begin: %d %v", begin.status, begin.json)
+	}
+	secret := begin.json["secret"].(string)
+	code, err := totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirm := call(t, admin, http.MethodPost, h.ts.URL+"/api/me/totp/confirm",
+		map[string]string{"code": code}, nil)
+	if confirm.status != http.StatusOK || len(confirm.json["recovery_codes"].([]any)) != 8 {
+		t.Fatalf("confirm: %d %v", confirm.status, confirm.json)
+	}
+	enabled := call(t, admin, http.MethodGet, h.ts.URL+"/api/me", nil, nil)
+	if enabled.json["has_totp"] != true {
+		t.Fatalf("not enabled: %v", enabled.json)
+	}
+	code, err = totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	disabled := call(t, admin, http.MethodPost, h.ts.URL+"/api/me/totp/disable",
+		map[string]string{"code": code}, nil)
+	if disabled.status != http.StatusNoContent {
+		t.Fatalf("disable: %d %v", disabled.status, disabled.json)
+	}
+	after := call(t, admin, http.MethodGet, h.ts.URL+"/api/me", nil, nil)
+	if after.json["has_totp"] != false {
+		t.Fatalf("still enabled: %v", after.json)
 	}
 }

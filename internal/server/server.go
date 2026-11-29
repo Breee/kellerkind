@@ -118,6 +118,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "version": version.Version, "default_locale": locale,
+			"passkeys_available": passkeys.Available(),
 		})
 	})
 	r.Get("/manifest.webmanifest", middleware.NoCache(manifestHandler()))

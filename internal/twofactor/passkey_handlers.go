@@ -49,9 +49,23 @@ func setupLinkGone(w http.ResponseWriter) {
 	httpx.Conflict(w, "This setup link is invalid, expired or already used.")
 }
 
+// available refuses every passkey route with a documented, stable error when
+// BASE_URL has an IP host and WebAuthn could not be configured.
+func (h *PasskeyHandler) available(w http.ResponseWriter) bool {
+	if h.passkeys.Available() {
+		return true
+	}
+	httpx.WriteError(w, http.StatusConflict, httpx.CodeInvalid,
+		"Passkeys need a host name; set BASE_URL to a domain or localhost.")
+	return false
+}
+
 // HandleSetupBegin starts a resident-key, user-verified credential creation
 // for a valid setup link.
 func (h *PasskeyHandler) HandleSetupBegin(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	user, err := h.users.SetupUser(r.Context(), chi.URLParam(r, "token"))
 	if errors.Is(err, users.ErrNotFound) {
 		setupLinkGone(w)
@@ -76,6 +90,9 @@ func (h *PasskeyHandler) HandleSetupBegin(w http.ResponseWriter, r *http.Request
 // HandleSetupFinish stores the credential and consumes the setup link in one
 // transaction, then signs the user in.
 func (h *PasskeyHandler) HandleSetupFinish(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	token := chi.URLParam(r, "token")
 	user, err := h.users.SetupUser(r.Context(), token)
 	if errors.Is(err, users.ErrNotFound) {
@@ -138,6 +155,9 @@ func (h *PasskeyHandler) HandleSetupFinish(w http.ResponseWriter, r *http.Reques
 
 // HandleLoginBegin starts a usernameless, discoverable assertion.
 func (h *PasskeyHandler) HandleLoginBegin(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	options, id, err := h.passkeys.BeginDiscoverableLogin()
 	if err != nil {
 		httpx.Internal(w, err)
@@ -149,6 +169,9 @@ func (h *PasskeyHandler) HandleLoginBegin(w http.ResponseWriter, r *http.Request
 // HandleLoginFinish verifies the assertion and signs in. A passkey login is a
 // complete two-factor sign-in, so it never asks for TOTP.
 func (h *PasskeyHandler) HandleLoginFinish(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	ipKey := auth.IPKey(middleware.ClientIP(r, h.trustProxy))
 	if h.auth.CheckLockout(w, r, ipKey) {
 		return
@@ -182,6 +205,9 @@ func (h *PasskeyHandler) HandleLoginFinish(w http.ResponseWriter, r *http.Reques
 
 // HandleAddBegin starts credential creation for the signed-in user.
 func (h *PasskeyHandler) HandleAddBegin(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	identity, ok := auth.IdentityFrom(r.Context())
 	if !ok {
 		httpx.Unauthorized(w)
@@ -201,6 +227,9 @@ func (h *PasskeyHandler) HandleAddBegin(w http.ResponseWriter, r *http.Request) 
 
 // HandleAddFinish adds a passkey to the signed-in account.
 func (h *PasskeyHandler) HandleAddFinish(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	identity, ok := auth.IdentityFrom(r.Context())
 	if !ok {
 		httpx.Unauthorized(w)
@@ -230,6 +259,9 @@ func (h *PasskeyHandler) HandleAddFinish(w http.ResponseWriter, r *http.Request)
 
 // HandleList returns the signed-in user's passkeys.
 func (h *PasskeyHandler) HandleList(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	identity, ok := auth.IdentityFrom(r.Context())
 	if !ok {
 		httpx.Unauthorized(w)
@@ -245,6 +277,9 @@ func (h *PasskeyHandler) HandleList(w http.ResponseWriter, r *http.Request) {
 
 // HandleDelete removes one passkey, but never the last sign-in method.
 func (h *PasskeyHandler) HandleDelete(w http.ResponseWriter, r *http.Request) {
+	if !h.available(w) {
+		return
+	}
 	identity, ok := auth.IdentityFrom(r.Context())
 	if !ok {
 		httpx.Unauthorized(w)

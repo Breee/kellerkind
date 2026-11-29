@@ -293,7 +293,8 @@ func TestLoginAndMe(t *testing.T) {
 	got := call(t, client, http.MethodGet, h.ts.URL+"/api/me", nil, nil)
 	if got.status != 200 || got.json["authenticated"] != true || got.json["username"] != "admin" ||
 		got.json["role"] != "admin" || got.json["locale"] != "de" || got.json["has_totp"] != false ||
-		got.json["has_passkey"] != false || got.json["two_factor_setup_required"] != false {
+		got.json["has_passkey"] != false || got.json["has_password"] != true ||
+		got.json["passkeys_available"] != true || got.json["two_factor_setup_required"] != false {
 		t.Fatalf("me: %d %v", got.status, got.json)
 	}
 	if _, ok := got.json["permissions"]; !ok {
@@ -421,13 +422,13 @@ func TestLastAdminRules(t *testing.T) {
 	me := call(t, admin, http.MethodGet, h.ts.URL+"/api/me", nil, nil)
 	id := me.json["id"].(string)
 	root := h.ts.URL + "/api/users/" + id
-	if got := call(t, admin, http.MethodDelete, root, nil, nil); got.status != 409 {
+	if got := call(t, admin, http.MethodDelete, root, nil, nil); got.status != 409 || got.json["error"] != "conflict" {
 		t.Fatalf("delete last admin: %d %v", got.status, got.json)
 	}
-	if got := call(t, admin, http.MethodPut, root+"/active", map[string]bool{"active": false}, nil); got.status != 409 {
+	if got := call(t, admin, http.MethodPut, root+"/active", map[string]bool{"active": false}, nil); got.status != 409 || got.json["error"] != "conflict" {
 		t.Fatalf("deactivate last admin: %d %v", got.status, got.json)
 	}
-	if got := call(t, admin, http.MethodPut, root+"/role", map[string]string{"role": "member"}, nil); got.status != 409 {
+	if got := call(t, admin, http.MethodPut, root+"/role", map[string]string{"role": "member"}, nil); got.status != 409 || got.json["error"] != "conflict" {
 		t.Fatalf("demote last admin: %d %v", got.status, got.json)
 	}
 	created := call(t, admin, http.MethodPost, h.ts.URL+"/api/users", map[string]any{
@@ -517,6 +518,14 @@ func TestTotpEnrollAndLogin(t *testing.T) {
 func TestRequireTwoFactorGate(t *testing.T) {
 	h := newHarness(t, "admin", "admin")
 	client := h.admin(t)
+	// Password alone is not enough: TOTP is the only second step, and it is
+	// not configured yet. The passkey route is a separate full login.
+	passwordOnly := call(t, newClient(t), http.MethodPost, h.ts.URL+"/api/login", map[string]string{
+		"username": "admin", "password": "correct-horse-battery",
+	}, nil)
+	if passwordOnly.status != http.StatusUnauthorized || passwordOnly.json["error"] != "totp_required" {
+		t.Fatalf("password bypassed required second factor: %d %v", passwordOnly.status, passwordOnly.json)
+	}
 	me := call(t, client, http.MethodGet, h.ts.URL+"/api/me", nil, nil)
 	if me.json["two_factor_setup_required"] != true {
 		t.Fatalf("gate flag: %v", me.json)

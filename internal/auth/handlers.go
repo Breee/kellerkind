@@ -40,18 +40,21 @@ type identityResponse struct {
 	Role                   string   `json:"role,omitempty"`
 	Locale                 string   `json:"locale,omitempty"`
 	Permissions            []string `json:"permissions"`
+	HasPassword            bool     `json:"has_password"`
 	HasTOTP                bool     `json:"has_totp"`
 	HasPasskey             bool     `json:"has_passkey"`
+	PasskeysAvailable      bool     `json:"passkeys_available"`
 	TwoFactorSetupRequired bool     `json:"two_factor_setup_required"`
 }
 
-func newIdentityResponse(identity Identity, totp, passkey bool) identityResponse {
+func newIdentityResponse(identity Identity, totp, passkey, available bool) identityResponse {
 	permissions := PermissionsForRole(identity.Role)
 	sort.Strings(permissions)
 	return identityResponse{
 		Authenticated: true, ID: identity.ID, Username: identity.Username,
 		DisplayName: identity.DisplayName, Role: identity.Role, Locale: identity.Locale,
-		Permissions: permissions, HasTOTP: totp, HasPasskey: passkey,
+		Permissions: permissions, HasPassword: identity.PasswordHash != "",
+		HasTOTP: totp, HasPasskey: passkey, PasskeysAvailable: available,
 		TwoFactorSetupRequired: identity.TwoFactorSetupRequired,
 	}
 }
@@ -74,11 +77,16 @@ func (s *Service) meFlags(ctx context.Context, identity Identity) (totp, passkey
 	return totp, passkey, nil
 }
 
+// passkeysAvailable reports whether WebAuthn could be configured at all.
+func (s *Service) passkeysAvailable() bool {
+	return s.passkeys != nil && s.passkeys.Available()
+}
+
 // HandleMe returns information about the current session.
 func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 	identity, ok := IdentityFrom(r.Context())
 	if !ok {
-		httpx.WriteJSON(w, http.StatusOK, identityResponse{Authenticated: false, Permissions: []string{}})
+		httpx.WriteJSON(w, http.StatusOK, identityResponse{Authenticated: false, Permissions: []string{}, PasskeysAvailable: s.passkeysAvailable()})
 		return
 	}
 	totp, passkey, err := s.meFlags(r.Context(), identity)
@@ -86,7 +94,7 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey))
+	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey, s.passkeysAvailable()))
 }
 
 // HandleLogin authenticates a user and starts a session.
@@ -226,7 +234,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request, identity Identi
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey))
+	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey, s.passkeysAvailable()))
 }
 
 type sessionResponse struct {

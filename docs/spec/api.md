@@ -101,9 +101,9 @@ Implemented routes:
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/health` | `{ "ok": true, "version": "dev", "default_locale": "de" }` — unauthenticated; locale is the instance default, not the account locale |
-| GET | `/api/me` | `{ "authenticated": bool, "id", "username", "display_name", "role", "locale", "permissions": [...], "has_totp": bool, "has_passkey": bool, "two_factor_setup_required": bool }` (unauthenticated: `authenticated: false`, empty permissions) |
-| POST | `/api/login` | same shape as `/api/me`, plus `{ "totp": "<6 digits>" }` on follow-up when `totp_required` |
+| GET | `/api/health` | `{ "ok": true, "version": "dev", "default_locale": "de", "passkeys_available": bool }` — unauthenticated; locale is the instance default, not the account locale; `passkeys_available` is false when `BASE_URL` has an IP host |
+| GET | `/api/me` | `{ "authenticated": bool, "id", "username", "display_name", "role", "locale", "permissions": [...], "has_password": bool, "has_totp": bool, "has_passkey": bool, "passkeys_available": bool, "two_factor_setup_required": bool }` (unauthenticated: `authenticated: false`, empty permissions, `passkeys_available` reflects the server) |
+| POST | `/api/login` | same shape as `/api/me`, plus `{ "totp": "<6 digits>" }` on follow-up when `totp_required`. The only second step after a password is TOTP; a passkey is a complete login by itself and is never offered as a second step |
 | POST | `/api/logout` | `{ "success": true }` |
 | GET | `/api/setup/{token}` | `{ "username", "display_name", "locale", "valid": true }` |
 | POST | `/api/setup/{token}` | request `{ "password" }` (min 10) → `{ "signed_in": true, "two_factor_setup_required": bool }` |
@@ -162,8 +162,20 @@ Behavioural constraints:
   (10 requests / 15 min / IP). The unauthenticated passkey finish additionally checks the login
   lockout by IP and records failed assertions there. Failed assertions return the same
   `401 unauthorized` / "Invalid credentials" as a bad password; no user enumeration.
-- `has_passkey` in `/api/me` is true when the account has at least one credential. A passkey
-  satisfies `REQUIRE_TWO_FACTOR`: such a session is not gated by `two_factor_setup_required`.
+- `has_password` is true when `password_hash` is set; `has_passkey` is true when the account has at
+  least one credential. A passkey satisfies `REQUIRE_TWO_FACTOR`: such a session is not gated by
+  `two_factor_setup_required`.
+- The second step after a password is **TOTP only** (`401 totp_required`, then `{ "totp": "..." }`).
+  A discoverable passkey with user verification is a full sign-in by itself; it is not a second
+  step and never triggers a TOTP prompt.
+- If `BASE_URL` has a literal IP host, WebAuthn cannot be configured (the RP ID must be a domain).
+  The server still starts: `passkeys_available` is `false` in `/api/health`, `/api/me` and login
+  responses so the UI can hide passkey buttons, and every passkey route answers
+  `409` with `error: "invalid"` and message "Passkeys need a host name; set BASE_URL to a domain or localhost."
+  `localhost` and domains remain fully supported. See caveat C-01 in `ai-docs/caveats.md`.
+- Redeeming a setup link with a password for an account whose role requires two-factor signs the
+  user in; `two_factor_setup_required` is `true` and the session reaches only `/api/me*` and logout
+  until TOTP or a passkey exists (F03-04).
 - Barcode validation rejects anything but exactly 8, 12 or 13 ASCII digits with `400 invalid`.
   Unknown products answer `404 not_found`. Any upstream timeout, 5xx, malformed response or local
   outbound quota rejection answers `503` with `error: "upstream_unavailable"`. The proxy sends a

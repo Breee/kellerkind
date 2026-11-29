@@ -4,7 +4,7 @@ Behaviour copied from Wedwise (setup links, passkeys, TOTP, sessions, Origin che
 
 ## KK-SEC-01 — No public sign-up
 
-Admins create users. Creating a user returns a **setup link** (7 days, one-time). A new link is also the password reset. Only `sha256(token)` is stored. Using a link signs the person in, except when a password is set on an account that still needs a second factor. The response reports `two_factor_setup_required` (as `/api/me` does); while it is true the session reaches only account endpoints until a factor is enrolled.
+Admins create users. Creating a user returns a **setup link** (7 days, one-time). A new link is also the password reset. Only `sha256(token)` is stored. Using a link always signs the person in. If a password was set and the role requires two-factor, the response reports `two_factor_setup_required: true` (as `/api/me` does): the new session lands on Account and reaches only `/api/me*` and logout until TOTP or a passkey is enrolled. The user is not redirected to login.
 
 Setup page offers:
 
@@ -19,7 +19,7 @@ Order:
 
 1. Passkey first (discoverable, conditional UI if the browser has it)
 2. Username + password one tap away
-3. If TOTP or `REQUIRE_TWO_FACTOR` for the role: second step (TOTP or a security key used as *second* factor)
+3. If TOTP is confirmed or `REQUIRE_TWO_FACTOR` for the role: second step with **TOTP only**. A passkey is a complete login by itself (user verification required), never a second step after a password.
 
 After password login without a passkey: ask the browser to create one (conditional create) or show "Create a passkey" once.
 
@@ -38,7 +38,7 @@ WebAuthn RP id = host of `BASE_URL` (no port); RP origin = full `BASE_URL` inclu
 - Admin can reset another user's TOTP.
 - `REQUIRE_TWO_FACTOR` (roles): those users only reach Account until a passkey or TOTP exists.
 
-Passkeys are a *sign-in method*, not a second step, unless the user also enabled TOTP or the role requires 2FA — then password is followed by TOTP or a key. A confirmation code stays usable once for the first login; any further use in the same 30-second step is rejected. A discoverable passkey login itself counts as a complete two-factor sign-in and never prompts for TOTP.
+Passkeys are a *sign-in method only*, never a second step: the second step after a password is TOTP only. A discoverable passkey with user verification is a complete two-factor sign-in and never prompts for TOTP. A confirmation code stays usable once for the first login; any further use in the same 30-second step is rejected.
 
 ## KK-SEC-10 — Passkey storage and ceremony state
 
@@ -47,6 +47,9 @@ Passkeys are a *sign-in method*, not a second step, unless the user also enabled
 - Setup by passkey inserts the credential and consumes the one-time setup token in one transaction and creates the session immediately after commit; replay of a consumed link is `409 conflict`.
 - The unauthenticated passkey begin/finish routes and the setup passkey routes share the login rate limit and lockout, and answer failed assertions with the same uniform `401 unauthorized` as a bad password.
 - Deleting the last passkey is refused with `409 conflict` when the account has no password and no TOTP, so a user cannot lock themselves out.
+- The WebAuthn RP ID is the host of `BASE_URL` and must be a domain string, not an IP address
+  (WebAuthn §5.4.2 / go-webauthn validation). With an IP host the server starts anyway, reports
+  `passkeys_available: false`, and every passkey route answers `409 invalid`. `localhost` is allowed.
 
 ## KK-SEC-05 — Roles
 

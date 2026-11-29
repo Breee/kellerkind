@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"strings"
 	"sync"
@@ -27,6 +28,9 @@ var (
 	ErrNoKeys       = errors.New("no passkeys registered")
 	ErrTooManyKeys  = errors.New("too many passkeys")
 	ErrInvalidState = errors.New("invalid or reused passkey ceremony")
+	// ErrPasskeysUnavailable is returned when BASE_URL has an IP host: WebAuthn
+	// requires a domain as relying party ID, so no ceremony can be configured.
+	ErrPasskeysUnavailable = errors.New("passkeys need a host name")
 )
 
 // Key describes a registered passkey as returned by the API.
@@ -53,11 +57,12 @@ type dbtx interface {
 // Ceremony state is server-side, single-use and short-lived; credentials are
 // persisted in SQLite together with a queryable credential id.
 type Passkeys struct {
-	db      *sql.DB
-	wa      *webauthn.WebAuthn
-	now     func() time.Time
-	mu      sync.Mutex
-	pending map[string]pendingCeremony
+	db        *sql.DB
+	wa        *webauthn.WebAuthn
+	available bool
+	now       func() time.Time
+	mu        sync.Mutex
+	pending   map[string]pendingCeremony
 }
 
 // NewPasskeys configures WebAuthn for the installation at baseURL. The RP id
@@ -71,6 +76,15 @@ func NewPasskeys(db *sql.DB, baseURL, displayName string) (*Passkeys, error) {
 	if displayName == "" {
 		displayName = "Kellerkind"
 	}
+	p := &Passkeys{
+		db: db, now: time.Now, pending: make(map[string]pendingCeremony),
+		available: net.ParseIP(u.Hostname()) == nil,
+	}
+	if !p.available {
+		// An IP literal is not a valid relying party ID (WebAuthn §5.4.2).
+		// Keep the server running and let the API report passkeys as disabled.
+		return p, nil
+	}
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          u.Hostname(),
 		RPDisplayName: displayName,
@@ -79,17 +93,31 @@ func NewPasskeys(db *sql.DB, baseURL, displayName string) (*Passkeys, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Passkeys{db: db, wa: wa, now: time.Now, pending: make(map[string]pendingCeremony)}, nil
+	p.wa = wa
+	return p, nil
 }
+
+// Available reports whether WebAuthn could be configured for BASE_URL.
+func (p *Passkeys) Available() bool { return p.available }
 
 // SetClock replaces the clock, for tests of ceremony expiry.
 func (p *Passkeys) SetClock(now func() time.Time) { p.now = now }
 
 // RPID is the relying party id derived from BASE_URL (host, no port).
-func (p *Passkeys) RPID() string { return p.wa.Config.RPID }
+func (p *Passkeys) RPID() string {
+	if p.wa == nil {
+		return ""
+	}
+	return p.wa.Config.RPID
+}
 
 // RPOrigins is the full public origin, including a non-default port.
-func (p *Passkeys) RPOrigins() []string { return p.wa.Config.RPOrigins }
+func (p *Passkeys) RPOrigins() []string {
+	if p.wa == nil {
+		return nil
+	}
+	return p.wa.Config.RPOrigins
+}
 
 type passkeyUser struct {
 	id          string
@@ -169,6 +197,9 @@ func (p *Passkeys) take(id, kind string) (webauthn.SessionData, bool) {
 
 // BeginRegister returns creation options for a resident, user-verified key.
 func (p *Passkeys) BeginRegister(ctx context.Context, userID, handle, name string) (*protocol.CredentialCreation, string, error) {
+	if p.wa == nil {
+		return nil, "", ErrPasskeysUnavailable
+	}
 	u, err := p.load(ctx, p.db, userID, handle, name)
 	if err != nil {
 		return nil, "", err
@@ -197,6 +228,9 @@ func (p *Passkeys) BeginRegister(ctx context.Context, userID, handle, name strin
 // VerifyRegister verifies a creation response. The caller persists the
 // credential, so setup can put the insert and token consumption in one tx.
 func (p *Passkeys) VerifyRegister(ctx context.Context, userID string, session webauthn.SessionData, response []byte) (*webauthn.Credential, error) {
+	if p.wa == nil {
+		return nil, ErrPasskeysUnavailable
+	}
 	handle := string(session.UserID)
 	u, err := p.load(ctx, p.db, userID, handle, "")
 	if err != nil {
@@ -211,6 +245,9 @@ func (p *Passkeys) VerifyRegister(ctx context.Context, userID string, session we
 
 // InsertCredential stores the whole credential JSON plus queryable columns.
 func (p *Passkeys) InsertCredential(ctx context.Context, exec dbtx, userID, handle, name string, credential *webauthn.Credential) (int64, string, error) {
+	if p.wa == nil {
+		return 0, "", ErrPasskeysUnavailable
+	}
 	raw, err := json.Marshal(credential)
 	if err != nil {
 		return 0, "", err
@@ -234,6 +271,9 @@ func (p *Passkeys) InsertCredential(ctx context.Context, exec dbtx, userID, hand
 // BeginDiscoverableLogin returns assertion options with no user id and no
 // allowCredentials, so the authenticator chooses the credential.
 func (p *Passkeys) BeginDiscoverableLogin() (*protocol.CredentialAssertion, string, error) {
+	if p.wa == nil {
+		return nil, "", ErrPasskeysUnavailable
+	}
 	options, session, err := p.wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, "", err
@@ -246,6 +286,9 @@ func (p *Passkeys) BeginDiscoverableLogin() (*protocol.CredentialAssertion, stri
 // verifies the assertion. It rejects a response without the UV flag even if
 // the library's own verification succeeded.
 func (p *Passkeys) VerifyLogin(ctx context.Context, session webauthn.SessionData, response []byte) (string, *webauthn.Credential, error) {
+	if p.wa == nil {
+		return "", nil, ErrPasskeysUnavailable
+	}
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(response)
 	if err != nil {
 		return "", nil, err

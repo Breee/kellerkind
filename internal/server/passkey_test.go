@@ -20,14 +20,14 @@ import (
 
 const proxyBaseURL = "https://kellerkind.local:8443"
 
-// newProxyHarness runs the real server behind a TLS-terminating proxy origin:
-// BASE_URL has a non-default port, while the test server itself is plain HTTP.
-func newProxyHarness(t *testing.T, bootstrap, require2FA string) (*httptest.Server, *sql.DB, string) {
+// newBaseURLHarness runs the real server with a chosen public BASE_URL while
+// the test server itself stays plain HTTP.
+func newBaseURLHarness(t *testing.T, baseURL, bootstrap, require2FA string) (*httptest.Server, *sql.DB, string) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("SESSION_SECRET", "0123456789abcdef")
 	t.Setenv("DATA_KEY", strings.Repeat("d", 64))
-	t.Setenv("BASE_URL", proxyBaseURL)
+	t.Setenv("BASE_URL", baseURL)
 	t.Setenv("OFF_BASE_URL", "http://127.0.0.1:1")
 	t.Setenv("DATA_DIR", dir)
 	t.Setenv("LISTEN", ":0")
@@ -60,6 +60,13 @@ func newProxyHarness(t *testing.T, bootstrap, require2FA string) (*httptest.Serv
 		token = strings.TrimPrefix(u.Path, "/setup/")
 	}
 	return ts, db, token
+}
+
+// newProxyHarness runs the server behind a TLS-terminating proxy origin:
+// BASE_URL has a non-default port, while the test server itself is plain HTTP.
+func newProxyHarness(t *testing.T, bootstrap, require2FA string) (*httptest.Server, *sql.DB, string) {
+	t.Helper()
+	return newBaseURLHarness(t, proxyBaseURL, bootstrap, require2FA)
 }
 
 type beginResult struct {
@@ -137,7 +144,8 @@ func TestPasskeyLifecycle(t *testing.T) {
 	}
 
 	me := call(t, client, http.MethodGet, ts.URL+"/api/me", nil, nil)
-	if me.json["username"] != "bree" || me.json["has_passkey"] != true {
+	if me.json["username"] != "bree" || me.json["has_passkey"] != true ||
+		me.json["has_password"] != false || me.json["passkeys_available"] != true {
 		t.Fatalf("me after setup: %v", me.json)
 	}
 
@@ -330,5 +338,67 @@ func TestPasskeyRateLimit(t *testing.T) {
 		if got.status != http.StatusTooManyRequests || got.json["error"] != "rate_limited" {
 			t.Fatalf("begin 11: %d %s", got.status, got.body)
 		}
+	}
+}
+
+// TestPasskeysUnavailableWithIPHost covers caveat C-01: an IP BASE_URL must
+// not stop the server; it disables passkeys with a documented API error.
+func TestPasskeysUnavailableWithIPHost(t *testing.T) {
+	base := "http://127.0.0.1:8093"
+	ts, _, token := newBaseURLHarness(t, base, "admin", "")
+	client := newClient(t)
+	health := call(t, client, http.MethodGet, ts.URL+"/api/health", nil, nil)
+	if health.status != http.StatusOK || health.json["passkeys_available"] != false {
+		t.Fatalf("health: %d %v", health.status, health.json)
+	}
+	admin := hAdminAt(t, client, ts.URL, token)
+	me := call(t, admin, http.MethodGet, ts.URL+"/api/me", nil, nil)
+	if me.json["passkeys_available"] != false || me.json["has_password"] != true {
+		t.Fatalf("me: %v", me.json)
+	}
+	for _, tc := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodPost, "/api/setup/" + token + "/passkey/begin", nil},
+		{http.MethodPost, "/api/setup/" + token + "/passkey", map[string]any{}},
+		{http.MethodPost, "/api/passkey/begin", nil},
+		{http.MethodPost, "/api/passkey", map[string]any{}},
+		{http.MethodPost, "/api/me/passkey/begin", nil},
+		{http.MethodPost, "/api/me/passkey", map[string]any{}},
+		{http.MethodGet, "/api/me/passkeys", nil},
+		{http.MethodDelete, "/api/me/passkey/1", nil},
+	} {
+		got := call(t, admin, tc.method, ts.URL+tc.path, tc.body, nil)
+		if got.status != http.StatusConflict || got.json["error"] != "invalid" ||
+			!strings.Contains(got.json["message"].(string), "Passkeys need a host name") {
+			t.Fatalf("%s %s: %d %v", tc.method, tc.path, got.status, got.json)
+		}
+	}
+	// Password auth and TOTP still work on an IP host.
+	login := call(t, newClient(t), http.MethodPost, ts.URL+"/api/login", map[string]string{
+		"username": "admin", "password": "correct-horse-battery",
+	}, nil)
+	if login.status != http.StatusOK || login.json["passkeys_available"] != false {
+		t.Fatalf("login: %d %v", login.status, login.json)
+	}
+}
+
+func hAdminAt(t *testing.T, client *http.Client, base, token string) *http.Client {
+	t.Helper()
+	got := call(t, client, http.MethodPost, base+"/api/setup/"+token,
+		map[string]string{"password": "correct-horse-battery"}, nil)
+	if got.status != http.StatusOK {
+		t.Fatalf("setup: %d %s", got.status, got.body)
+	}
+	return client
+}
+
+// TestLocalhostStillEnablesPasskeys keeps localhost allowed after the IP guard.
+func TestLocalhostStillEnablesPasskeys(t *testing.T) {
+	ts, _, _ := newBaseURLHarness(t, "http://localhost:8765", "", "")
+	health := call(t, newClient(t), http.MethodGet, ts.URL+"/api/health", nil, nil)
+	if health.json["passkeys_available"] != true {
+		t.Fatalf("localhost disabled: %v", health.json)
 	}
 }

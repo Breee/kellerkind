@@ -33,6 +33,7 @@ type SecondFactor interface {
 // twofactor package without making auth depend on it.
 type PasskeyChecker interface {
 	Count(ctx context.Context, userID string) (int, error)
+	Available() bool
 }
 
 // Service ties sessions, users and HTTP concerns together.
@@ -213,13 +214,10 @@ func (s *Service) secondStepRequired(ctx context.Context, identity Identity) (bo
 	if err != nil || totp {
 		return totp, err
 	}
-	if !s.requireTwoFactor[identity.Role] {
-		return false, nil
-	}
-	// A passkey satisfies REQUIRE_TWO_FACTOR via twoFactorMissing, and a
-	// discoverable passkey login is itself the complete sign-in. The only
-	// follow-up step after a password in v1 is TOTP, which is absent here.
-	return false, nil
+	// The only second step after a password is TOTP. A passkey is a full
+	// login by itself and is never a second step; a role that requires a
+	// second factor still cannot sign in with a password alone.
+	return s.requireTwoFactor[identity.Role], nil
 }
 
 // TwoFactorSetupRequired reports whether the identity must enrol a second
