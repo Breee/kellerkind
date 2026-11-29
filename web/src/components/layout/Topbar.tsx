@@ -1,0 +1,44 @@
+import { Link } from '@tanstack/react-router'
+import { WifiOff } from 'lucide-react'
+import { useT } from '@/lib/i18n'
+import type { Me } from '@/lib/auth'
+import { useOnline } from '@/lib/online'
+import { usePendingCount } from '@/lib/pending'
+import { Badge } from '@/components/ui/badge'
+
+export function Topbar({ me }: { me: Me | null }) {
+  const t = useT()
+  const online = useOnline()
+  const pending = usePendingCount()
+
+  return (
+    <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
+      <Link to="/boxes" className="text-left">
+        <span className="block font-display text-[19px] font-extrabold tracking-[-.07em]">
+          Kellerkind<span className="text-primary">.</span>
+        </span>
+        <span className="mt-0.5 block text-[10px] uppercase tracking-[.15em] text-muted-foreground">
+          {me?.householdName ?? t('app.household')}
+        </span>
+      </Link>
+      <div className="flex items-center gap-2">
+        {online ? (
+          <span className="size-2 rounded-full bg-primary" aria-label={t('app.online')} />
+        ) : (
+          <Badge variant="offline">
+            <WifiOff size={12} />
+            {t('app.offline')}
+          </Badge>
+        )}
+        {pending > 0 && (
+          <span
+            className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
+            title={t('app.pending', { count: pending })}
+          >
+            {pending}
+          </span>
+        )}
+      </div>
+    </header>
+  )
+}

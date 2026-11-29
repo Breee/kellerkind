@@ -1,0 +1,76 @@
+import { Link, useMatchRoute } from '@tanstack/react-router'
+import { Camera, Grid2X2, Menu, Search } from 'lucide-react'
+import { useT } from '@/lib/i18n'
+import { navItems, type NavItem } from '@/lib/nav'
+import { cn } from '@/lib/utils'
+
+const icons: Record<NavItem['label'], typeof Camera> = {
+  'nav.scan': Camera,
+  'nav.boxes': Grid2X2,
+  'nav.search': Search,
+  'nav.more': Menu,
+}
+
+const activeClass = 'text-primary'
+const idleClass = 'text-[#82858a]'
+
+export function BottomNav() {
+  const t = useT()
+  const match = useMatchRoute()
+  return (
+    <nav
+      data-testid="bottom-nav"
+      aria-label={t('nav.aria')}
+      className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-[430px] -translate-x-1/2 grid-cols-4 border-t border-white/[.08] bg-[#101114]/95 px-2 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl md:hidden"
+    >
+      {navItems.map(({ label, to }) => {
+        const Icon = icons[label]
+        return (
+          <Link
+            key={to}
+            to={to}
+            className={cn(
+              'flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors',
+              match({ to }) ? activeClass : idleClass,
+            )}
+          >
+            <Icon size={19} strokeWidth={1.8} />
+            {t(label)}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function LeftRail() {
+  const t = useT()
+  const match = useMatchRoute()
+  return (
+    <nav
+      data-testid="left-rail"
+      aria-label={t('nav.aria')}
+      className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-white/[.07] bg-[#101114] px-4 py-6 md:flex"
+    >
+      <Link to="/scan" className="mb-8 px-3 font-display text-[19px] font-extrabold tracking-[-.07em]">
+        Kellerkind<span className="text-primary">.</span>
+      </Link>
+      {navItems.map(({ label, to }) => {
+        const Icon = icons[label]
+        return (
+          <Link
+            key={to}
+            to={to}
+            className={cn(
+              'flex min-h-12 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors',
+              match({ to }) ? cn('bg-primary/[.08]', activeClass) : idleClass,
+            )}
+          >
+            <Icon size={19} strokeWidth={1.8} />
+            {t(label)}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}

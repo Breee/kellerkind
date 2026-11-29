@@ -1,0 +1,72 @@
+import type { QueryClient } from '@tanstack/react-query'
+import {
+  createRootRouteWithContext,
+  Link,
+  Outlet,
+  redirect,
+  useMatchRoute,
+} from '@tanstack/react-router'
+import { getIdentity } from '@/lib/auth'
+import { initLocale, useT } from '@/lib/i18n'
+import { Topbar } from '@/components/layout/Topbar'
+import { BottomNav, LeftRail } from '@/components/layout/Nav'
+import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
+
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async ({ location, context }) => {
+    const me = await getIdentity(context.queryClient)
+    initLocale(me?.locale, import.meta.env.VITE_DEFAULT_LOCALE)
+
+    const guestRoute = location.pathname === '/login' || location.pathname.startsWith('/setup/')
+    if (guestRoute) {
+      if (me) throw redirect({ to: '/scan' })
+      return { me: null }
+    }
+    if (!me) throw redirect({ to: '/login' })
+    return { me }
+  },
+  component: RootLayout,
+  notFoundComponent: NotFound,
+})
+
+function RootLayout() {
+  const { me } = Route.useRouteContext()
+  const match = useMatchRoute()
+  const guest = match({ to: '/login' }) || match({ to: '/setup/$token' })
+  if (guest) {
+    return (
+      <main className="min-h-svh">
+        <Outlet />
+      </main>
+    )
+  }
+
+  return (
+    <div className="min-h-svh bg-background text-foreground">
+      <LeftRail />
+      <div className="mx-auto min-h-svh w-full max-w-[430px] border-x border-white/[.04] bg-background shadow-[0_0_100px_rgba(0,0,0,.28)] md:ml-60">
+        <Topbar me={me} />
+        <main className="min-h-[calc(100dvh-126px)] pb-24">
+          <Outlet />
+        </main>
+        <BottomNav />
+      </div>
+      <UpdatePrompt />
+    </div>
+  )
+}
+
+function NotFound() {
+  const t = useT()
+  return (
+    <section className="mx-auto max-w-[430px] px-5 pb-28 pt-16 text-center">
+      <p className="font-display text-6xl font-extrabold tracking-[-.07em] text-primary">404</p>
+      <p className="eyebrow mt-6">{t('notfound.eyebrow')}</p>
+      <h1 className="display-title mt-2">{t('notfound.title')}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t('notfound.detail')}</p>
+      <Link to="/scan" className="cta mx-auto mt-8 max-w-xs">
+        {t('notfound.link')}
+      </Link>
+    </section>
+  )
+}

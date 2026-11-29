@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test'
+
+const me = {
+  authenticated: true,
+  id: 'u1',
+  displayName: 'Test User',
+  role: 'member',
+  locale: 'de',
+  householdName: 'Test Home',
+}
+
+let offline = false
+
+test.beforeEach(async ({ page }) => {
+  offline = false
+  await page.route('**/api/me', async (route) => {
+    if (offline) await route.abort('internetdisconnected')
+    else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(me) })
+  })
+  await page.route('**/api/me/locale', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+  })
+})
+
+test('a. shell renders and the four tabs switch', async ({ page }) => {
+  await page.goto('/scan')
+  await expect(page.locator('header').getByText('Kellerkind')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Scannen/ })).toBeVisible()
+
+  const nav = page.locator('[data-testid="bottom-nav"]')
+  for (const [label, path] of [
+    ['Boxen', /\/boxes$/],
+    ['Suche', /\/search$/],
+    ['Mehr', /\/more$/],
+    ['Scannen', /\/scan$/],
+  ] as const) {
+    await nav.getByRole('link', { name: label }).click()
+    await expect(page).toHaveURL(path)
+  }
+})
+
+test('b. no request leaves the origin', async ({ page, baseURL }) => {
+  const external: string[] = []
+  page.on('request', (request) => {
+    const url = request.url()
+    if (url.startsWith(baseURL!) || url.startsWith('data:') || url.startsWith('blob:')) return
+    external.push(url)
+  })
+  await page.goto('/scan')
+  await page.locator('[data-testid="bottom-nav"]').getByRole('link', { name: 'Mehr' }).click()
+  await expect(page).toHaveURL(/\/more$/)
+  expect(external).toEqual([])
+})
+
+test('c. service worker controls the shell and offline reload works', async ({ page }) => {
+  await page.goto('/scan')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+
+  offline = true
+  await page.context().setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /Scannen/ })).toBeVisible()
+  await expect(page.locator('[data-testid="bottom-nav"]')).toBeVisible()
+})
+
+test('d. language switch changes visible chrome strings', async ({ page }) => {
+  await page.goto('/more/account')
+  await page.getByRole('button', { name: 'English' }).click()
+  const nav = page.locator('[data-testid="bottom-nav"]')
+  await expect(nav.getByRole('link', { name: 'More' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Scan' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('e. unknown path shows 404 with a link to Scan', async ({ page }) => {
+  await page.goto('/does-not-exist')
+  await expect(page.getByText('404', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Zurück zum Scannen' })).toHaveAttribute('href', '/scan')
+})
+
+test('f. bottom nav on phone, left rail on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/scan')
+  await expect(page.locator('[data-testid="bottom-nav"]')).toBeVisible()
+  await expect(page.locator('[data-testid="left-rail"]')).toBeHidden()
+
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await expect(page.locator('[data-testid="bottom-nav"]')).toBeHidden()
+  await expect(page.locator('[data-testid="left-rail"]')).toBeVisible()
+})
+
+test('g. signed-out users only see login', async ({ page }) => {
+  await page.unrouteAll()
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'unauthorized', message: 'Not signed in.' }),
+    }),
+  )
+  await page.goto('/scan')
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.locator('[data-testid="bottom-nav"]')).toHaveCount(0)
+})
+
+test('h. signed-in users hitting /login go to /scan', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page).toHaveURL(/\/scan$/)
+})
