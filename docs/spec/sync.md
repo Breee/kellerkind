@@ -39,7 +39,7 @@ Server:
 3. Load current row for `entity_id` (including tombstones).
 4. Apply LWW ([KK-SYNC-05](#kk-sync-05--lww)).
 5. Assign next `server_seq`, persist mutation.
-6. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`.
+6. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`. `applied` lists every acknowledged `client_seq`, also the ones seen before, so the client queue drains after a replay.
 
 Max 200 mutations per request. Client loops until queue empty.
 
