@@ -4,7 +4,7 @@ Behaviour copied from Wedwise (setup links, passkeys, TOTP, sessions, Origin che
 
 ## KK-SEC-01 — No public sign-up
 
-Admins create users. Creating a user returns a **setup link** (7 days, one-time). A new link is also the password reset. Only `sha256(token)` is stored. Using a link signs the person in, except when a password is set on an account that still needs a second factor.
+Admins create users. Creating a user returns a **setup link** (7 days, one-time). A new link is also the password reset. Only `sha256(token)` is stored. Using a link signs the person in, except when a password is set on an account that still needs a second factor. The response reports `two_factor_setup_required` (as `/api/me` does); while it is true the session reaches only account endpoints until a factor is enrolled.
 
 Setup page offers:
 
@@ -38,7 +38,7 @@ WebAuthn RP id = host of `BASE_URL`. Needs HTTPS or localhost.
 - Admin can reset another user's TOTP.
 - `REQUIRE_TWO_FACTOR` (roles): those users only reach Account until a passkey or TOTP exists.
 
-Passkeys are a *sign-in method*, not a second step, unless the user also enabled TOTP or the role requires 2FA — then password is followed by TOTP or a key.
+Passkeys are a *sign-in method*, not a second step, unless the user also enabled TOTP or the role requires 2FA — then password is followed by TOTP or a key. A confirmation code stays usable once for the first login; any further use in the same 30-second step is rejected.
 
 ## KK-SEC-05 — Roles
 
@@ -62,7 +62,7 @@ State-changing `/api/*` with a session cookie: `Origin` must equal `BASE_URL`. N
 
 ## KK-SEC-08 — Photos
 
-Authenticated GET. No public `/photos`. EXIF stripped on ingest. No SVG/GIF.
+Authenticated GET. No public `/photos`. The client strips EXIF and downsizes to 1600 px longest side before upload (PoC 04); the server stores the uploaded bytes unchanged and refuses JPEGs with an EXIF APP1 segment, longer sides above 1600 px, or that do not decode (`400 invalid`). No re-encoding, no SVG/GIF.
 
 ## KK-SEC-09 — Threats (v1 handling)
 

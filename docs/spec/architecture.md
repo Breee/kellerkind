@@ -99,6 +99,12 @@ Details: [F18](features/F18-deploy.md).
 | `SESSION_MAX_AGE` | no, default `2160h` (90d) | [ADR 0011](../adr/0011-cellar-sessions.md) |
 | `SESSION_IDLE_TIMEOUT` | no, default `720h` (30d) | |
 | `REQUIRE_TWO_FACTOR` | no | Roles that must set passkey or TOTP (`admin`, `member`) |
+| `TRUST_PROXY_HEADERS` | no | Honour `X-Forwarded-For` from a trusted reverse proxy |
+| `BOOTSTRAP_ADMIN` | no | Username created as admin with a setup link on an empty users table |
+
+v1 reads configuration from these environment variables only. `SESSION_SECRET` must be at least 16
+characters, `DATA_KEY` at least 32 and different from it; `BASE_URL` must be an absolute http(s) URL
+without a trailing slash. Missing or invalid required values exit 1 with a log line.
 
 ## KK-ARCH-08 — Repo layout (when code exists)
 

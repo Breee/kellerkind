@@ -11,7 +11,7 @@ Phase: 5. [architecture.md](../architecture.md) KK-ARCH-06.
 - F18-05 CI: `go test`, `web` build, image build (no push), Playwright smoke, `helm lint` + template.
 - F18-06 Config table in [architecture.md](../architecture.md) KK-ARCH-07 is implemented; missing `SESSION_SECRET` or `DATA_KEY` → process exits 1 with a clear log line.
 - F18-07 Health `GET /api/health`.
-- F18-08 Backup: `kellerkind backup` writes SQLite dump to stdout; photos copied by PVC backup (document only in README).
+- F18-08 Backup: `kellerkind backup` writes a consistent SQLite file to `DATA_DIR/backups/kellerkind-<UTC timestamp>.sqlite`, prints its path and notes that `DATA_DIR/photos` must be copied separately.
 
 ## Offline
 

@@ -20,6 +20,8 @@ Every user edit:
 
 1. Apply to IndexedDB immediately.
 2. Append a mutation `{client_id, client_seq, entity, entity_id, op, payload, occurred_at, actor_id}`.
+   `actor_id` may be sent for readability but the server ignores it: `updated_by` and the mutation log
+   always use the identity of the session that pushed the batch.
 3. If `navigator.onLine` and session live, push soon (debounce 500 ms). Else wait.
 
 UI never blocks on the network for inventory writes.
@@ -35,11 +37,18 @@ UI never blocks on the network for inventory writes.
 Server:
 
 1. Reject 401 if session dead. Client keeps the queue.
-2. For each mutation in `client_seq` order: if `(client_id, client_seq)` exists, skip (idempotent).
-3. Load current row for `entity_id` (including tombstones).
-4. Apply LWW ([KK-SYNC-05](#kk-sync-05--lww)).
-5. Assign next `server_seq`, persist mutation.
-6. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`. `applied` lists every acknowledged `client_seq`, also the ones seen before, so the client queue drains after a replay.
+2. Sort the batch by `client_seq` ascending, independent of the order in the request (LWW ties are
+   broken by `server_seq`, so the client's sequence is authoritative).
+3. For each mutation: if `(client_id, client_seq)` exists, answer from the stored outcome (idempotent):
+   applied seqs again in `applied`, rejected seqs again in `conflicts` with the original reason.
+4. Load current row for `entity_id` (including tombstones).
+5. Apply LWW ([KK-SYNC-05](#kk-sync-05--lww)).
+6. Assign next `server_seq`, persist mutation with its outcome (`applied_seq`, rejection reason and
+   loser info) so replays are identical.
+7. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`. `applied` lists
+   every `client_seq` that actually changed a row, also ones seen before. `conflicts` lists every
+   rejected or losing seq, also on replay. The client removes from its queue every seq that appears
+   in **either** list; both are acknowledgements.
 
 Max 200 mutations per request. Client loops until queue empty.
 
@@ -93,7 +102,9 @@ If the session is expired when coming back online, the queue stays. UI: "Sign in
 
 - One queue per origin per browser profile.
 - Two devices editing the same item: LWW, last `occurred_at` wins.
-- Clock skew: accept `occurred_at` within ±24h of server now; if ahead, clamp to server now and still apply. If behind more than 24h, still apply but the write is likely to lose LWW. **PoC** to confirm this is enough; no NTP on the phone.
+- Clock skew: `occurred_at` later than server now + 5 min is clamped to server now and still applied
+  (small skew is tolerated). A timestamp behind server time is never clamped; if it is older than the
+  current row it simply loses LWW. No NTP on the phone.
 
 ## KK-SYNC-09 — Compaction
 
@@ -108,3 +119,43 @@ Server may drop mutations and tombstones older than 90 days and below a `sync_cu
 | 413 payload | split batch |
 | quota IndexedDB | refuse new photos first, then refuse new mutations, banner |
 | two logins on same browser | one replica; switching user wipes replica after confirm |
+
+## KK-SYNC-11 — Wire shapes (backend)
+
+`POST /api/sync/push` answers `{ "applied": [<client_seq>...], "cursor": <number>, "conflicts": [...] }`.
+`applied` contains every client_seq that actually changed a row, including ones already seen on a retry;
+`cursor` is the current global `server_seq`. A mutation that lost or was rejected appears once in
+`conflicts` — including on replay, with the original reason — and never in `applied`. The client removes
+both applied and conflicted seqs from its queue; both are acknowledgements.
+Conflict shape: `{ "client_seq", "entity_id", "reason", "winner_updated_at", "winner_by" }`, where
+`reason` is `lww` (older write lost), `invalid` (format/range), `conflict` (uniqueness, reference or
+delete rule) or `limit` (entity count v1). For non-LWW rejections the winner fields are empty unless a
+row exists; the client learns the authoritative state from the pull that follows every push.
+
+`GET /api/sync/pull?cursor=n` and `GET /api/sync/snapshot?cursor=n` answer
+`{ "rows": [...], "cursor": <last server_seq in this page>, "more": bool }`, at most 500 rows per page.
+Every row carries `entity`, `id`, `server_seq`, `updated_at`, `updated_by`, `deleted_at` and these
+entity fields:
+
+| entity | Fields |
+|---|---|
+| `section` | `name`, `slug`, `icon`, `color`, `sort`, `archived_at` |
+| `location` | `parent_id`, `name`, `kind`, `sort` |
+| `code` | `code`, `box_id`, `batch_id`, `retired_at`, `created_at` |
+| `box` | `name`, `section_id`, `location_id`, `notes`, `photo_id` |
+| `item` | `box_id`, `name`, `quantity`, `unit`, `expiry`, `barcode`, `product_name`, `notes`, `photo_id`, `sort` |
+| `photo` | `sha256`, `mime`, `width`, `height`, `bytes`, `local_only` |
+
+`local_only` is a JSON boolean; all other nullable fields are `null`. Rows are returned regardless of
+`deleted_at` (tombstones included). Seeded sections and `POST /api/codes/batch` codes get a
+`server_seq` and therefore appear in pull/snapshot.
+
+Photo bytes are separate from meta: `PUT /api/photos/{sha256}` stores the JPEG, the client then pushes
+an `upsert photo` mutation with the meta fields. The server never creates the meta row from the upload
+and never re-encodes: the stored bytes equal the uploaded bytes. It only validates that the JPEG
+decodes, has no EXIF APP1 segment and is at most 1600 px on its longest side, otherwise `400 invalid`.
+
+`X-Kellerkind-Client` is mandatory on `/api/sync/*` and must carry the same major version (currently
+`1`); missing or wrong major answers `409 app_version`. Health, auth, user and admin routes are
+unaffected (see KK-API-05).
+

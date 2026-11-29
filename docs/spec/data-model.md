@@ -9,8 +9,8 @@ Every syncable row has:
 | Column | Type | Rule |
 |---|---|---|
 | `id` | ULID text | Immutable. |
-| `updated_at` | RFC3339 UTC | Client time of last user edit. Ties broken by `server_seq`. |
-| `updated_by` | user ULID | Who last edited. |
+| `updated_at` | RFC3339 UTC | Client time of last user edit. Ties broken by `server_seq`; timestamps beyond server now + 5 min are clamped to server now. |
+| `updated_by` | user ULID | Who last edited. Rows created by the server itself use the fixed system actor ULID `00000000000000000000000000`. |
 | `server_seq` | integer | Server monotonic per installation. `0` until first push. |
 | `deleted_at` | RFC3339 or null | Tombstone. Row stays until compaction. |
 
@@ -39,13 +39,13 @@ Invariants:
 | Column | Rule |
 |---|---|
 | `name` | 1–40, unique among non-deleted |
-| `slug` | unique, from name |
+| `slug` | unique among non-deleted, from name |
 | `icon` | lucide name, default `package` |
 | `color` | hex, default from palette |
 | `sort` | integer |
 | `archived_at` | null = shown in pickers |
 
-Seed on empty DB: Food, Clothes, Camping (locale of `DEFAULT_LOCALE`).
+Seeded once per installation (tracked by an instance flag, not by row count): Food, Clothes, Camping in `DEFAULT_LOCALE`. Deleting all sections does not re-seed them. Seed rows use the fixed system actor ULID.
 
 A box may point at a deleted/archived section; UI shows "Archived" and still opens.
 
@@ -55,7 +55,7 @@ Tree.
 
 | Column | Rule |
 |---|---|
-| `parent_id` | null = root, else another location, no cycles |
+| `parent_id` | null = root, else a **live** (non-deleted) location, no cycles |
 | `name` | 1–40, unique among siblings |
 | `kind` | `site` \| `room` \| `furniture` \| `position` |
 | `sort` | integer |
@@ -115,12 +115,12 @@ Moving an item is changing `box_id`. Quantity 0 is allowed (empty pack kept for 
 | Column | Rule |
 |---|---|
 | `sha256` | hex, content address |
-| `mime` | `image/jpeg` only in v1 (re-encoded on ingest) |
+| `mime` | `image/jpeg` only in v1; stored bytes equal uploaded bytes (no re-encode) |
 | `width`, `height` | pixels after ingest |
 | `bytes` | size after ingest |
 | `local_only` | client flag: blob not yet on server |
 
-Blob bytes live in IndexedDB (client) and `photos/{sha256}.jpg` (server). Max 8 MB original; ingest downscales longest side to 1600 px, JPEG quality 75, strip EXIF. **PoC** for the pipeline.
+Blob bytes live in IndexedDB (client) and `photos/{sha256}.jpg` (server). Max 8 MB upload. The client strips EXIF and downscales the longest side to 1600 px before upload (PoC 04); the server only validates JPEG decode, no EXIF APP1 segment and longest side ≤ 1600 px, and refuses anything else with `400 invalid`. It never re-encodes or modifies the bytes.
 
 ## KK-DM-08 — mutations (server log + client queue)
 
@@ -133,8 +133,9 @@ Blob bytes live in IndexedDB (client) and `photos/{sha256}.jpg` (server). Max 8 
 | `op` | `upsert` \| `delete` |
 | `payload` | JSON of the row (without `server_seq`) |
 | `occurred_at` | client time of the edit |
-| `actor_id` | user ULID |
-| `applied_seq` | server_seq assigned, null in the client queue |
+| `actor_id` | user ULID from the pushing session; a client-sent value is ignored |
+| `applied_seq` | server_seq assigned, null for a rejected mutation |
+| `reason`, `winner_updated_at`, `winner_by` | persisted rejection outcome, so a replay answers with the same conflict |
 
 Primary key on server: `(client_id, client_seq)` — push is idempotent.
 

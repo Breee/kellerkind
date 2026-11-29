@@ -87,3 +87,42 @@ kellerkind backup > backup.sqlite
 ```
 
 First boot with empty DB: if env `BOOTSTRAP_ADMIN=bree`, create that user and log the setup URL once.
+
+## KK-API-07 — Concrete v1 shapes (backend)
+
+All JSON field names are `snake_case`. Errors are flat: `{ "error": "<code>", "message": "..." }`.
+Codes in v1: `unauthorized`, `forbidden`, `not_found`, `invalid`, `conflict`, `rate_limited`,
+`offline_not_supported`, `totp_required`, `app_version`, `two_factor_setup_required`, `internal_error`.
+A failed login always answers `401` with `error: "unauthorized"` and `message: "Invalid credentials"`;
+`totp_required` is the only different login error.
+
+Implemented routes (passkey and barcode-lookup routes above are specified but land later):
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/api/health` | `{ "ok": true, "version": "dev" }` |
+| GET | `/api/me` | `{ "authenticated": bool, "id", "username", "display_name", "role", "locale", "permissions": [...], "has_totp": bool, "has_passkey": bool, "two_factor_setup_required": bool }` (unauthenticated: `authenticated: false`, empty permissions) |
+| POST | `/api/login` | same shape as `/api/me`, plus `{ "totp": "<6 digits>" }` on follow-up when `totp_required` |
+| POST | `/api/logout` | `{ "success": true }` |
+| GET | `/api/setup/{token}` | `{ "username", "display_name", "locale", "valid": true }` |
+| POST | `/api/setup/{token}` | request `{ "password" }` (min 10) → `{ "signed_in": true, "two_factor_setup_required": bool }` |
+| GET | `/api/me/sessions` | `{ "sessions": [{ "id", "user_agent", "created_at", "last_seen_at", "expires_at", "current": bool }] }` |
+| PUT | `/api/me/password` | `{ "current_password", "new_password" }` → `204` (`current`/`password` aliases accepted) |
+| PUT | `/api/me/locale` | `{ "locale": "de" \| "en" }` → `204` |
+| POST | `/api/me/totp` | `{ "secret", "url" }` |
+| POST | `/api/me/totp/confirm` | `{ "code" }` → `{ "recovery_codes": [8 strings] }` |
+| POST | `/api/me/totp/disable` | `{ "code" }` → `204` |
+| GET | `/api/instance` | `{ "household_name", "default_locale", "sync_cut" }` |
+| PUT | `/api/instance` | `{ "household_name"?, "default_locale"? }` → same shape as GET; `sync_cut` is server-managed and not writable (strict decode rejects unknown fields) |
+| GET | `/api/users` | `{ "users": [{ "id", "username", "display_name", "role", "active", "locale", "created_at", "last_seen_at", "totp" }] }` |
+| POST | `/api/users` | `{ "username", "display_name", "role" }` → `201 { "id", "setup_url" }` |
+| POST | `/api/users/{id}/setup-link` | `{ "setup_url" }`; older links die |
+| DELETE | `/api/me/sessions/{id}` and `DELETE /api/me/sessions` | `204` |
+| POST | `/api/users/{id}/totp/reset` | `204` |
+| POST | `/api/codes/batch` | `{ "count": 1–104 }` → `201 { "codes": ["0123456789", ...] }` |
+| GET | `/b/{code}`, SPA fallback | HTML |
+
+Setup URLs are browser URLs `{BASE_URL}/setup/{token}`; the API path is `{BASE_URL}/api/setup/{token}`.
+`GET /api/photos/{sha256}` returns the JPEG with `Cache-Control: private, max-age=31536000, immutable`;
+`PUT` answers `204` and accepts at most 8 MB, sha256 of body must match the path. The body must be a decodable JPEG with no EXIF APP1 segment and longest side ≤ 1600 px, otherwise `400 invalid`; the client strips and downsizes before upload (PoC 04) and the server stores the bytes unchanged.
+`X-Kellerkind-Client` is mandatory on `/api/sync/*` and a differing major version is refused with `409 app_version`; health, auth, user and admin routes are unaffected.
