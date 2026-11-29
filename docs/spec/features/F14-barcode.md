@@ -9,7 +9,9 @@ Phase: 4. Depends: F11. PoC: `03-barcode`, `06-off-lookup`. ADR [0009](../../adr
 - F14-03 Offline: store barcode, name stays what the user typed; lookup later once.
 - F14-04 Timeout 3s; 404 → "Nicht gefunden, Namen selbst eintragen".
 - F14-05 OFF fields are text; never rendered as HTML.
-- F14-06 Server caches lookup 30 days by barcode.
+- F14-06 Server caches lookup 30 days by barcode (SQLite, survives restart); not-found is cached 24 h, other upstream errors are retried no sooner than once a minute per barcode.
+- F14-07 The proxy calls Open Food Facts v3 with a custom User-Agent and a 3 s deadline, and limits outbound requests to 10/min per instance (OFF allows 15/min/IP). The upstream is configured with `OFF_BASE_URL` (default `https://world.openfoodfacts.org`); tests use a local `httptest` server and never call the live API.
+- F14-08 Response is `{ "barcode", "product_name", "brand", "quantity" }`; `404 not_found` for unknown codes, `400 invalid` for malformed codes, `503 upstream_unavailable` for timeout, 5xx, malformed upstream data or local quota rejection.
 
 ## Offline
 

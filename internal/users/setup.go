@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -59,6 +60,19 @@ func (s *Store) SetupUser(ctx context.Context, token string) (User, error) {
 		"SELECT "+userColumns+` FROM users WHERE users.active = 1 AND users.id = (
 			SELECT user_id FROM setup_tokens WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?)`,
 		hashToken(token), time.Now().UTC().Format(time.RFC3339))
+}
+
+// ConsumeSetupTokenTx consumes a still-valid token inside tx. Callers pair it
+// with the credential insert so setup can never half succeed. ErrNotFound
+// means the link was already used or expired.
+func (s *Store) ConsumeSetupTokenTx(ctx context.Context, tx *sql.Tx, token string) error {
+	res, err := tx.ExecContext(ctx,
+		"UPDATE setup_tokens SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?",
+		time.Now().UTC().Format(time.RFC3339), hashToken(token), time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return fmt.Errorf("consume setup token: %w", err)
+	}
+	return checkAffected(res, nil)
 }
 
 // RedeemSetupToken sets the password, consumes the token and ends all sessions.

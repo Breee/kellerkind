@@ -30,10 +30,11 @@ const (
 
 // Store keeps TOTP secrets encrypted and recovery codes hashed.
 type Store struct {
-	db     *sql.DB
-	box    *sealed.Box
-	issuer string
-	now    func() time.Time
+	db       *sql.DB
+	box      *sealed.Box
+	issuer   string
+	passkeys *Passkeys
+	now      func() time.Time
 }
 
 // NewStore keeps TOTP secrets sealed with the data key.
@@ -61,10 +62,17 @@ func (s *Store) TOTPEnabled(ctx context.Context, userID string) (bool, error) {
 	return n > 0, err
 }
 
-// Enabled reports whether the user has a second factor. Passkeys are added
-// here when their WebAuthn implementation lands.
+// SetPasskeys lets the two-factor gate count passkeys as an enrolled factor.
+func (s *Store) SetPasskeys(p *Passkeys) { s.passkeys = p }
+
+// Enabled reports whether the user has a second factor: TOTP or a passkey.
 func (s *Store) Enabled(ctx context.Context, userID string) (bool, error) {
-	return s.TOTPEnabled(ctx, userID)
+	totp, err := s.TOTPEnabled(ctx, userID)
+	if err != nil || totp || s.passkeys == nil {
+		return totp, err
+	}
+	n, err := s.passkeys.Count(ctx, userID)
+	return n > 0, err
 }
 
 // Begin creates a new unconfirmed secret and returns it with its otpauth URL.

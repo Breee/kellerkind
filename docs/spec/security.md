@@ -23,7 +23,7 @@ Order:
 
 After password login without a passkey: ask the browser to create one (conditional create) or show "Create a passkey" once.
 
-WebAuthn RP id = host of `BASE_URL`. Needs HTTPS or localhost.
+WebAuthn RP id = host of `BASE_URL` (no port); RP origin = full `BASE_URL` including a non-default port. Needs HTTPS or localhost. Registration requires a resident key and user verification; discoverable login sends no user id and `allowCredentials`, and the server checks the UV flag before signing in. See [api.md](api.md) KK-API-08 for the fixed wire shapes.
 
 ## KK-SEC-03 — Sessions
 
@@ -38,7 +38,15 @@ WebAuthn RP id = host of `BASE_URL`. Needs HTTPS or localhost.
 - Admin can reset another user's TOTP.
 - `REQUIRE_TWO_FACTOR` (roles): those users only reach Account until a passkey or TOTP exists.
 
-Passkeys are a *sign-in method*, not a second step, unless the user also enabled TOTP or the role requires 2FA — then password is followed by TOTP or a key. A confirmation code stays usable once for the first login; any further use in the same 30-second step is rejected.
+Passkeys are a *sign-in method*, not a second step, unless the user also enabled TOTP or the role requires 2FA — then password is followed by TOTP or a key. A confirmation code stays usable once for the first login; any further use in the same 30-second step is rejected. A discoverable passkey login itself counts as a complete two-factor sign-in and never prompts for TOTP.
+
+## KK-SEC-10 — Passkey storage and ceremony state
+
+- Each account has a stable opaque random `user_handle`. The credential's whole JSON is stored (public key, flags, sign count, AAGUID, clone warning) plus a queryable `credential_id`, the RP id it belongs to and `last_used_at`. The credential row is written back after every successful assertion so sign count and UV state cannot roll back.
+- Ceremony `SessionData` lives server-side under an opaque id, is single-use (kind-checked: register vs login), expires after 5 minutes, and is never put in a client-writable cookie.
+- Setup by passkey inserts the credential and consumes the one-time setup token in one transaction and creates the session immediately after commit; replay of a consumed link is `409 conflict`.
+- The unauthenticated passkey begin/finish routes and the setup passkey routes share the login rate limit and lockout, and answer failed assertions with the same uniform `401 unauthorized` as a bad password.
+- Deleting the last passkey is refused with `409 conflict` when the account has no password and no TOTP, so a user cannot lock themselves out.
 
 ## KK-SEC-05 — Roles
 

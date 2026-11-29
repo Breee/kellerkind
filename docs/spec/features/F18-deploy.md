@@ -17,6 +17,26 @@ Phase: 5. [architecture.md](../architecture.md) KK-ARCH-06.
 
 N/A (server).
 
+## Local HTTPS (`make https`)
+
+Local development uses ports that do not collide with other stacks on the same
+host: the plain app is published on host `8088`, HTTPS on host `8443`. Host ports
+80, 443 and 8080 are left alone. `make https` follows the Wedwise pattern:
+
+- a self-made CA and a server certificate in `local/certs/` with SANs
+  `DNS:kellerkind.local`, `DNS:localhost`, `IP:<LAN_IP>`, `IP:127.0.0.1`; the CA
+  is reused on repeat runs, so a phone only installs it once;
+- mDNS announcement with `avahi-publish -a -R kellerkind.local <LAN_IP>`; `-R`
+  omits the reverse entry because a second name may share that address;
+- the app starts with `BASE_URL=https://kellerkind.local:8443` and
+  `TRUST_PROXY_HEADERS=true`; `SESSION_SECRET` and `DATA_KEY` are generated once
+  into `local/.env`;
+- `make setup-link` prints the bootstrap admin SPA setup URL; the one-time token
+  can be checked at `GET /api/setup/{token}`.
+
+`make down` stops the stack but keeps the named data volume; `make up` and
+`make https` are repeatable and reuse it.
+
 ## Edge cases
 
 - PVC full: writes fail, `/api/health` stays 200, logs error; no silent SQLite corruption.

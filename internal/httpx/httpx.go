@@ -24,6 +24,7 @@ const (
 	CodeTOTPRequired   = "totp_required"
 	CodeAppVersion     = "app_version"
 	CodeTwoFactorSetup = "two_factor_setup_required"
+	CodeUpstream       = "upstream_unavailable"
 )
 
 // ErrorBody is the payload of an API error response.

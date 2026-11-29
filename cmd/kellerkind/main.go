@@ -92,12 +92,15 @@ func serve() error {
 }
 
 func healthcheck() error {
-	base := os.Getenv("BASE_URL")
-	if base == "" {
-		base = "http://localhost:8080"
+	addr := os.Getenv("LISTEN")
+	if addr == "" {
+		addr = ":8080"
+	}
+	if strings.HasPrefix(addr, ":") {
+		addr = "localhost" + addr
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(strings.TrimRight(base, "/") + "/api/health")
+	resp, err := client.Get("http://" + addr + "/api/health")
 	if err != nil {
 		return fmt.Errorf("health check: %w", err)
 	}

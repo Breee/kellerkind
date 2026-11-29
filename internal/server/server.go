@@ -21,6 +21,7 @@ import (
 	"github.com/Breee/kellerkind/internal/httpx"
 	"github.com/Breee/kellerkind/internal/inventory"
 	"github.com/Breee/kellerkind/internal/middleware"
+	"github.com/Breee/kellerkind/internal/off"
 	"github.com/Breee/kellerkind/internal/sealed"
 	"github.com/Breee/kellerkind/internal/twofactor"
 	"github.com/Breee/kellerkind/internal/users"
@@ -55,8 +56,21 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 	authService.SetLockouts(auth.NewLockouts(db))
 	twoFactorStore := twofactor.NewStore(db, box, "Kellerkind")
 	authService.SetSecondFactor(twoFactorStore)
+	passkeys, err := twofactor.NewPasskeys(db, cfg.BaseURL, "Kellerkind")
+	if err != nil {
+		return nil, fmt.Errorf("configure passkeys: %w", err)
+	}
+	twoFactorStore.SetPasskeys(passkeys)
+	authService.SetPasskeyChecker(passkeys)
 	userHandler := users.NewHandler(userStore, authService, cfg.BaseURL)
 	twoFactorHandler := twofactor.NewHandler(twoFactorStore, authService)
+	passkeyHandler := twofactor.NewPasskeyHandler(passkeys, userStore, authService, twoFactorStore, cfg.TrustProxy)
+	lookupHandler := off.NewHandler(&off.Client{
+		BaseURL:    cfg.OFFBaseURL,
+		HTTPClient: &http.Client{},
+		Cache:      off.NewSQLCache(db),
+		Quota:      middleware.NewLimiter(10, time.Minute),
+	})
 	inventoryHandler := inventory.NewHandler(db, cfg.PhotosDir)
 
 	if err := inventory.SeedSections(context.Background(), db, cfg.DefaultLocale); err != nil {
@@ -96,8 +110,15 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 	r.Use(authService.Authenticate)
 	r.Use(authService.CSRF)
 
-	r.Get("/api/health", func(w http.ResponseWriter, _ *http.Request) {
-		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "version": version.Version})
+	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		var locale string
+		if err := db.QueryRowContext(r.Context(), "SELECT default_locale FROM instance WHERE id = 1").Scan(&locale); err != nil {
+			httpx.Internal(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "version": version.Version, "default_locale": locale,
+		})
 	})
 	r.Get("/manifest.webmanifest", middleware.NoCache(manifestHandler()))
 	r.Get("/sw.js", middleware.NoCache(spa))
@@ -112,6 +133,10 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		api.Get("/me", authService.HandleMe)
 		api.With(loginLimit).Get("/setup/{token}", userHandler.HandleSetupInfo)
 		api.With(loginLimit).Post("/setup/{token}", userHandler.HandleSetupRedeem)
+		api.With(loginLimit).Post("/setup/{token}/passkey/begin", passkeyHandler.HandleSetupBegin)
+		api.With(loginLimit).Post("/setup/{token}/passkey", passkeyHandler.HandleSetupFinish)
+		api.With(loginLimit).Post("/passkey/begin", passkeyHandler.HandleLoginBegin)
+		api.With(loginLimit).Post("/passkey", passkeyHandler.HandleLoginFinish)
 
 		api.Group(func(protected chi.Router) {
 			protected.Use(authService.RequireAuth)
@@ -120,6 +145,10 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			protected.Delete("/me/sessions/{id}", authService.HandleEndSession)
 			protected.Put("/me/password", userHandler.HandleChangePassword)
 			protected.Put("/me/locale", userHandler.HandleSetLocale)
+			protected.Post("/me/passkey/begin", passkeyHandler.HandleAddBegin)
+			protected.Post("/me/passkey", passkeyHandler.HandleAddFinish)
+			protected.Get("/me/passkeys", passkeyHandler.HandleList)
+			protected.Delete("/me/passkey/{id}", passkeyHandler.HandleDelete)
 			protected.Post("/me/totp", twoFactorHandler.HandleBegin)
 			protected.Post("/me/totp/confirm", twoFactorHandler.HandleConfirm)
 			protected.Post("/me/totp/disable", twoFactorHandler.HandleDisable)
@@ -129,6 +158,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			protected.Post("/sync/push", inventoryHandler.HandlePush)
 			protected.Put("/photos/{sha256}", inventoryHandler.HandlePutPhoto)
 			protected.Get("/photos/{sha256}", inventoryHandler.HandleGetPhoto)
+			protected.Get("/lookup/barcode/{code}", lookupHandler.HandleLookup)
 			protected.Post("/codes/batch", inventoryHandler.HandleCodesBatch)
 		})
 

@@ -23,7 +23,7 @@ func testStore(t *testing.T) *Store {
 	for _, ddl := range []string{
 		`CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE,
 			display_name TEXT NOT NULL, role TEXT NOT NULL, password_hash TEXT, active INTEGER NOT NULL DEFAULT 1,
-			locale TEXT NOT NULL DEFAULT 'de', created_at TEXT NOT NULL)`,
+			locale TEXT NOT NULL DEFAULT 'de', user_handle TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
 		`CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_agent TEXT NOT NULL,
 			expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL)`,
 		`CREATE TABLE setup_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at TEXT NOT NULL,

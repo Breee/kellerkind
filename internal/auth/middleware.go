@@ -29,6 +29,12 @@ type SecondFactor interface {
 	Verify(ctx context.Context, userID, code string) (bool, error)
 }
 
+// PasskeyChecker reports whether an account has a passkey. Implemented by the
+// twofactor package without making auth depend on it.
+type PasskeyChecker interface {
+	Count(ctx context.Context, userID string) (int, error)
+}
+
 // Service ties sessions, users and HTTP concerns together.
 type Service struct {
 	sessions         *SessionStore
@@ -37,6 +43,7 @@ type Service struct {
 	baseURL          string
 	trustProxy       bool
 	secondFactor     SecondFactor
+	passkeys         PasskeyChecker
 	requireTwoFactor map[string]bool
 	lockouts         *Lockouts
 }
@@ -57,6 +64,9 @@ func (s *Service) Lockouts() *Lockouts { return s.lockouts }
 
 // SetSecondFactor enables the second login step.
 func (s *Service) SetSecondFactor(f SecondFactor) { s.secondFactor = f }
+
+// SetPasskeyChecker makes passkeys visible in identity responses.
+func (s *Service) SetPasskeyChecker(p PasskeyChecker) { s.passkeys = p }
 
 // RequireTwoFactor makes a second factor mandatory for the given roles.
 func (s *Service) RequireTwoFactor(roles []string) {
@@ -206,7 +216,10 @@ func (s *Service) secondStepRequired(ctx context.Context, identity Identity) (bo
 	if !s.requireTwoFactor[identity.Role] {
 		return false, nil
 	}
-	return s.secondFactor.Enabled(ctx, identity.ID)
+	// A passkey satisfies REQUIRE_TWO_FACTOR via twoFactorMissing, and a
+	// discoverable passkey login is itself the complete sign-in. The only
+	// follow-up step after a password in v1 is TOTP, which is absent here.
+	return false, nil
 }
 
 // TwoFactorSetupRequired reports whether the identity must enrol a second

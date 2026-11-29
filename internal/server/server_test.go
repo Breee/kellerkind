@@ -85,6 +85,7 @@ type response struct {
 	status int
 	body   []byte
 	json   map[string]any
+	header http.Header
 }
 
 func call(t *testing.T, client *http.Client, method, path string, body any, headers map[string]string) response {
@@ -122,7 +123,7 @@ func call(t *testing.T, client *http.Client, method, path string, body any, head
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := response{status: resp.StatusCode, body: data}
+	result := response{status: resp.StatusCode, body: data, header: resp.Header}
 	if len(data) > 0 && strings.Contains(resp.Header.Get("Content-Type"), "json") {
 		if err := json.Unmarshal(data, &result.json); err != nil {
 			t.Fatalf("invalid JSON: %s: %v", data, err)

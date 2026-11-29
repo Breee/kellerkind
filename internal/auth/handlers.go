@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -44,22 +45,33 @@ type identityResponse struct {
 	TwoFactorSetupRequired bool     `json:"two_factor_setup_required"`
 }
 
-func newIdentityResponse(identity Identity, totp bool) identityResponse {
+func newIdentityResponse(identity Identity, totp, passkey bool) identityResponse {
 	permissions := PermissionsForRole(identity.Role)
 	sort.Strings(permissions)
 	return identityResponse{
 		Authenticated: true, ID: identity.ID, Username: identity.Username,
 		DisplayName: identity.DisplayName, Role: identity.Role, Locale: identity.Locale,
-		Permissions: permissions, HasTOTP: totp, HasPasskey: false,
+		Permissions: permissions, HasTOTP: totp, HasPasskey: passkey,
 		TwoFactorSetupRequired: identity.TwoFactorSetupRequired,
 	}
 }
 
-func (s *Service) meFlags(ctx context.Context, identity Identity) (bool, error) {
-	if s.secondFactor == nil {
-		return false, nil
+func (s *Service) meFlags(ctx context.Context, identity Identity) (totp, passkey bool, err error) {
+	if s.secondFactor != nil {
+		totp, err = s.secondFactor.TOTPEnabled(ctx, identity.ID)
+		if err != nil {
+			return false, false, err
+		}
 	}
-	return s.secondFactor.TOTPEnabled(ctx, identity.ID)
+	if s.passkeys != nil {
+		var n int
+		n, err = s.passkeys.Count(ctx, identity.ID)
+		if err != nil {
+			return false, false, err
+		}
+		passkey = n > 0
+	}
+	return totp, passkey, nil
 }
 
 // HandleMe returns information about the current session.
@@ -69,12 +81,12 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, identityResponse{Authenticated: false, Permissions: []string{}})
 		return
 	}
-	totp, err := s.meFlags(r.Context(), identity)
+	totp, passkey, err := s.meFlags(r.Context(), identity)
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp))
+	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey))
 }
 
 // HandleLogin authenticates a user and starts a session.
@@ -168,6 +180,30 @@ func (s *Service) loginFailed(w http.ResponseWriter, r *http.Request, keys ...st
 	httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized, InvalidCredentialsMessage)
 }
 
+// CheckLockout answers 429 when one of keys is locked. It is used by the
+// unauthenticated passkey routes, which share the password login lockout.
+func (s *Service) CheckLockout(w http.ResponseWriter, r *http.Request, keys ...string) bool {
+	return s.locked(w, r, keys...)
+}
+
+// RecordFailure records a failed sign-in attempt without writing a response.
+func (s *Service) RecordFailure(r *http.Request, keys ...string) {
+	if s.lockouts == nil {
+		return
+	}
+	for _, key := range keys {
+		if _, err := s.lockouts.Fail(r.Context(), key); err != nil {
+			slog.Error("record login failure", "error", err)
+		}
+	}
+}
+
+// SignIn completes a sign-in from a passkey assertion. The caller must have
+// already verified the assertion; the response is the same as /api/login.
+func (s *Service) SignIn(w http.ResponseWriter, r *http.Request, identity Identity, keys ...string) {
+	s.signIn(w, r, identity, keys...)
+}
+
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request, identity Identity, keys ...string) {
 	if s.lockouts != nil {
 		if err := s.lockouts.Reset(r.Context(), keys...); err != nil {
@@ -185,12 +221,12 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request, identity Identi
 		httpx.Internal(w, err)
 		return
 	}
-	totp, err := s.meFlags(r.Context(), identity)
+	totp, passkey, err := s.meFlags(r.Context(), identity)
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp))
+	httpx.WriteJSON(w, http.StatusOK, newIdentityResponse(identity, totp, passkey))
 }
 
 type sessionResponse struct {

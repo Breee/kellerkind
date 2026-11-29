@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Breee/kellerkind/internal/off"
 	"github.com/Breee/kellerkind/internal/sealed"
 )
 
@@ -20,6 +21,7 @@ type Config struct {
 	DatabasePath   string
 	PhotosDir      string
 	BaseURL        string
+	OFFBaseURL     string
 	SessionSecret  string
 	DataKey        string
 	DefaultLocale  string
@@ -60,6 +62,7 @@ func Load() (Config, error) {
 		ListenAddress:  envOr("LISTEN", ":8080"),
 		DataDir:        envOr("DATA_DIR", "./data"),
 		BaseURL:        envOr("BASE_URL", "http://localhost:8080"),
+		OFFBaseURL:     envOr("OFF_BASE_URL", off.DefaultBaseURL),
 		SessionSecret:  os.Getenv("SESSION_SECRET"),
 		DataKey:        os.Getenv("DATA_KEY"),
 		DefaultLocale:  envOr("DEFAULT_LOCALE", "de"),
@@ -121,6 +124,10 @@ func (c Config) Validate() error {
 	}
 	if strings.HasSuffix(c.BaseURL, "/") {
 		return errors.New("BASE_URL must not end with a slash")
+	}
+	offURL, err := url.Parse(c.OFFBaseURL)
+	if err != nil || offURL.Host == "" || (offURL.Scheme != "http" && offURL.Scheme != "https") {
+		return errors.New("OFF_BASE_URL must be an absolute http or https URL")
 	}
 	if c.DefaultLocale != "de" && c.DefaultLocale != "en" {
 		return errors.New("DEFAULT_LOCALE must be de or en")

@@ -92,15 +92,16 @@ First boot with empty DB: if env `BOOTSTRAP_ADMIN=bree`, create that user and lo
 
 All JSON field names are `snake_case`. Errors are flat: `{ "error": "<code>", "message": "..." }`.
 Codes in v1: `unauthorized`, `forbidden`, `not_found`, `invalid`, `conflict`, `rate_limited`,
-`offline_not_supported`, `totp_required`, `app_version`, `two_factor_setup_required`, `internal_error`.
+`offline_not_supported`, `totp_required`, `app_version`, `two_factor_setup_required`,
+`upstream_unavailable`, `internal_error`.
 A failed login always answers `401` with `error: "unauthorized"` and `message: "Invalid credentials"`;
 `totp_required` is the only different login error.
 
-Implemented routes (passkey and barcode-lookup routes above are specified but land later):
+Implemented routes:
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/health` | `{ "ok": true, "version": "dev" }` |
+| GET | `/api/health` | `{ "ok": true, "version": "dev", "default_locale": "de" }` — unauthenticated; locale is the instance default, not the account locale |
 | GET | `/api/me` | `{ "authenticated": bool, "id", "username", "display_name", "role", "locale", "permissions": [...], "has_totp": bool, "has_passkey": bool, "two_factor_setup_required": bool }` (unauthenticated: `authenticated: false`, empty permissions) |
 | POST | `/api/login` | same shape as `/api/me`, plus `{ "totp": "<6 digits>" }` on follow-up when `totp_required` |
 | POST | `/api/logout` | `{ "success": true }` |
@@ -126,3 +127,45 @@ Setup URLs are browser URLs `{BASE_URL}/setup/{token}`; the API path is `{BASE_U
 `GET /api/photos/{sha256}` returns the JPEG with `Cache-Control: private, max-age=31536000, immutable`;
 `PUT` answers `204` and accepts at most 8 MB, sha256 of body must match the path. The body must be a decodable JPEG with no EXIF APP1 segment and longest side ≤ 1600 px, otherwise `400 invalid`; the client strips and downsizes before upload (PoC 04) and the server stores the bytes unchanged.
 `X-Kellerkind-Client` is mandatory on `/api/sync/*` and a differing major version is refused with `409 app_version`; health, auth, user and admin routes are unaffected.
+
+## KK-API-08 — Passkeys and barcode lookup (wire shapes)
+
+These are the fixed v1 shapes. `options` is exactly the object `@simplewebauthn/browser` 14 takes as
+`optionsJSON`: the **inner** `PublicKeyCredentialCreationOptions` / `PublicKeyCredentialRequestOptions`,
+not the `go-webauthn` wrapper with a top-level `publicKey`. `credential` is the object returned by
+`startRegistration` / `startAuthentication`: `{ id, rawId, response, type, clientExtensionResults? }`.
+
+| Method | Path | Request | Answer |
+|---|---|---|---|
+| POST | `/api/setup/{token}/passkey/begin` | — | `{ "session_id": "<opaque>", "options": {…} }` |
+| POST | `/api/setup/{token}/passkey` | `{ "session_id", "credential", "name"? }` | `{ "signed_in": true, "two_factor_setup_required": bool }` + session cookie |
+| POST | `/api/passkey/begin` | — | `{ "session_id": "<opaque>", "options": {…} }` (no user id, no `allowCredentials`) |
+| POST | `/api/passkey` | `{ "session_id", "credential" }` | same shape as `POST /api/login` success (identity object); a passkey login is a complete two-factor sign-in |
+| POST | `/api/me/passkey/begin` | — | `{ "session_id": "<opaque>", "options": {…} }` |
+| POST | `/api/me/passkey` | `{ "session_id", "credential", "name"? }` | `{ "id", "name", "created_at" }` |
+| GET | `/api/me/passkeys` | — | `{ "passkeys": [{ "id", "name", "created_at", "last_used_at" }] }` |
+| DELETE | `/api/me/passkey/{id}` | — | `204`; `409 conflict` if it is the last passkey and `password_hash` is null and TOTP is off |
+| GET | `/api/lookup/barcode/{code}` | EAN-8/13 or UPC-A digits | `{ "barcode", "product_name", "brand", "quantity" }` |
+
+Behavioural constraints:
+
+- `session_id` is a server-side, single-use ceremony handle with a 5-minute TTL. A reused or
+  mismatched handle is `400 invalid`; an invalid/expired setup token is `409 conflict` at both begin
+  and finish. For setup the credential insert and token consumption are one transaction and the
+  session is created immediately after commit; a replay of a consumed link is `409 conflict`.
+- Registration uses `resident_key: "required"` and `user_verification: "required"`. Discoverable
+  login has no user id and no `allowCredentials`, requires user verification, and the server also
+  checks the assertion's UV flag before signing in. Credentials are keyed by a stable opaque user
+  handle stored on the account; RP ID is the host of `BASE_URL` (no port) and RP origin is the full
+  `BASE_URL` (including a non-default port).
+- The two unauthenticated passkey routes and the two setup passkey routes share the login rate limit
+  (10 requests / 15 min / IP). The unauthenticated passkey finish additionally checks the login
+  lockout by IP and records failed assertions there. Failed assertions return the same
+  `401 unauthorized` / "Invalid credentials" as a bad password; no user enumeration.
+- `has_passkey` in `/api/me` is true when the account has at least one credential. A passkey
+  satisfies `REQUIRE_TWO_FACTOR`: such a session is not gated by `two_factor_setup_required`.
+- Barcode validation rejects anything but exactly 8, 12 or 13 ASCII digits with `400 invalid`.
+  Unknown products answer `404 not_found`. Any upstream timeout, 5xx, malformed response or local
+  outbound quota rejection answers `503` with `error: "upstream_unavailable"`. The proxy sends a
+  custom User-Agent, waits at most 3 s, and caches success for 30 days / not-found for 24 h in
+  SQLite; outbound requests are limited to 10 per minute per instance (below OFF's 15/min/IP).

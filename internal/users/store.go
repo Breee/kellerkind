@@ -35,6 +35,7 @@ type User struct {
 	PasswordHash string
 	Active       bool
 	Locale       string
+	UserHandle   string
 	CreatedAt    time.Time
 	LastSeenAt   sql.NullString
 	TOTP         bool
@@ -45,6 +46,7 @@ func (u User) Identity() auth.Identity {
 	return auth.Identity{
 		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 		Role: u.Role, Active: u.Active, PasswordHash: u.PasswordHash, Locale: u.Locale,
+		UserHandle: u.UserHandle,
 	}
 }
 
@@ -125,10 +127,14 @@ func (s *Store) Create(ctx context.Context, params CreateParams) (User, error) {
 		locale = "de"
 	}
 	id := ulid.Make().String()
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO users (id, username, display_name, role, password_hash, active, locale, created_at)
-		 VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-		id, username, displayName, params.Role, hash, locale, time.Now().UTC().Format(time.RFC3339))
+	handle, err := randomToken(24)
+	if err != nil {
+		return User{}, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO users (id, username, display_name, role, password_hash, active, locale, user_handle, created_at)
+		 VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+		id, username, displayName, params.Role, hash, locale, handle, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		if isUniqueViolation(err) {
 			return User{}, ErrUsernameTaken
@@ -139,7 +145,7 @@ func (s *Store) Create(ctx context.Context, params CreateParams) (User, error) {
 }
 
 const userColumns = `users.id, users.username, users.display_name, users.role, users.password_hash,
-	users.active, users.locale, users.created_at,
+	users.active, users.locale, users.user_handle, users.created_at,
 	(SELECT MAX(last_seen_at) FROM sessions WHERE sessions.user_id = users.id) AS last_seen_at,
 	EXISTS(SELECT 1 FROM totp WHERE totp.user_id = users.id AND totp.confirmed_at != '') AS totp`
 
@@ -151,7 +157,7 @@ func scanUser(row scanner) (User, error) {
 	var totp int
 	var created string
 	err := row.Scan(&user.ID, &user.Username, &user.DisplayName, &user.Role, &hash,
-		&user.Active, &user.Locale, &created, &user.LastSeenAt, &totp)
+		&user.Active, &user.Locale, &user.UserHandle, &created, &user.LastSeenAt, &totp)
 	if err != nil {
 		return User{}, fmt.Errorf("scan user: %w", err)
 	}
@@ -178,6 +184,15 @@ func (s *Store) GetByID(ctx context.Context, id string) (User, error) {
 // GetByUsername returns a user by username.
 func (s *Store) GetByUsername(ctx context.Context, username string) (User, error) {
 	return s.queryOne(ctx, "SELECT "+userColumns+" FROM users WHERE users.username = ?", NormalizeUsername(username))
+}
+
+// GetByHandle resolves the opaque user handle carried by a discoverable
+// passkey assertion.
+func (s *Store) GetByHandle(ctx context.Context, handle string) (User, error) {
+	if handle == "" {
+		return User{}, ErrNotFound
+	}
+	return s.queryOne(ctx, "SELECT "+userColumns+" FROM users WHERE users.user_handle = ?", handle)
 }
 
 // List returns all users ordered by username.

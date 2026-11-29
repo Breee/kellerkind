@@ -36,6 +36,7 @@ type Identity struct {
 	DisplayName  string
 	Role         string
 	Locale       string
+	UserHandle   string
 	Active       bool
 	PasswordHash string
 	// TwoFactorSetupRequired restricts a session to account endpoints until
