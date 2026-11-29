@@ -51,6 +51,7 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  build: { outDir: 'dist' },
+  // No inlined data: assets: the CSP allows fonts and images from 'self' only.
+  build: { outDir: 'dist', assetsInlineLimit: 0 },
   server: { proxy: { '/api': 'http://localhost:8080' } },
 })
