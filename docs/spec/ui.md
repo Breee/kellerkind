@@ -89,3 +89,7 @@ Build these screens in German (UI copy in German), iPhone 14 width, with realist
 
 Empty states with one obvious next action. Component set: shadcn-like buttons, cards, pills, sheets, toasts. Light theme not needed. Export as a React + Tailwind app.
 ```
+
+## KK-UI-07 — v0 dump
+
+The generated mock lives in [`docs/v0/`](../v0/). It is a look reference, not a dependency. Tokens in `docs/v0/globals.css` match KK-UI-01. Rebuild screens on Vite + TanStack; do not run the Next app. Keep/drop list and spec mismatches: [`docs/v0/README.md`](../v0/README.md).

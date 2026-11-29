@@ -59,6 +59,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [api.md](api.md) | HTTP API |
 | [security.md](security.md) | Auth, sessions, passkeys, setup links, TOTP |
 | [ui.md](ui.md) | Design system, navigation, v0.dev prompt |
+| [../v0/](../v0/) | v0.dev dump: screens + tokens (look only) |
 | [pocs.md](pocs.md) | Proofs of concept required before build |
 | [features/](features/) | One file per feature, numbered requirements |
 
