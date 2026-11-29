@@ -101,6 +101,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0009](../adr/0009-rich-items.md) | Expiry, photos, barcodes, locations |
 | [0010](../adr/0010-lww-per-entity.md) | Last-write-wins per entity, tombstones |
 | [0011](../adr/0011-cellar-sessions.md) | Long sessions so a cellar trip does not expire |
+| [0012](../adr/0012-zxing-wasm-decoder.md) | zxing-wasm decodes QR and product barcodes, self-hosted wasm |
 
 ## Open decisions
 

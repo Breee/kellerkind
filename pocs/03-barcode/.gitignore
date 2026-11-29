@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+public/zxing_reader.wasm
+fixtures/*.png
+fixtures/*.mjpeg
+fixtures/*.y4m
