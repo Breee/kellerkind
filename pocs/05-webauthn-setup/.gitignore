@@ -1,0 +1,6 @@
+node_modules/
+webauthn-poc
+server.log
+test-results/
+playwright-report/
+*.db

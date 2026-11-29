@@ -1,0 +1,15 @@
+{
+  "name": "kellerkind-webauthn-poc",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
