@@ -9,3 +9,4 @@ web/dist/*
 !web/dist/.gitkeep
 test-results/
 playwright-report/
+web/public/zxing_reader.wasm

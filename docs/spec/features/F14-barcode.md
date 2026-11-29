@@ -28,6 +28,10 @@ Scan the oat milk, name appears, quantity 1, done.
 
 ## DONE
 
-- [ ] Mock OFF in tests: name filled
-- [ ] User-edited name not overwritten
-- [ ] PoC decodes a real EAN from camera
+- [x] Mock OFF in tests: name filled
+- [x] User-edited name not overwritten
+- [x] Fake camera decodes a real EAN-13 in the app
+
+## Implementation note
+
+The lookup is capped at 3 s in the client. A typed or decoded barcode is stored even when the lookup fails; an existing user-edited name is only replaced after an explicit confirm.

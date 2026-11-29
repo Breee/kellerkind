@@ -1,0 +1,59 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function createBox(page: Page, name: string): Promise<{ id: string; code: string }> {
+  await page.goto('/boxes')
+  await page.getByRole('button', { name: 'Neue Box' }).click()
+  await page.getByLabel('Name (optional)').fill(name)
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+  const id = new URL(page.url()).pathname.split('/').pop()!
+  const code = await page.evaluate((boxId) => new Promise<string>((resolve, reject) => {
+    const request = indexedDB.open('kellerkind-replica')
+    request.onsuccess = () => {
+      const all = request.result.transaction('codes', 'readonly').objectStore('codes').getAll()
+      all.onsuccess = () => resolve((all.result as { box_id: string; code: string }[])
+        .find((row) => row.box_id === boxId)?.code ?? '')
+      all.onerror = () => reject(all.error)
+    }
+    request.onerror = () => reject(request.error)
+  }), id)
+  return { id, code }
+}
+
+async function addItem(page: Page, name: string, notes = '', barcode = '') {
+  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Notizen').fill(notes)
+  if (barcode) await page.locator('[data-testid="barcode-input"]').fill(barcode)
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.locator('[data-testid="item-row"]').filter({ hasText: name })).toBeVisible()
+}
+
+test('replica search is diacritics-insensitive, grouped and offline-ready', async ({ page, context }) => {
+  const { id, code } = await createBox(page, 'Vorräte')
+  await addItem(page, 'Öl', 'für Salat')
+  await addItem(page, 'Hafermilch', 'im Kühlschrank', '4006040197218')
+
+  await page.goto('/search')
+  const input = page.locator('[data-testid="search-input"]')
+  await input.fill('öl')
+  await expect(page.locator('[data-testid="search-items"]')).toContainText('Öl')
+  await input.fill('ÖL')
+  await expect(page.locator('[data-testid="search-items"]')).toContainText('Öl')
+  await input.fill('salat')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Öl' }).first()).toBeVisible()
+  await input.fill('4006040197218')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Hafermilch' }).first()).toBeVisible()
+
+  await input.fill(code.toLowerCase())
+  await expect(page.locator('[data-testid="search-boxes"]')).toContainText('Vorräte')
+
+  await context.setOffline(true)
+  await input.fill('hafer')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Hafermilch' }).first()).toBeVisible()
+
+  await input.fill('   ')
+  await expect(page.locator('[data-testid="search-recents"]')).toContainText('Vorräte')
+  await page.locator('[data-testid="search-recents"] [data-testid="search-result"]').first().click()
+  await expect(page).toHaveURL(new RegExp(`/boxes/${id}$`))
+})

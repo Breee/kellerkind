@@ -74,7 +74,29 @@
   .code { @apply font-mono text-[10px] tracking-wide; }
 }
 
+/* F16 — print CSS. No PDF library: the browser owns A4 pagination. */
+.print-sheet { background: #fff; color: #000; }
+.print-grid { display: grid; width: 100%; }
+.print-label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid #000; background: #fff; break-inside: avoid;
+}
+.print-wordmark { color: #000; font-size: 7pt; font-weight: 800; letter-spacing: .12em; }
+.print-code { color: #000; font-size: 9pt; }
+.qr-print { image-rendering: pixelated; }
+
+@page { size: A4 portrait; margin: 0; }
 @media print {
-  body { background: white; }
-  header, nav { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  header, nav, .print-controls { display: none !important; }
+  .print-sheet { width: 210mm; max-width: none; margin: 0 !important; padding: 8mm !important; background: #fff !important; }
+  .print-grid { display: grid !important; width: 100% !important; gap: 0 !important; }
+  .print-label {
+    height: 33mm; border: 1px solid #000 !important; background: #fff !important;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .print-label img.qr-print { width: 26mm !important; height: 26mm !important; padding: 0 !important; background: #fff !important; }
+  .print-label .print-code { font-size: 8pt !important; }
+  [data-testid="single-label"] { width: 100mm; margin: 0 !important; padding: 10mm !important; }
+  [data-testid="single-label"] img.qr-print { width: 60mm !important; height: 60mm !important; }
 }

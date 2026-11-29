@@ -1,6 +1,8 @@
 import { localeTag, t, type MessageKey } from './i18n'
 
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION ?? '0.1.0'
+// The Go server accepts sync clients whose major version is 1 (checkClientVersion).
+export const CLIENT_HEADER = `v1.${APP_VERSION}`
 
 export class ApiError extends Error {
   status: number
@@ -38,7 +40,7 @@ function messageFor(payload: unknown, status: number, code?: string): string {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {
-    'X-Kellerkind-Client': APP_VERSION,
+    'X-Kellerkind-Client': CLIENT_HEADER,
     'Accept-Language': localeTag(),
   }
   if (body !== undefined) headers['Content-Type'] = 'application/json'

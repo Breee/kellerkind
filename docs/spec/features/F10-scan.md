@@ -28,6 +28,6 @@ One-handed, one second, box contents on screen, no signal.
 
 ## DONE
 
-- [ ] Playwright can type a code (camera mocked) and open the box
+- [x] Fake-camera MJPEG decode opens the known box; unused code opens the create sheet; offline scan works
 - [ ] PoC README: real phone photo of a printed label decoded
-- [ ] Permission-denied fallback works
+- [x] Permission-denied fallback works

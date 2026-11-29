@@ -26,5 +26,5 @@ Full. Search never hits the network.
 
 ## DONE
 
-- [ ] Offline search hits
-- [ ] Öl/öl fixture
+- [x] Offline search hits
+- [x] Öl/öl fixture

@@ -31,7 +31,7 @@ Print 24 blanks on Sunday, stick them in the cellar on Saturday, scan, name the 
 
 ## DONE
 
-- [ ] Batch 24 unused
-- [ ] Assign on first scan
-- [ ] Per-box print preview contains `/b/{code}`
+- [x] Batch 24 unused
+- [x] Assign on first scan
+- [x] Per-box print preview contains `/b/{code}`
 - [ ] Retired code still opens box

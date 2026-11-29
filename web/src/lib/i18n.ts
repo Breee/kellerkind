@@ -45,6 +45,17 @@ export function resolveLocale(meLocale?: string, defaultLocale?: string, navigat
   return navigatorLanguage?.toLowerCase().startsWith('en') ? 'en' : 'de'
 }
 
+export function getStoredLocale(): Locale | null {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(CHOICE) : null
+  return isLocale(stored) ? stored : null
+}
+
+// A sign-in starts from the account's language. Later changes on this device
+// win locally and are pushed to the server by chooseLocale (F04).
+export function adoptAccountLocale(meLocale?: string): void {
+  if (isLocale(meLocale)) setLocale(meLocale)
+}
+
 // A choice made on this device is the local replica of the preference (F04-03).
 export function initLocale(meLocale?: string, defaultLocale?: string): Locale {
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(CHOICE) : null

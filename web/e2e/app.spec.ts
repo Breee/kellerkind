@@ -91,6 +91,7 @@ test('f. bottom nav on phone, left rail on desktop', async ({ page }) => {
 })
 
 test('g. signed-out users only see login', async ({ page }) => {
+  await page.context().clearCookies()
   await page.unrouteAll()
   await page.route('**/api/me', (route) =>
     route.fulfill({

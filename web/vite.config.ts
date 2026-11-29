@@ -43,7 +43,7 @@ export default defineConfig({
         // skipWaiting stays false: registerType 'prompt' waits for the user.
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2,woff,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2,woff,png,ico,wasm}'],
       },
     }),
     keepDist(),

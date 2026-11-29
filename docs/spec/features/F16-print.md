@@ -25,5 +25,5 @@ One A4 sheet, kitchen printer, stickers in the drawer before the cellar trip.
 
 ## DONE
 
-- [ ] Print preview contains 24 distinct `/b/{code}` strings
-- [ ] Single label contains the box's current code
+- [x] Print preview contains 24 distinct `/b/{code}` strings
+- [x] Single label contains the box's current code

@@ -25,6 +25,10 @@ A photo of the box side is enough when the QR is torn.
 
 ## DONE
 
-- [ ] PoC ingest strips EXIF (strings on file empty for GPS)
-- [ ] Offline take → online appears on second device
-- [ ] 8 MB+ rejected
+- [x] PoC ingest strips EXIF (strings on file empty for GPS)
+- [x] Offline take → online appears on second device
+- [x] 8 MB+ rejected
+
+## Implementation note
+
+`photo_id` is the ULID of the photo row; SHA-256 is only the blob key. Selecting identical bytes reuses an existing row (the server rejects a second row with the same hash), and replacing keeps that id. Blobs are cached in IndexedDB and uploaded before the referring mutations.

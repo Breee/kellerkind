@@ -1,6 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '@/components/Placeholder'
+import { BoxView } from '@/components/BoxView'
 
 export const Route = createFileRoute('/boxes/$id/')({
-  component: () => <Placeholder eyebrow="route.box.eyebrow" title="route.box.title" empty="empty.box" />,
+  component: BoxRoute,
 })
+
+function BoxRoute() {
+  const { id } = Route.useParams()
+  return <BoxView id={id} />
+}

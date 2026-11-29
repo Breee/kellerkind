@@ -27,7 +27,11 @@ Search result "Hafermilch → Karton 12 → Keller / Regal 2 / Links" is enough 
 
 ## DONE
 
-- [ ] Depth 5 rejected
-- [ ] Cycle rejected
-- [ ] Delete with box rejected
-- [ ] Path shown on box page
+- [x] Depth 5 rejected
+- [x] Cycle rejected
+- [x] Delete with box rejected
+- [x] Path shown on box page
+
+## Implementation note
+
+F07-04 is a bottom sheet on the phone (`LocationPicker`), not a `<select>`; paths stay computed from the tree.

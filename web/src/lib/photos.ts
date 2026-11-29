@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react'
+import { monotonicFactory } from 'ulid'
+import { ApiError, CLIENT_HEADER } from './api'
+import { localeTag, t } from './i18n'
+import {
+  PhotoTooLargeError, UnsupportedImageError, UnsupportedImageTypeError, ingestPhoto,
+} from './ingest'
+import { reportWriteError } from '@/replica/sync'
+import { deletePhotoBlob, getPhotoBlob, getRow, listRows, markPhotoUploaded, putPhotoBlob, writeBatch, type WriteEntry } from '@/replica/db'
+import { notifyLocalWrite } from '@/replica/sync'
+import type { BoxRow, ItemRow, PhotoRow } from '@/replica/types'
+
+const ulid = monotonicFactory()
+
+export { ingestPhoto }
+
+export function photoErrorMessage(error: unknown): string {
+  if (error instanceof PhotoTooLargeError) return t('photos.error.size')
+  if (error instanceof UnsupportedImageTypeError) return t('photos.error.type')
+  if (error instanceof UnsupportedImageError) return t('photos.error.decode')
+  if (error instanceof Error && error.name === 'QuotaExceededError') return t('photos.error.quota')
+  return error instanceof Error && error.message ? error.message : t('photos.error.decode')
+}
+
+// photo_id is the ULID of the photo row (KK-DM-07); sha256 is the blob key.
+// The photo row and the referring box/item are written in one transaction.
+export async function saveEntityPhoto(
+  entity: 'box' | 'item', id: string, stored: StoredPhoto | null, removedId?: string,
+): Promise<void> {
+  const entries: WriteEntry[] = []
+  const rows = await listRows<PhotoRow>('photo')
+  const removedRow = rows.find((row) => row.id === removedId)
+  if (stored) {
+    // Reuse a row for identical bytes (server rejects a second row with the
+    // same sha256) and reuse the id on replace to avoid a delete/reference race.
+    const byHash = rows.find((row) => !row.deleted_at && row.sha256 === stored.sha256)
+    const rowId = byHash?.id ?? removedRow?.id ?? stored.id
+    if (!byHash) {
+      entries.push({ entity: 'photo', id: rowId, payload: {
+        sha256: stored.sha256, mime: 'image/jpeg', width: stored.width,
+        height: stored.height, bytes: stored.bytes, local_only: true,
+      } })
+    }
+    entries.push({ entity, id, payload: { photo_id: rowId } })
+  } else {
+    entries.push({ entity, id, payload: { photo_id: null } })
+    if (removedRow) {
+      entries.push({ entity: 'photo', id: removedRow.id, op: 'delete', payload: {} })
+    }
+  }
+  await writeBatch(entries)
+  if (removedRow && stored && removedRow.sha256 !== stored.sha256) {
+    await deletePhotoIfUnused(removedRow.sha256)
+  }
+  await notifyLocalWrite()
+}
+
+export async function deletePhotoIfUnused(sha256: string): Promise<void> {
+  const [rows, boxes, items] = await Promise.all([
+    listRows<PhotoRow>('photo'),
+    listRows<BoxRow>('box'),
+    listRows<ItemRow>('item'),
+  ])
+  const referenced = rows.some((row) => row.sha256 === sha256 && !row.deleted_at)
+    || boxes.some((row) => row.photo_id === rows.find((p) => p.sha256 === sha256)?.id)
+    || items.some((row) => row.photo_id === rows.find((p) => p.sha256 === sha256)?.id)
+  if (!referenced) await deletePhotoBlob(sha256)
+}
+
+export interface StoredPhoto {
+  // ULID of the photo row, used as box/item photo_id.
+  id: string
+  sha256: string
+  width: number
+  height: number
+  bytes: number
+}
+
+// Ingest, downscale, strip EXIF, hash and cache the blob locally. The caller
+// writes the photo row and the referring entity in the SAME replica write.
+export async function ingestAndStore(file: File): Promise<StoredPhoto> {
+  const result = await ingestPhoto(file)
+  try {
+    await putPhotoBlob(result.sha256, result.blob)
+  } catch (error) {
+    reportWriteError(error)
+    throw error
+  }
+  return {
+    id: ulid(),
+    sha256: result.sha256,
+    width: result.width,
+    height: result.height,
+    bytes: result.blob.size,
+  }
+}
+
+// KK-SYNC-06: upload bytes BEFORE the mutations that reference the photo row.
+export async function uploadPendingPhotos(): Promise<void> {
+  const rows = await listRows<PhotoRow>('photo')
+  for (const row of rows) {
+    if (!row.local_only || row.deleted_at) continue
+    const blob = await getPhotoBlob(row.sha256)
+    if (!blob) continue
+    let response: Response
+    try {
+      response = await fetch(`/api/photos/${row.sha256}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-Kellerkind-Client': CLIENT_HEADER,
+          'Accept-Language': localeTag(),
+        },
+        body: blob,
+      })
+    } catch {
+      throw new ApiError(t('photos.error.upload'), 0, 'offline')
+    }
+    if (!response.ok && response.status !== 204) {
+      throw new ApiError(t('photos.error.upload'), response.status, undefined)
+    }
+    await markPhotoUploaded(row.sha256)
+  }
+}
+
+const urls = new Map<string, string>()
+const inFlight = new Map<string, Promise<string | null>>()
+
+// F13-04/F13-06: no public URL. Fetch only when a component actually renders
+// the photo, and keep the bytes in IndexedDB for the next offline visit.
+export async function loadPhotoUrl(sha256: string): Promise<string | null> {
+  const cached = urls.get(sha256)
+  if (cached) return cached
+  const pending = inFlight.get(sha256)
+  if (pending) return pending
+
+  const task = (async () => {
+    let blob = await getPhotoBlob(sha256)
+    if (!blob) {
+      const response = await fetch(`/api/photos/${sha256}`, {
+        credentials: 'include',
+        headers: { 'X-Kellerkind-Client': CLIENT_HEADER, 'Accept-Language': localeTag() },
+      })
+      if (!response.ok) return null
+      blob = await response.blob()
+      try {
+        await putPhotoBlob(sha256, blob)
+      } catch (error) {
+        reportWriteError(error)
+      }
+    }
+    const url = URL.createObjectURL(blob)
+    urls.set(sha256, url)
+    return url
+  })()
+  inFlight.set(sha256, task)
+  try {
+    return await task
+  } finally {
+    inFlight.delete(sha256)
+  }
+}
+
+// A box/item stores a photo ULID; the row carries the sha256 blob key.
+export function usePhotoUrl(photoId?: string | null): string | null {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!photoId) { setUrl(null); return }
+    let active = true
+    void getRow<PhotoRow>('photo', photoId)
+      .then((row) => (row ? loadPhotoUrl(row.sha256) : null))
+      .then((next) => { if (active) setUrl(next) })
+    return () => { active = false }
+  }, [photoId])
+  return url
+}

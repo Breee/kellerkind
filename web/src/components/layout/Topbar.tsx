@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { WifiOff } from 'lucide-react'
+import { instanceQuery } from '@/lib/queries'
 import { useT } from '@/lib/i18n'
 import type { Me } from '@/lib/auth'
 import { useOnline } from '@/lib/online'
@@ -10,6 +12,7 @@ export function Topbar({ me }: { me: Me | null }) {
   const t = useT()
   const online = useOnline()
   const pending = usePendingCount()
+  const { data: instance } = useQuery(instanceQuery)
 
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
@@ -18,7 +21,7 @@ export function Topbar({ me }: { me: Me | null }) {
           Kellerkind<span className="text-primary">.</span>
         </span>
         <span className="mt-0.5 block text-[10px] uppercase tracking-[.15em] text-muted-foreground">
-          {me?.householdName ?? t('app.household')}
+          {instance?.household_name || me?.householdName || t('app.household')}
         </span>
       </Link>
       <div className="flex items-center gap-2">

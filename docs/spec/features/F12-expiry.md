@@ -25,5 +25,5 @@ You see the yogurt that dies tomorrow without opening every box.
 
 ## DONE
 
-- [ ] Fixtures: expired, soon, later — groups correct
-- [ ] Timezone: date-only, no UTC shift of the calendar day
+- [x] Fixtures: expired, soon, later — groups correct
+- [x] Timezone: date-only, no UTC shift of the calendar day

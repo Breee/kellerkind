@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { Flashlight, Keyboard } from 'lucide-react'
+import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
+import { useT } from '@/lib/i18n'
+import { addScan } from '@/replica/db'
+import { useReplicaList, useScans } from '@/replica/hooks'
+import { isValidCode } from '@/replica/validation'
+import type { CodeRow } from '@/replica/types'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { inputClass } from '@/components/forms'
+
+// The wasm is copied into public/ by scripts/copy-wasm.mjs and precached by
+// the service worker. Without this override zxing fetches from a CDN.
+export const wasmUrl = new URL('/zxing_reader.wasm', location.origin).href
+export const wasmReady = Promise.resolve(
+  prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith('.wasm') ? wasmUrl : prefix + path,
+    },
+    fireImmediately: true,
+  }),
+)
+
+export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): string | null {
+  const value = text.trim().toUpperCase()
+  if (mode === 'barcode') return /^\d{8}$|^\d{12}$|^\d{13}$/.test(value) ? value : null
+  const fromUrl = value.match(/\/B\/([0-9A-Z]{10})(?:\D|$)/)
+  if (fromUrl && isValidCode(fromUrl[1])) return fromUrl[1]
+  if (isValidCode(value)) return value
+  return null
+}
+
+export function Scanner({
+  onDetected, mode = 'qr',
+}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode' }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const video = useRef<HTMLVideoElement>(null)
+  const last = useRef<string | null>(null)
+  const [status, setStatus] = useState<'starting' | 'running' | 'denied' | 'error'>('starting')
+  const [manual, setManual] = useState('')
+  const [torch, setTorch] = useState(false)
+  const [hasTorch, setHasTorch] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    let stream: MediaStream | undefined
+    let timer: ReturnType<typeof setInterval> | undefined
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+
+    async function start() {
+      try {
+        await wasmReady
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        if (!active || !video.current) return
+        video.current.srcObject = stream
+        await video.current.play()
+        setStatus('running')
+        const track = stream.getVideoTracks()[0]
+        const capabilities = track.getCapabilities?.() as { torch?: boolean } | undefined
+        setHasTorch(Boolean(capabilities?.torch))
+        timer = setInterval(async () => {
+          const element = video.current
+          if (!ctx || !element || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !element.videoWidth) return
+          canvas.width = element.videoWidth
+          canvas.height = element.videoHeight
+          ctx.drawImage(element, 0, 0, canvas.width, canvas.height)
+          try {
+            const hits = await readBarcodes(ctx.getImageData(0, 0, canvas.width, canvas.height), {
+              formats: mode === 'barcode' ? ['EAN13', 'EAN8', 'UPCA'] : ['QRCode'],
+              tryHarder: true, tryDenoise: true, maxNumberOfSymbols: 1,
+            })
+            if (hits.length > 0) {
+              const code = parsePayload(hits[0].text, mode)
+              if (code && code !== last.current) {
+                last.current = code
+                void addScan(code)
+                onDetected(code)
+              }
+            }
+          } catch {
+            // A single bad frame is not an error; keep decoding.
+          }
+        }, 100)
+      } catch (cause) {
+        console.error('scanner start failed', cause)
+        if (active) setStatus('denied')
+      }
+    }
+    void start()
+    return () => {
+      active = false
+      if (timer) clearInterval(timer)
+      stream?.getTracks().forEach((track) => track.stop())
+    }
+  }, [onDetected, mode])
+
+  async function toggleTorch() {
+    const track = video.current?.srcObject instanceof MediaStream ? video.current.srcObject.getVideoTracks()[0] : undefined
+    if (!track) return
+    await track.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] })
+    setTorch(!torch)
+  }
+
+  function submitManual(event: FormEvent) {
+    event.preventDefault()
+    const code = parsePayload(manual, mode)
+    if (!code) { setStatus('error'); return }
+    void addScan(code)
+    onDetected(code)
+  }
+
+  const codes = useReplicaList<CodeRow>('code', false)
+  const scans = useScans()
+  void codes
+
+  Object.assign(window, {
+    __kkScan: { wasmUrl, ready: wasmReady, mode, result: () => last.current },
+  })
+
+  return (
+    <div>
+      <div className="relative flex h-[340px] w-full flex-col items-center justify-center overflow-hidden rounded-[26px] border border-white/[.08] bg-[radial-gradient(ellipse_at_50%_48%,#282b2c_0%,#191b1f_42%,#111215_100%)]">
+        <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover opacity-90" data-testid="camera" />
+        <div className="relative h-[190px] w-[230px] rounded-[28px] border-2 border-primary shadow-[0_0_48px_rgba(200,245,74,.09)]" />
+        <p className="relative mt-6 rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground">
+          {status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t('scan.hint')}
+        </p>
+        {hasTorch && (
+          <button data-testid="torch" aria-label={t('scan.torch')} onClick={() => void toggleTorch()}
+            className="absolute right-4 top-4 z-10 flex size-11 items-center justify-center rounded-full bg-black/60 text-primary">
+            <Flashlight size={20} />
+          </button>
+        )}
+      </div>
+
+      {status === 'denied' && (
+        <Card className="mt-4 p-5">
+          <form onSubmit={submitManual} className="flex gap-2">
+            <input className={inputClass} value={manual} onChange={(event) => setManual(event.target.value)}
+              placeholder={t('scan.manual')} aria-label={t('scan.manual')} />
+            <Button type="submit">{t('scan.manualSubmit')}</Button>
+          </form>
+        </Card>
+      )}
+      {status !== 'denied' && (
+        <button onClick={() => setStatus('denied')} className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
+          <Keyboard size={15} /> {t('scan.manual')}
+        </button>
+      )}
+
+      {scans.length > 0 && (
+        <div className="mt-6">
+          <p className="eyebrow mb-3">{t('scan.last')}</p>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {scans.map((scan) => (
+              <button key={scan.id} onClick={() => navigate({ to: '/b/$code', params: { code: scan.code } })}
+                className="min-w-[130px] rounded-2xl border border-white/[.07] bg-card p-3 text-left">
+                <span className="code block text-[11px] text-primary">{scan.code}</span>
+                <span className="mt-1 block text-[10px] text-muted-foreground">{new Date(scan.at).toLocaleTimeString()}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

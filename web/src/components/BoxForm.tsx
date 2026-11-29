@@ -1,0 +1,92 @@
+import { useState, type FormEvent } from 'react'
+import { monotonicFactory } from 'ulid'
+import { useNavigate } from '@tanstack/react-router'
+import { useT } from '@/lib/i18n'
+import { runWrite } from '@/lib/writes'
+import { LocationPicker } from '@/components/LocationPicker'
+import { takeUnusedCode, writeBatch, writeEntity } from '@/replica/db'
+import { useReplicaList } from '@/replica/hooks'
+import { generateCode, validateBox } from '@/replica/validation'
+import type { BoxRow, CodeRow, LocationRow, SectionRow } from '@/replica/types'
+import { Card } from '@/components/ui/card'
+import { Field, FormActions, FormError, inputClass } from '@/components/forms'
+
+export function BoxForm({
+  box, codeId, onDone,
+}: { box?: BoxRow; codeId?: string; onDone?: () => void }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const sections = useReplicaList<SectionRow>('section')
+  const locations = useReplicaList<LocationRow>('location')
+  const boxes = useReplicaList<BoxRow>('box')
+  const codes = useReplicaList<CodeRow>('code', false)
+  const [name, setName] = useState(box?.name ?? '')
+  const [sectionId, setSectionId] = useState(box?.section_id ?? '')
+  const [locationId, setLocationId] = useState(box?.location_id ?? '')
+  const [notes, setNotes] = useState(box?.notes ?? '')
+  const [error, setError] = useState('')
+
+  const activeCode = codes.find((code) => code.id === codeId)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const problem = validateBox({ name, notes }, boxes, box?.id ?? '')
+    if (problem) { setError(t(problem)); return }
+    let id = box?.id
+    const message = await runWrite(async () => {
+      if (box) {
+        await writeEntity('box', {
+          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes,
+        }, box.id)
+      } else {
+        const stock = await takeUnusedCode()
+        const code = activeCode?.code ?? stock?.code ?? generateCode()
+        const newBoxId = monotonicFactory()()
+        id = newBoxId
+        const codeEntry = activeCode || stock
+          ? { entity: 'code' as const, id: (activeCode ?? stock)!.id, payload: { code, box_id: newBoxId, retired_at: null } }
+          : { entity: 'code' as const, payload: { code, box_id: newBoxId, created_at: new Date().toISOString() } }
+        await writeBatch([codeEntry, { entity: 'box', id: newBoxId, payload: {
+          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes,
+        } }])
+      }
+    })
+    if (message) { setError(message); return }
+    onDone?.()
+    if (!box && id) await navigate({ to: '/boxes/$id', params: { id } })
+  }
+
+  return (
+    <Card className="p-5">
+      <form onSubmit={(event) => void save(event)}>
+        <Field label={t('boxes.name')}>
+          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+        </Field>
+        <div className="mt-4">
+          <Field label={t('boxes.section')}>
+            <select className={inputClass} value={sectionId} onChange={(e) => setSectionId(e.target.value)}>
+              <option value="">{t('form.none')}</option>
+              {sections.map((section) => (
+                <option key={section.id} value={section.id}>{section.name}{section.archived_at ? ` (${t('boxes.archived')})` : ''}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <div className="mt-4">
+          <Field label={t('boxes.location')}>
+            <LocationPicker value={locationId || null} locations={locations}
+              onChange={(id) => setLocationId(id ?? '')} />
+          </Field>
+        </div>
+        <div className="mt-4">
+          <Field label={t('boxes.notes')}>
+            <textarea className={`${inputClass} h-24 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
+          </Field>
+        </div>
+        {activeCode && <p className="code mt-3 text-primary">{activeCode.code}</p>}
+        <FormError>{error}</FormError>
+        <FormActions save={t('boxes.save')} cancel={t('boxes.cancel')} onCancel={() => onDone?.()} />
+      </form>
+    </Card>
+  )
+}

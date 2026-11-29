@@ -1,6 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '@/components/Placeholder'
+import { BoxView } from '@/components/BoxView'
 
 export const Route = createFileRoute('/b/$code')({
-  component: () => <Placeholder eyebrow="route.qr.eyebrow" title="route.qr.title" empty="empty.qr" />,
+  component: QrRoute,
 })
+
+function QrRoute() {
+  const { code } = Route.useParams()
+  return <BoxView code={code.toUpperCase()} />
+}

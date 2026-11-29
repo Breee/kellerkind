@@ -1,0 +1,238 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+
+const CODE = '7K3M9QX2AB'
+
+async function count(page: Page, store: string): Promise<number> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    return new Promise<number>((resolve, reject) => {
+      const request = db.transaction(name, 'readonly').objectStore(name).count()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+  }, store)
+}
+
+async function putCode(page: Page, boxId: string | null): Promise<void> {
+  await page.evaluate(async ({ code, box }) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const now = new Date().toISOString()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('codes', 'readwrite')
+      tx.objectStore('codes').put({
+        id: '01ZZZZZZZZZZZZZZZZZZZZZZZZZ', code, box_id: box, batch_id: null, retired_at: null,
+        created_at: now, updated_at: now, updated_by: '01YYYYYYYYYYYYYYYYYYYYYYYYY',
+        server_seq: 0, deleted_at: null,
+      })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  }, { code: CODE, box: boxId })
+}
+
+async function boxIdFromUrl(page: Page): Promise<string> {
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+  return new URL(page.url()).pathname.split('/').pop()!
+}
+
+async function createBox(page: Page, name: string): Promise<string> {
+  await page.goto('/boxes')
+  await page.getByRole('button', { name: 'Neue Box' }).click()
+  await page.getByLabel('Name (optional)').fill(name)
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  return boxIdFromUrl(page)
+}
+
+async function addItem(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  await page.getByLabel('Name').fill(name)
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.locator('[data-testid="item-row"]').filter({ hasText: name })).toBeVisible()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/scan')
+  await expect(page.locator('header')).toBeVisible()
+})
+
+test('offline creates queue, then sync to a second context', async ({ page, context, browser }) => {
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+
+  await page.goto('/more/sections')
+  await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click()
+  await page.getByLabel('Name').fill('Tools')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.locator('[data-testid="section-row"]').filter({ hasText: 'Tools' })).toBeVisible()
+
+  await page.goto('/more/locations')
+  await page.getByRole('button', { name: 'Ort hinzufügen' }).click()
+  await page.getByLabel('Name').fill('Keller')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.locator('[data-testid="location-row"]').filter({ hasText: 'Keller' })).toBeVisible()
+
+  const box = await createBox(page, 'Testbox')
+  await addItem(page, 'Milch')
+  await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('header')).toBeVisible()
+  await addItem(page, 'Brot offline')
+  expect(await count(page, 'mutations')).toBeGreaterThan(0)
+  await expect(page.locator('header span[title]')).toBeVisible()
+
+  await context.setOffline(false)
+  await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
+
+  const second: BrowserContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const page2 = await second.newPage()
+  await page2.goto(`/boxes/${box}`)
+  await expect(page2.locator('[data-testid="item-row"]').filter({ hasText: 'Brot offline' })).toBeVisible({ timeout: 30_000 })
+  await second.close()
+})
+
+test('LWW conflict toast names the winner and keeps the queue moving', async ({ page }) => {
+  const box = await createBox(page, 'ConflictBox')
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const info = await new Promise<{ client: string; seq: number; row: object }>((resolve, reject) => {
+      const tx = db.transaction(['meta', 'boxes'], 'readonly')
+      const client = tx.objectStore('meta').get('client_id')
+      const seq = tx.objectStore('meta').get('nextSeq')
+      const row = tx.objectStore('boxes').get(id)
+      tx.oncomplete = () => resolve({
+        client: (client.result as { value: string }).value,
+        seq: Number((seq.result as { value: number } | undefined)?.value ?? 1),
+        row: row.result as object,
+      })
+      tx.onerror = () => reject(tx.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('mutations', 'readwrite')
+      tx.objectStore('mutations').put({
+        client_seq: info.seq + 500,
+        client_id: info.client,
+        entity: 'box', entity_id: id, op: 'upsert',
+        payload: { ...info.row, name: 'Stale name' },
+        occurred_at: '2020-01-01T00:00:00Z',
+      })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  }, box)
+  await page.reload()
+  const toast = page.locator('[data-testid="conflict-toast"]')
+  await expect(toast).toBeVisible({ timeout: 30_000 })
+  await expect(toast).toContainText('bree')
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+})
+
+// C-02 is resolved (ADR 0014): the Go server serves script-src 'self'
+// 'wasm-unsafe-eval', so the fake camera really decodes in these tests.
+test('fake camera decodes a known code; wasm stays on origin', async ({ page, baseURL }) => {
+  const external: string[] = []
+  page.on('request', (request) => {
+    const url = request.url()
+    if (!url.startsWith(baseURL!) && !url.startsWith('data:') && !url.startsWith('blob:')) external.push(url)
+  })
+  const box = await createBox(page, 'ScanBox')
+  await putCode(page, box)
+  await page.goto('/scan')
+  await expect(page).toHaveURL(/\/b\/7K3M9QX2AB$/, { timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: /ScanBox/ })).toBeVisible()
+  expect(external).toEqual([])
+  const wasm = await page.evaluate(() => (window as unknown as { __kkScan: { wasmUrl: string } }).__kkScan.wasmUrl)
+  expect(wasm.startsWith(baseURL!)).toBe(true)
+})
+
+test('fake camera on an unused code opens the create-box sheet', async ({ page }) => {
+  await putCode(page, null)
+  await page.goto('/scan')
+  await expect(page.locator('[data-testid="create-box-sheet"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-testid="create-box-sheet"]')).toContainText(CODE)
+})
+
+test('offline fake-camera scan of a known code works', async ({ page, context }) => {
+  const box = await createBox(page, 'CellarBox')
+  await putCode(page, box)
+  await page.goto('/boxes')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await context.setOffline(true)
+  await page.goto('/scan')
+  await expect(page.locator('header')).toBeVisible()
+  await expect(page).toHaveURL(/\/b\/7K3M9QX2AB$/, { timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: /CellarBox/ })).toBeVisible()
+})
+
+test('switching user wipes the replica then pulls a full snapshot', async ({ page }) => {
+  const box = await createBox(page, 'SwitchBox')
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.context().setOffline(true)
+  await page.goto(`/boxes/${box}`)
+  await addItem(page, 'OfflineOnly')
+  expect(await count(page, 'mutations')).toBeGreaterThan(0)
+  await page.context().setOffline(false)
+
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...json, id: '01AAAAAAAAAAAAAAAAAAAAAAAAB', username: 'other' },
+    })
+  })
+  await page.reload()
+  const banner = page.locator('[data-testid="sync-switch"]')
+  await expect(banner).toBeVisible()
+  await page.getByRole('button', { name: 'Löschen und neu laden' }).click()
+  await expect(banner).toBeHidden()
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.goto(`/boxes/${box}`)
+  await expect(page.locator('[data-testid="item-row"]').filter({ hasText: 'OfflineOnly' })).toHaveCount(0)
+})
+
+test('409 app_version shows a sticky banner and stops retrying', async ({ page }) => {
+  let syncCalls = 0
+  const reject = async (route: import('@playwright/test').Route) => {
+    syncCalls++
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'app_version', message: 'This client needs app version 1.' }),
+    })
+  }
+  await page.route('**/api/sync/snapshot*', reject)
+  await page.route('**/api/sync/pull*', reject)
+  await page.reload()
+  await expect(page.locator('[data-testid="sync-app-version"]')).toBeVisible()
+  const seen = syncCalls
+  expect(seen).toBeGreaterThan(0)
+  await page.waitForTimeout(2500)
+  expect(syncCalls).toBe(seen)
+})
+
+test('401 keeps the queue and shows the sign-in banner', async ({ page, context }) => {
+  const box = await createBox(page, 'AuthBox')
+  await context.setOffline(true)
+  await page.goto(`/boxes/${box}`)
+  await addItem(page, 'Keep me')
+  expect(await count(page, 'mutations')).toBeGreaterThan(0)
+  await context.clearCookies()
+  await context.setOffline(false)
+  await page.reload()
+  await expect(page.locator('[data-testid="sync-auth"]')).toBeVisible({ timeout: 30_000 })
+  expect(await count(page, 'mutations')).toBeGreaterThan(0)
+})

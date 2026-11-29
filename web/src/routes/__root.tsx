@@ -6,23 +6,47 @@ import {
   redirect,
   useMatchRoute,
 } from '@tanstack/react-router'
-import { getIdentity } from '@/lib/auth'
+import { cacheMe, getIdentity, loadCachedMe } from '@/lib/auth'
+import { api } from '@/lib/api'
 import { initLocale, useT } from '@/lib/i18n'
+import { initReplica, replicaExists } from '@/replica/db'
+import { ensureSyncLoop } from '@/replica/hooks'
+import { checkUserSwitch } from '@/replica/sync'
+import { SyncBanners } from '@/components/SyncBanners'
 import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav, LeftRail } from '@/components/layout/Nav'
 import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location, context }) => {
-    const me = await getIdentity(context.queryClient)
-    initLocale(me?.locale, import.meta.env.VITE_DEFAULT_LOCALE)
-
+    const cached = loadCachedMe()
+    let me = await getIdentity(context.queryClient)
+    // Session died while the radio was back: the replica still opens the app
+    // and the sync banner points to sign-in (F17-04, KK-SYNC-07).
+    if (!me && cached && await replicaExists()) { cacheMe(cached); me = cached }
     const guestRoute = location.pathname === '/login' || location.pathname.startsWith('/setup/')
+    // Signed-out pages use the instance default from health, not the build-time one.
+    const healthDefault = guestRoute
+      ? await api
+          .get<{ default_locale?: string }>('/health')
+          .then((r) => r.default_locale)
+          .catch(() => undefined)
+      : undefined
+    initLocale(me?.locale, healthDefault ?? import.meta.env.VITE_DEFAULT_LOCALE)
+
     if (guestRoute) {
       if (me) throw redirect({ to: '/scan' })
       return { me: null }
     }
     if (!me) throw redirect({ to: '/login' })
+    // The replica must exist before any screen can write or read inventory.
+    await initReplica(me.id)
+    ensureSyncLoop()
+    checkUserSwitch(me.id)
+    // F05-06: until a second factor exists, only the account page is reachable.
+    if (me.two_factor_setup_required && location.pathname !== '/more/account') {
+      throw redirect({ to: '/more/account' })
+    }
     return { me }
   },
   component: RootLayout,
@@ -52,6 +76,7 @@ function RootLayout() {
         <BottomNav />
       </div>
       <UpdatePrompt />
+      <SyncBanners />
     </div>
   )
 }

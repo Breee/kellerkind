@@ -1,3 +1,4 @@
+import { redirect } from '@tanstack/react-router'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 
@@ -5,20 +6,34 @@ export interface Me {
   authenticated: boolean
   id?: string
   username?: string
+  display_name?: string
+  /** Kept for the shell's cached identity from before snake_case was adopted. */
   displayName?: string
   role?: 'admin' | 'member'
   locale?: string
+  permissions?: string[]
+  has_totp?: boolean
+  has_passkey?: boolean
+  has_password?: boolean
+  two_factor_setup_required?: boolean
   householdName?: string
-  twoFactorSetupRequired?: boolean
 }
 
 const CACHE_KEY = 'kellerkind:me'
+
+export function normalizeMe(raw: Me): Me {
+  return {
+    ...raw,
+    displayName: raw.display_name ?? raw.displayName,
+    two_factor_setup_required: raw.two_factor_setup_required ?? false,
+  }
+}
 
 export function loadCachedMe(): Me | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
-    const me = JSON.parse(raw) as Me
+    const me = normalizeMe(JSON.parse(raw) as Me)
     return me.authenticated ? me : null
   } catch {
     return null
@@ -37,7 +52,7 @@ export function clearCachedMe(): void {
 export const meQuery = queryOptions({
   queryKey: ['me'],
   queryFn: async (): Promise<Me> => {
-    const me = await api.get<Me>('/me')
+    const me = normalizeMe(await api.get<Me>('/me'))
     cacheMe(me)
     return me
   },
@@ -69,4 +84,11 @@ export async function logout(queryClient: QueryClient): Promise<void> {
   await api.post('/logout').catch(() => undefined)
   clearCachedMe()
   queryClient.setQueryData(meQuery.queryKey, { authenticated: false } satisfies Me)
+}
+
+export async function requireAdmin(queryClient: QueryClient): Promise<Me> {
+  const me = await queryClient.ensureQueryData(meQuery)
+  if (!me.authenticated) throw redirect({ to: '/login' })
+  if (me.role !== 'admin' && !me.permissions?.includes('user.manage')) throw redirect({ to: '/scan' })
+  return me
 }

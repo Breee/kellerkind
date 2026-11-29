@@ -1,0 +1,115 @@
+// Row shapes mirror internal/inventory/store.go exactly (flat JSON rows).
+export type Entity = 'section' | 'location' | 'code' | 'box' | 'item' | 'photo'
+export type EntityOp = 'upsert' | 'delete'
+
+export interface CommonRow {
+  id: string
+  updated_at: string
+  updated_by: string
+  server_seq: number
+  deleted_at: string | null
+}
+
+export interface SectionRow extends CommonRow {
+  name: string
+  slug: string
+  icon: string
+  color: string
+  sort: number
+  archived_at: string | null
+}
+
+export type LocationKind = 'site' | 'room' | 'furniture' | 'position'
+
+export interface LocationRow extends CommonRow {
+  parent_id: string | null
+  name: string
+  kind: LocationKind
+  sort: number
+}
+
+export interface CodeRow extends CommonRow {
+  code: string
+  box_id: string | null
+  batch_id: string | null
+  retired_at: string | null
+  created_at: string
+}
+
+export interface BoxRow extends CommonRow {
+  name: string
+  section_id: string | null
+  location_id: string | null
+  notes: string
+  photo_id: string | null
+}
+
+export interface ItemRow extends CommonRow {
+  box_id: string
+  name: string
+  quantity: number
+  unit: string
+  expiry: string | null
+  barcode: string | null
+  product_name: string | null
+  notes: string
+  photo_id: string | null
+  sort: number
+}
+
+export interface PhotoRow extends CommonRow {
+  sha256: string
+  mime: string
+  width: number
+  height: number
+  bytes: number
+  local_only: boolean
+}
+
+export interface RowMap {
+  section: SectionRow
+  location: LocationRow
+  code: CodeRow
+  box: BoxRow
+  item: ItemRow
+  photo: PhotoRow
+}
+
+export const entityStore: Record<Entity, keyof RowMap> = {
+  section: 'section',
+  location: 'location',
+  code: 'code',
+  box: 'box',
+  item: 'item',
+  photo: 'photo',
+}
+
+export interface Mutation {
+  client_seq: number
+  client_id: string
+  entity: Entity
+  entity_id: string
+  op: EntityOp
+  payload: Record<string, unknown>
+  occurred_at: string
+}
+
+export interface PushConflict {
+  client_seq: number
+  entity_id: string
+  reason: string
+  winner_updated_at: string
+  winner_by: string
+}
+
+export interface ServerPage {
+  rows: (CommonRow & { entity: Entity; [key: string]: unknown })[]
+  cursor: number
+  more: boolean
+}
+
+export interface ScanRow {
+  id: string
+  code: string
+  at: string
+}
