@@ -271,7 +271,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         <button className="mt-4 text-[11px] text-destructive" onClick={() => setConfirmDelete(true)}>{t('boxes.delete')}</button>
       )}
 
-      <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('items.add')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
+      <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
       <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
         {boxItems.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('items.empty')}</p>}
         {boxItems.map((item) => (
@@ -284,7 +284,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               )}
               <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{item.name}</span>
               <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="text-muted-foreground"><Minus size={15} /></button>
-              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity, unit: item.unit })}</span>
+              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
               <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="text-muted-foreground"><Plus size={15} /></button>
             </div>
             <div className="mt-2 flex items-center gap-3 text-muted-foreground">
@@ -303,7 +303,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               aria-label={t('items.move')} value="" onChange={(event) => void moveItem(item, event.target.value)}>
               <option value="">{t('items.move')}</option>
               {boxes.filter((row) => !row.deleted_at && row.id !== id).map((row) => (
-                <option key={row.id} value={row.id}>{row.name || row.id}</option>
+                <option key={row.id} value={row.id}>{row.name || codes.find((entry) => entry.box_id === row.id && !entry.deleted_at)?.code || row.id}</option>
               ))}
             </select>
           </div>

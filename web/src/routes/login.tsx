@@ -119,7 +119,10 @@ function LoginScreen() {
     if (!withPassword || !webauthnSupported()) return
     let alive = true
     void autofillSupported().then((ok) => {
-      if (ok && alive) void passkey.mutateAsync().catch(() => passkey.reset())
+      if (ok && alive) void passkey.mutateAsync().catch(() => {
+        passkey.reset()
+        setError('')
+      })
     })
     return () => {
       alive = false
