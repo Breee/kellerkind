@@ -78,7 +78,7 @@ Authenticated GET. No public `/photos`. The client strips EXIF and downsizes to 
 |---|---|
 | Stolen phone with unlocked PWA | Accept for v1 (no replica encryption). Mitigate: session idle 30d, revoke sessions from another device. Caveat when implemented. |
 | Stolen setup link | 7 day TTL, one-time, hash stored. |
-| XSS in SPA | CSP (default-src self, img self/blob, connect BASE_URL + Open Food Facts). |
+| XSS in SPA | CSP (default-src self, script-src self + `wasm-unsafe-eval` for the scanner, [ADR 0014](../adr/0014-csp-wasm-unsafe-eval.md); img self/blob, connect BASE_URL + Open Food Facts). |
 | Sync conflict / lost update | LWW, toast. No silent drop of the queue. |
 | Open Food Facts supply | Names are hints; user can edit. No HTML from OFF rendered as markup. |
 

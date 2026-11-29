@@ -129,7 +129,7 @@ func Recoverer(next http.Handler) http.Handler {
 // contentSecurityPolicy allows the app, its own origin, and Open Food Facts.
 func contentSecurityPolicy(baseOrigin string) string {
 	return "default-src 'self'; " +
-		"script-src 'self'; " +
+		"script-src 'self' 'wasm-unsafe-eval'; " +
 		"style-src 'self' 'unsafe-inline'; " +
 		"style-src-attr 'none'; " +
 		"font-src 'self'; " +

@@ -103,6 +103,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0011](../adr/0011-cellar-sessions.md) | Long sessions so a cellar trip does not expire |
 | [0012](../adr/0012-zxing-wasm-decoder.md) | zxing-wasm decodes QR and product barcodes, self-hosted wasm |
 | [0013](../adr/0013-idb-replica.md) | idb wraps the IndexedDB replica; Web Locks, one syncing tab |
+| [0014](../adr/0014-csp-wasm-unsafe-eval.md) | CSP allows WebAssembly compilation for the scanner (proposed) |
 
 ## Open decisions
 
