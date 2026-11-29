@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 deciders: bree
 ---
@@ -14,7 +14,7 @@ The scanner decodes QR codes and barcodes with `zxing-wasm` ([ADR 0012](0012-zxi
 
 `script-src 'self' 'wasm-unsafe-eval'`. This is the CSP source made for this case: it allows WebAssembly compilation and nothing else; JavaScript `eval` stays blocked. The wasm file is self-hosted, so `'self'` still limits where it can come from.
 
-Status is proposed: applied in the review build so the scanner works; the user confirms or rejects it.
+Accepted by the user on 2026-11-29 ("do what works best for this kind of app following best practices").
 
 ## Consequences
 
