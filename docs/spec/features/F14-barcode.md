@@ -15,6 +15,11 @@ Phase: 4. Depends: F11. PoC: `03-barcode`, `06-off-lookup`. ADR [0009](../../adr
 
 Scan of the barcode still works (on-device decode). Lookup does not.
 
+## Edge cases
+
+- Two items may share a barcode (two bottles).
+- OFF rate limit / 5xx: same as 404 for the user, log on the server, no retry storm (one try per barcode per minute).
+
 ## GOOD
 
 Scan the oat milk, name appears, quantity 1, done.

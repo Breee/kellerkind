@@ -16,6 +16,11 @@ Phase: 3. Depends: F08. [data-model.md](../data-model.md) KK-DM-06.
 
 Full.
 
+## Edge cases
+
+- Move to a box that is tombstoned on the other device: LWW; if the box stays dead, item is in a deleted box and hidden until restore.
+- Custom unit is stored as typed; no i18n of unit names the user invented.
+
 ## GOOD
 
 Add "Hafermilch × 2" in three taps while the fridge door is open.

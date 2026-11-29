@@ -15,7 +15,12 @@ Phase: 5. [architecture.md](../architecture.md) KK-ARCH-06.
 
 ## Offline
 
-N/A.
+N/A (server).
+
+## Edge cases
+
+- PVC full: writes fail, `/api/health` stays 200, logs error; no silent SQLite corruption.
+- `BASE_URL` with trailing slash is rejected at start.
 
 ## GOOD
 

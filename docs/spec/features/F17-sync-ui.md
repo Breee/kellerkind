@@ -17,6 +17,11 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 
 Banner always truthful. `navigator.onLine` is a hint; a failed push also marks "offline/degraded".
 
+## Edge cases
+
+- Two tabs same profile: one queue; both show the same pending count (storage events or a shared worker — PoC).
+- Clock jumped forward: clamp as [sync.md](../sync.md) KK-SYNC-08.
+
 ## GOOD
 
 You never wonder whether the other phone has the new item. Pending is visible. Nothing vanishes on 401.

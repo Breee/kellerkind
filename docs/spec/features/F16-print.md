@@ -14,6 +14,11 @@ Phase: 4. Depends: F09.
 
 Preview from replica codes works. Creating extra stock codes works offline (F09).
 
+## Edge cases
+
+- Print CSS must keep QR scannable (no background graphics over the quiet zone). If iOS Safari still scales them down, that is a PoC fail → ADR for PDF.
+- Printing the same stock sheet twice is allowed; they are the same codes.
+
 ## GOOD
 
 One A4 sheet, kitchen printer, stickers in the drawer before the cellar trip.

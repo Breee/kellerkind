@@ -16,6 +16,11 @@ Phase: 2. Depends: F02. [security.md](../security.md).
 
 Page readable from last `/api/me`. Mutations that need the server show "Sign in / go online to change this."
 
+## Edge cases
+
+- Revoking the current session is logout.
+- Adding a passkey offline is refused with the same banner, not a queue (WebAuthn needs the server challenge).
+
 ## GOOD
 
 A member can see which phone is logged in and kick it without admin help.

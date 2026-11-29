@@ -16,6 +16,11 @@ Phase: 3. [data-model.md](../data-model.md) KK-DM-03. ADR [0009](../../adr/0009-
 
 Full.
 
+## Edge cases
+
+- Rename a parent: paths on boxes update (computed, not stored).
+- Two devices add the same sibling name offline: later push `conflict`; client must rename.
+
 ## GOOD
 
 Search result "Hafermilch → Karton 12 → Keller / Regal 2 / Links" is enough to walk there.

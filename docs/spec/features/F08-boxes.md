@@ -18,6 +18,11 @@ Full, including create (ULID + code from local unused stock or locally generated
 
 Local code generation: client may create a code (10 Crockford) and upsert `code` then `box`. Collision on push: retry with a new code, remap the box, toast. **PoC** in `01-offline-replica`.
 
+## Edge cases
+
+- Delete then restore: items return with the box (tombstones revived if their `deleted_at` matched the box delete). If an item was deleted earlier on its own, it stays deleted.
+- Filter "unknown location" is a first-class chip.
+
 ## GOOD
 
 Creating a box in the cellar does not wait for Wi‑Fi.

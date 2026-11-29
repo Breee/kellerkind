@@ -10,6 +10,16 @@ Phase: 4. Depends: F08, F11, F07.
 - F15-04 Empty query: recents (last 10 opened boxes/items) or a prompt to type.
 - F15-05 Works fully offline.
 
+## Offline
+
+Full. Search never hits the network.
+
+## Edge cases
+
+- Tombstones are not in results.
+- Query of only spaces = empty query (recents).
+- Codes match case-insensitive (Crockford).
+
 ## GOOD
 
 "Where is the camping stove?" → box + Dachboden / Kiste 3, under a second.
