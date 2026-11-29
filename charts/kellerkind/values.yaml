@@ -1,0 +1,62 @@
+image:
+  repository: ghcr.io/breee/kellerkind
+  # Defaults to the chart appVersion.
+  tag: ""
+  # Pin the image by digest (sha256:...). Takes precedence over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Public address. Logins from any other origin are rejected.
+baseUrl: "http://localhost:8080"
+
+# UI locale for new browsers: de or en.
+defaultLocale: de
+
+# Username created as admin with a setup link on an empty database.
+# Leave empty to create users with `kellerkind user create` instead.
+bootstrapAdmin: ""
+
+# Secret holding the keys below. Created by the chart when existingSecret is empty.
+secret:
+  existingSecret: ""
+  # Required when existingSecret is empty. At least 16 characters.
+  sessionSecret: ""
+  # Required when existingSecret is empty. At least 32 characters. Encrypts
+  # TOTP secrets and backups; keep a copy somewhere safe.
+  dataKey: ""
+
+# Whether a reverse proxy in front of the app sets X-Forwarded-For. Leave empty
+# to follow ingress.enabled; set true when another proxy or gateway is in front.
+trustProxyHeaders:
+
+# Extra environment variables, e.g. REQUIRE_TWO_FACTOR, SESSION_MAX_AGE.
+env: []
+#  - name: REQUIRE_TWO_FACTOR
+#    value: "admin"
+
+# SQLite and photos live on this volume. The app runs as a single replica.
+persistence:
+  enabled: true
+  existingClaim: ""
+  size: 1Gi
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: kellerkind.example.com
+  tls: []
+
+resources: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

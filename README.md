@@ -9,3 +9,26 @@ Status: specification. Do not build features until the matching PoC exists.
 - Spec: [`docs/spec/`](docs/spec/)
 - Decisions: [`docs/adr/`](docs/adr/)
 - Project: [github.com/users/Breee/projects/4](https://github.com/users/Breee/projects/4)
+
+## Run locally
+
+```sh
+make up          # http://localhost:8088 — data in the kellerkind-data volume
+make setup-link  # prints the admin setup URL (or creates admin if missing)
+make logs
+make down        # keeps the data volume
+```
+
+For phones on the LAN, use the HTTPS variant (host 80, 443 and 8080 stay with Wedwise):
+
+```sh
+make https       # https://kellerkind.local:8443
+```
+
+It generates a local CA plus a certificate for `kellerkind.local`, `localhost`,
+the LAN IP and `127.0.0.1` in `local/certs/`, reusing the CA on later runs, and
+announces the name with `avahi-publish -a -R` (no reverse entry: another name
+already owns it). Install `local/certs/ca.crt` on each phone before opening the
+site. Secrets are generated once into `local/.env` (gitignored). Override hosts
+with `make https HTTPS_HOST=... LAN_IP=... HTTPS_PORT=...` and the plain port
+with `APP_PORT=...`.

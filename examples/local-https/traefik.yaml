@@ -1,0 +1,19 @@
+# Traefik routes for `make https`: TLS for kellerkind.local with the local cert.
+http:
+  routers:
+    kellerkind:
+      rule: "PathPrefix(`/`)"
+      entryPoints: [websecure]
+      service: kellerkind
+      tls: {}
+  services:
+    kellerkind:
+      loadBalancer:
+        servers:
+          - url: "http://kellerkind:8080"
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/server.crt
+        keyFile: /certs/server.key

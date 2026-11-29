@@ -1,6 +1,7 @@
 node_modules/
 bin/
 .env
+local/
 .playwright-mcp/
 
 # Node build output: keep the marker so //go:embed all:dist matches on a clean checkout.
