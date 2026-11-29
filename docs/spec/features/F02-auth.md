@@ -1,0 +1,40 @@
+# F02 — Login, passkeys, TOTP, sessions
+
+Phase: 2. PoC: `05-webauthn-setup`. [security.md](../security.md), [api.md](../api.md) KK-API-01, ADR [0006](../../adr/0006-auth-copied-from-wedwise.md), [0011](../../adr/0011-cellar-sessions.md).
+
+## Summary
+
+No public sign-up. Passkey-first login. Password optional. TOTP optional or required per role. Long-lived server sessions.
+
+## Requirements
+
+- F02-01 Login page: primary "Mit Passkey anmelden" / "Sign in with passkey"; secondary password form.
+- F02-02 `POST /api/login` with username+password. If TOTP confirmed or role in `REQUIRE_TWO_FACTOR`, respond `401` `{error:"totp_required"}` and accept a follow-up with `totp` or a WebAuthn second factor.
+- F02-03 Discoverable passkey: begin/finish. User verification required.
+- F02-04 Cookie session as KK-SEC-03. Defaults 90d / 30d idle.
+- F02-05 Logout deletes the session.
+- F02-06 Lockout KK-SEC-06. Same message for unknown user and bad password.
+- F02-07 Origin check KK-SEC-07.
+- F02-08 After password login without a passkey: conditional create or one "Create a passkey" offer (not a blocker).
+- F02-09 `GET /api/me` for the SPA guard.
+
+## Offline
+
+Login does not work. Existing session + replica: app works until idle/max age.
+
+## Edge cases
+
+- Passkey-only user (no password): password form returns invalid credentials; passkey works.
+- Clock: WebAuthn on localhost without HTTPS fails — only localhost and https.
+
+## GOOD
+
+A member signs in with a passkey in one tap on a phone; a stolen password without TOTP (if required) is not enough.
+
+## DONE
+
+- [ ] Login + logout Playwright
+- [ ] Passkey register via setup (F03) then login
+- [ ] TOTP required path unit-tested
+- [ ] Lockout unit-tested
+- [ ] Cookie `__Host-` on HTTPS config test

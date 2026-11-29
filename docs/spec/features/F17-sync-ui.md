@@ -1,0 +1,28 @@
+# F17 — Sync UI
+
+Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
+
+## Requirements
+
+- F17-01 Top bar: Online (lime dot) / Offline (mute pill). Pending count if queue > 0.
+- F17-02 Pull on: app focus, `online` event, every 60s while visible and online.
+- F17-03 Push on: mutation, debounce 500 ms, and the same triggers as pull.
+- F17-04 Session expired: banner "Anmelden zum Synchronisieren", queue preserved.
+- F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name).
+- F17-06 409 app_version: sticky banner, stop retry until reload after update.
+- F17-07 IndexedDB quota: refuse photos first, then writes; banner.
+- F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot.
+
+## Offline
+
+Banner always truthful. `navigator.onLine` is a hint; a failed push also marks "offline/degraded".
+
+## GOOD
+
+You never wonder whether the other phone has the new item. Pending is visible. Nothing vanishes on 401.
+
+## DONE
+
+- [ ] Playwright: offline create item, go online, second context sees it
+- [ ] 401 keeps queue (assert IndexedDB count)
+- [ ] Conflict toast fixture

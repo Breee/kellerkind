@@ -1,0 +1,26 @@
+# F14 — Product barcode
+
+Phase: 4. Depends: F11. PoC: `03-barcode`, `06-off-lookup`. ADR [0009](../../adr/0009-rich-items.md).
+
+## Requirements
+
+- F14-01 On add/edit item: scan EAN-8/13 or UPC-A, or type digits.
+- F14-02 Online: `GET /api/lookup/barcode/{code}` proxies Open Food Facts. Fill `name` and `product_name` if empty; never overwrite a user-edited name without confirm.
+- F14-03 Offline: store barcode, name stays what the user typed; lookup later once.
+- F14-04 Timeout 3s; 404 → "Nicht gefunden, Namen selbst eintragen".
+- F14-05 OFF fields are text; never rendered as HTML.
+- F14-06 Server caches lookup 30 days by barcode.
+
+## Offline
+
+Scan of the barcode still works (on-device decode). Lookup does not.
+
+## GOOD
+
+Scan the oat milk, name appears, quantity 1, done.
+
+## DONE
+
+- [ ] Mock OFF in tests: name filled
+- [ ] User-edited name not overwritten
+- [ ] PoC decodes a real EAN from camera

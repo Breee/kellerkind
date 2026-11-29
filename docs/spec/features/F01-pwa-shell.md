@@ -1,0 +1,37 @@
+# F01 — App shell, PWA, install
+
+Phase: 2. Depends: none. PoC: `01-offline-replica` (cache), `02-qr-camera` later. [ui.md](../ui.md), [architecture.md](../architecture.md).
+
+## Summary
+
+Installable web app. After first load on a network, the chrome and JS load from the service worker with no radio.
+
+## Requirements
+
+- F01-01 SPA routes in [ui.md](../ui.md) KK-UI-03 exist as TanStack file routes. Unknown paths render a 404 with a link to Scan.
+- F01-02 Web app manifest: name Kellerkind, display standalone, theme `#0B0C0E`, icons 192 and 512.
+- F01-03 Service worker precaches app shell (JS/CSS/fonts/icons/i18n). Inventory data is IndexedDB, not the SW cache.
+- F01-04 Reload while offline shows the last shell, not the browser dinosaur, if the SW was installed.
+- F01-05 `make up` serves the app at `/` with the Go embed (Phase 2 may use Vite dev; DONE for the feature is embed).
+- F01-06 Bottom nav on phone, left rail ≥768 px, same four items.
+- F01-07 Signed-out users only see login/setup. Signed-in users hitting `/login` go to `/scan`.
+
+## Offline
+
+Shell: yes. API: no. First visit without network: fail (acceptable).
+
+## Edge cases
+
+- SW update: prompt "Update" on next launch; do not break the mutation queue.
+- iOS: Add to Home Screen; camera later needs that for some versions — document in app More → Help.
+
+## GOOD
+
+Opens as a standalone app, dark, lime accent, Scan is home, survives airplane mode for chrome.
+
+## DONE
+
+- [ ] Manifest + SW in production build
+- [ ] Offline reload of `/scan` chrome (Playwright with offline)
+- [ ] Nav matches KK-UI-02
+- [ ] Go embed serves `index.html` for SPA routes

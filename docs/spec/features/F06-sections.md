@@ -1,0 +1,31 @@
+# F06 — Custom sections
+
+Phase: 3. Depends: F01, sync PoC. [data-model.md](../data-model.md) KK-DM-02.
+
+## Requirements
+
+- F06-01 Seed three sections on empty DB (locale of default).
+- F06-02 Member CRUD: name, icon (lucide picker), color, sort (reorder).
+- F06-03 Archive / unarchive. Archived hidden from create-box picker, still visible on old boxes as muted pill.
+- F06-04 Delete only if no live boxes; else `409` and UI says archive instead.
+- F06-05 Unique name among non-deleted.
+- F06-06 Boxes list filter chips include all non-archived sections plus "All".
+- F06-07 Writes go through the mutation queue (entity `section`).
+
+## Offline
+
+Full CRUD on replica.
+
+## Edge cases
+
+- Two devices create "Food" offline: LWW + unique check on apply; loser gets a toast and is renamed `Food (2)` by the server? **No** — server rejects the later upsert with `conflict` in the push response; client must pick a new name. Document in F17.
+
+## GOOD
+
+Camping gear is not mixed with flour. Adding "Tools" is a 10-second task.
+
+## DONE
+
+- [ ] Seed present
+- [ ] Create/rename/archive/reorder offline then sync
+- [ ] Delete blocked when a box exists

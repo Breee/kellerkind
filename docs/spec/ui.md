@@ -1,0 +1,91 @@
+# UI
+
+ADR [0007](../adr/0007-react-tanstack-shadcn.md). Features [F01](features/F01-pwa-shell.md), [F04](features/F04-i18n.md). Style: **very modern**, phone-first, usable with cold hands in a dim cellar. Not rustic, not pantry-kitsch, not generic SaaS indigo.
+
+## KK-UI-01 — Design tokens
+
+| Token | Value |
+|---|---|
+| Background | `#0B0C0E` (ink) |
+| Surface | `#14161A` elevated, `#1C1F26` cards |
+| Text | `#F4F1EA` (warm paper) |
+| Mute | `#9A958B` |
+| Accent | `#C8F54A` (acid lime) — scan, primary CTA, QR |
+| Danger | `#FF5C5C` |
+| Warning | `#FFB020` (expiry) |
+| Font display | `Syne` (or `Geist` if Syne is awkward in UI) 600–800 |
+| Font body | `Geist` / `Inter` variable |
+| Radius | 20 px cards, 999 px pills / big buttons |
+| Tap target | min 48 px |
+
+Dark is default. Light theme is not v1.
+
+Motion: 150–250 ms, no bounce on lists, camera shutter is the only playful motion.
+
+## KK-UI-02 — Navigation (phone)
+
+Bottom bar, four items:
+
+| Item | Route | Icon |
+|---|---|---|
+| Scan | `/scan` | camera |
+| Boxes | `/boxes` | grid |
+| Search | `/search` | search |
+| More | `/more` | menu |
+
+`/scan` is the home after login. Desktop: left rail, same four, plus denser tables.
+
+## KK-UI-03 — Routes
+
+| Path | Page |
+|---|---|
+| `/login` | passkey first |
+| `/setup/$token` | password or passkey |
+| `/scan` | live camera, shutter, last scans |
+| `/b/$code` | QR landing / box |
+| `/boxes` | filter by section, location |
+| `/boxes/$id` | box + items |
+| `/boxes/$id/print` | one label |
+| `/search` | |
+| `/expiry` | soon / expired |
+| `/print` | blank sheets + selected boxes |
+| `/more` | sections, locations, users (admin), account, household |
+| `/more/account` | |
+| `/more/users` | admin |
+| `/more/sections` | |
+| `/more/locations` | |
+
+## KK-UI-04 — Empty and error
+
+- First household: admin setup link from CLI logs. SPA empty states say what to tap next (print blanks / add box).
+- Offline: lime dot hidden, mute pill "Offline" in the top bar, pending count.
+- Camera denied: copy how to re-enable, and a field to type the code.
+
+## KK-UI-05 — Language
+
+Every chrome string from i18n dictionaries. User locale from account, else `DEFAULT_LOCALE`, else `de`. Dates: `de-DE` / `en-GB`. Quantities: decimal comma in `de`.
+
+## KK-UI-06 — v0.dev prompt
+
+Paste as one prompt. Ask v0 for **screens only** (no backend). Then copy the look into `web/` with our stack.
+
+```
+Design a production-quality mobile-first PWA UI called Kellerkind: a household storage tracker. People stick QR codes on boxes in a cellar and scan them to see what is inside.
+
+Aesthetic: very modern, not rustic, not cute pantry. Dark editorial tech. Background #0B0C0E, surfaces #14161A / #1C1F26, text #F4F1EA, muted #9A958B, accent acid lime #C8F54A, danger #FF5C5C, warning #FFB020. Display type Syne extra-bold, body Geist or Inter. Huge type, lots of air, 20px radii, pill CTAs, 48px tap targets. No indigo, no Inter-only SaaS look, no brown wood, no clip-art boxes. Subtle grain optional. Motion short and precise.
+
+App chrome: bottom nav Scan / Boxes / Search / More. Top bar: wordmark "Kellerkind", tiny household name, offline pill, pending-sync count.
+
+Build these screens in German (UI copy in German), iPhone 14 width, with realistic sample data (Food / Clothes / Camping, boxes in Keller and Dachboden):
+
+1. Login — lime "Mit Passkey anmelden" primary; secondary "Mit Passwort". No marketing hero.
+2. Scan — full-bleed camera viewfinder with a thin lime rounded rect, shutter button, last 3 scanned boxes as a film strip. Status "Offline" visible.
+3. Box detail — large title, code chip, section pill, location path "Keller / Regal 2 / Links", photo, notes, item list with qty + expiry warning dots, sticky "+ Artikel" and "Etikett drucken".
+4. Boxes grid — section filter chips, cards with photo thumbnail or lime QR glyph, item count.
+5. Search — large field, results grouped, each line: item name → box name → location.
+6. Expiry — two groups: Abgelaufen, Bald (7 Tage), warning color only on dates.
+7. Print blanks — A4 preview of 24 QR stickers, lime codes, "24 Codes auf Vorrat drucken".
+8. Account — passkeys list, sessions, TOTP, locale de/en.
+
+Empty states with one obvious next action. Component set: shadcn-like buttons, cards, pills, sheets, toasts. Light theme not needed. Export as a React + Tailwind app.
+```

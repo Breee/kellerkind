@@ -1,0 +1,29 @@
+# F08 — Boxes
+
+Phase: 3. Depends: F06, F09. [data-model.md](../data-model.md) KK-DM-05.
+
+## Requirements
+
+- F08-01 Create box: allocates a code if none given; optional name, section, location, notes.
+- F08-02 `/boxes` grid: photo or QR glyph, name or code, item count, section pill. Filter section, location, search name/code.
+- F08-03 `/boxes/$id` and `/b/$code` show the same box view.
+- F08-04 Edit name, section, location, notes.
+- F08-05 Delete: tombstone box + items; scan says "Box gelöscht" and offers restore (upsert revival) for 90 days.
+- F08-06 Empty name displays the code as title.
+- F08-07 Item count on cards is live replica data.
+
+## Offline
+
+Full, including create (ULID + code from local unused stock or locally generated code that push inserts).
+
+Local code generation: client may create a code (10 Crockford) and upsert `code` then `box`. Collision on push: retry with a new code, remap the box, toast. **PoC** in `01-offline-replica`.
+
+## GOOD
+
+Creating a box in the cellar does not wait for Wi‑Fi.
+
+## DONE
+
+- [ ] Create/edit/delete/restore
+- [ ] Offline create appears on second device after sync
+- [ ] `/b/{code}` and `/boxes/{id}` match
