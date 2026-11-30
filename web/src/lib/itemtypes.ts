@@ -25,7 +25,6 @@ export const FREEZER_KINDS = [
 export type FreezerKind = (typeof FREEZER_KINDS)[number][0]
 
 export const SEASONS = ['winter', 'summer', 'all'] as const
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL']
 
 export function today(now: Date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, '0')

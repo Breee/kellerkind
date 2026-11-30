@@ -12,7 +12,7 @@ A cellar holds very different things. Tins need a barcode and a date, a winter j
   |---|---|---|
   | `pantry` (Vorrat) | tins, pasta, preserves, drinks | barcode scan first, count, best-before |
   | `freezer` (Tiefkühl) | chest freezer | as pantry, plus frozen-on (default today) and kind |
-  | `clothes` (Kleidung) | clothes, shoes, linen | photo first, name, size, for whom, season; no barcode, no date |
+  | `clothes` (Kleidung) | clothes, shoes, linen | photo first, name, size (free text, no preset chips), for whom, season; no barcode, no date |
   | `things` (Gegenstände) | dishes, decoration, camping, tools, toys | photo first, name, count, tag; no barcode, no date |
   | `supplies` (Verbrauch) | paint, cleaning, batteries | name, count, opened yes/no, optional date, barcode optional |
 

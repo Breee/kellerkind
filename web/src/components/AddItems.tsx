@@ -8,7 +8,7 @@ import { lookupBarcode, validBarcode } from '@/lib/lookup'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
 import {
-  FREEZER_KINDS, ITEM_TYPES, SEASONS, SIZES, addMonths, knownProduct, photoFirst, suggestBestBy, suggestions, today,
+  FREEZER_KINDS, ITEM_TYPES, SEASONS, addMonths, knownProduct, photoFirst, suggestBestBy, suggestions, today,
   usesBarcode, type ItemType,
 } from '@/lib/itemtypes'
 import { deleteEntity, writeEntity } from '@/replica/db'
@@ -298,12 +298,6 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
                 <Field label={t('items.size')}>
                   <input className={inputClass} value={draft.size} maxLength={40} onChange={(e) => patch({ size: e.target.value })} />
                 </Field>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {SIZES.map((size) => (
-                    <button key={size} type="button" data-testid={`size-${size}`} aria-pressed={draft.size === size} className={chip(draft.size === size)}
-                      onClick={() => patch({ size: draft.size === size ? '' : size })}>{size}</button>
-                  ))}
-                </div>
               </div>
               <div className="mt-4">
                 <Field label={t('items.person')}>

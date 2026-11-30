@@ -110,7 +110,7 @@ test('clothes: size, person and season, no barcode and no date', async ({ page }
   await expect(sheet.getByTestId('add-mode-scan')).toHaveCount(0)
   await expect(sheet.getByTestId('draft-expiry')).toHaveCount(0)
   await sheet.getByLabel('Name', { exact: true }).fill('Skijacke')
-  await sheet.getByTestId('size-M').click()
+  await sheet.getByLabel('Größe').fill('M')
   await sheet.getByLabel('Für wen').fill('Mia')
   await sheet.getByTestId('season-winter').click()
   await sheet.getByTestId('draft-more').click()
