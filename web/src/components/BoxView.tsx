@@ -275,10 +275,11 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           </button>
         )}
       </div>
-      {path.length > 0 && (
+      {path.length > 0 && (<>
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="shrink-0 text-primary" />{path.join(' / ')}
           {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="ml-1 shrink-0 font-semibold text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
-      )}
+          <Whereabouts locationId={box.location_id} locations={locations} />
+      </>)}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
       {box.deleted_at && Date.now() - Date.parse(box.deleted_at) < 90 * 86_400_000 && (
         <Button className="cta mt-4" onClick={() => void runWrite(() => restoreBox(id))}>{t('boxes.restore')}</Button>
@@ -329,7 +330,6 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
 
       <aside className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block">
       {box.photo_id && <div className="order-2"><PhotoHero photoId={box.photo_id} /></div>}
-      <div className="order-2"><Whereabouts locationId={box.location_id} locations={locations} boxes={boxes.filter((row) => !row.deleted_at)} codes={codes} /></div>
       <div className="order-4">
       {currentCode && (
         <>

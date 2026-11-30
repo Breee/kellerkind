@@ -1,52 +1,43 @@
-import { Link, useNavigate } from '@tanstack/react-router'
 import { useT } from '@/lib/i18n'
 import { PLAN_SIZE, blockOf } from '@/lib/plan'
-import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
-import { ShelfFront } from '@/components/Shelf'
+import type { LocationRow } from '@/replica/types'
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
-// F19-18: where a box is, in one view: the room from above with its shelf marked, the shelf from the front with its compartment marked.
-export function Whereabouts({ locationId, locations, boxes, codes }: { locationId: string | null; locations: LocationRow[]; boxes: BoxRow[]; codes: CodeRow[] }) {
+function Minimap({ rows, marked, shelf, testId, caption }: { rows: LocationRow[]; marked: string; shelf: boolean; testId: string; caption: string }) {
+  return (
+    <figure className="w-24 min-w-0" data-testid={testId}>
+      <div className={`relative aspect-square overflow-hidden bg-[#0d0e10] ${shelf ? 'rounded-lg border-[3px] border-[#30343b]' : 'rounded-lg border border-white/[.12]'}`}>
+        {rows.map((row) => {
+          const block = blockOf(row)!
+          return (
+            <span key={row.id} data-testid="where-block" aria-current={row.id === marked || undefined}
+              className={`absolute ${shelf ? 'border border-[#30343b]' : 'rounded-[3px] border border-[#0d0e10]'} ${row.id === marked ? 'bg-primary' : 'bg-[#2a2e35]'}`}
+              style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }} />
+          )
+        })}
+      </div>
+      <figcaption className="mt-1.5 truncate text-[11px] text-muted-foreground">{caption}</figcaption>
+    </figure>
+  )
+}
+
+// F19-18: two minimaps on the box page: the room from above with the shelf marked, the shelf from the front with the compartment marked.
+export function Whereabouts({ locationId, locations }: { locationId: string | null; locations: LocationRow[] }) {
   const t = useT()
-  const navigate = useNavigate()
   const live = (id: string | null) => locations.find((row) => row.id === id && !row.deleted_at)
+  const blocksIn = (id: string) => locations.filter((row) => !row.deleted_at && row.parent_id === id && blockOf(row))
   const here = live(locationId)
   if (!here) return null
   const parent = live(here.parent_id)
-  const shelf = here.kind === 'furniture' ? here : parent?.kind === 'furniture' && blockOf(here) ? parent : undefined
+  const shelf = parent?.kind === 'furniture' && blockOf(here) ? parent : undefined
   const marked = shelf ?? here
   const room = blockOf(marked) ? live(marked.parent_id) : undefined
-  const front = shelf && locations.some((row) => !row.deleted_at && row.parent_id === shelf.id && blockOf(row)) ? shelf : undefined
-  if (!room && !front) return null
+  if (!room && !shelf) return null
   return (
-    <div className="mt-6 grid grid-cols-2 gap-3" data-testid="whereabouts">
-      {room && (
-        <div className="min-w-0" data-testid="where-room">
-          <p className="eyebrow mb-2 truncate">{t('plan.above')} · {room.name}</p>
-          <Link to="/plan/$id" params={{ id: room.id }} search={{ at: marked.id }} aria-label={`${t('plan.show')}: ${room.name}`}
-            className="relative block aspect-square w-full overflow-hidden rounded-xl border border-white/[.12] bg-[#0d0e10]">
-            {locations.filter((row) => !row.deleted_at && row.parent_id === room.id && blockOf(row)).map((row) => {
-              const block = blockOf(row)!
-              const active = row.id === marked.id
-              return (
-                <span key={row.id} data-testid="where-block" aria-current={active || undefined}
-                  className={`absolute overflow-hidden rounded-md border p-1 text-[9px] font-semibold leading-tight ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] bg-[#1b1e23] text-muted-foreground'}`}
-                  style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }}>
-                  {row.name}
-                </span>
-              )
-            })}
-          </Link>
-        </div>
-      )}
-      {front && (
-        <div className="min-w-0" data-testid="where-shelf">
-          <p className="eyebrow mb-2 truncate">{t('plan.front')} · {front.name}</p>
-          <ShelfFront shelf={front} locations={locations} boxes={boxes} codes={codes} selected={here.id === front.id ? null : here.id}
-            onSelect={(cell) => void navigate({ to: '/plan/$id', params: { id: front.id }, search: { at: cell } })} />
-        </div>
-      )}
+    <div className="mt-4 flex gap-4" data-testid="whereabouts">
+      {room && <Minimap testId="where-room" rows={blocksIn(room.id)} marked={marked.id} shelf={false} caption={`${room.name} · ${marked.name}`} />}
+      {shelf && <Minimap testId="where-shelf" rows={blocksIn(shelf.id)} marked={here.id} shelf caption={`${t('plan.front')} · ${here.name}`} />}
     </div>
   )
 }

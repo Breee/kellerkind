@@ -177,7 +177,9 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
 
   await expect(page.getByTestId('where-room')).toHaveCount(0)
-  await expect(page.getByTestId('where-shelf').locator('[aria-pressed="true"]')).toContainText('Fach 4')
+  await expect(page.getByTestId('where-shelf').getByTestId('where-block')).toHaveCount(6)
+  await expect(page.getByTestId('where-shelf').locator('[aria-current]')).toHaveCount(1)
+  await expect(page.getByTestId('where-shelf')).toContainText('Von vorn · Fach 4')
   await page.getByTestId('box-plan').click()
   await expect(page.getByTestId('plan-view')).toHaveText('Von vorn')
   await expect(block(page, 'Fach 4')).toHaveAttribute('data-block', '6,4,6,4')
