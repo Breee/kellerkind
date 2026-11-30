@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Minus, Pencil, Plus, ScanBarcode, Undo2 } from 'lucide-react'
+import { Minus, Pencil, Plus, ScanBarcode, Search, Undo2 } from 'lucide-react'
 import { useLocale, useT } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/i18n'
 import { formatExpiry } from '@/lib/expiry'
 import { runWrite } from '@/lib/writes'
+import { normaliseSearch } from '@/lib/search'
+import { boxCode, locationPath } from '@/lib/paths'
 import { lookupBarcode, validBarcode } from '@/lib/lookup'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
@@ -14,7 +16,7 @@ import {
 import { deleteEntity, writeEntity } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import { validateItem } from '@/replica/validation'
-import type { BoxRow, ItemRow } from '@/replica/types'
+import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 import { PhotoField } from '@/components/PhotoField'
 import { Scanner } from '@/components/Scanner'
 import { Button } from '@/components/ui/button'
@@ -68,6 +70,16 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
   const [error, setError] = useState('')
   const card = useRef<HTMLDivElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
+  const boxes = useReplicaList<BoxRow>('box')
+  const codes = useReplicaList<CodeRow>('code')
+  const locations = useReplicaList<LocationRow>('location')
+  const [looking, setLooking] = useState(false)
+  const needle = normaliseSearch(draft.name)
+  const hits = !looking || needle.length < 2 ? [] : items.filter((item) => normaliseSearch(item.name).includes(needle)).flatMap((item) => {
+    const home = boxes.find((row) => row.id === item.box_id)
+    if (!home) return []
+    return [{ id: item.id, name: item.name, quantity: item.quantity, box: home.name || boxCode(codes, home.id)?.code || '', path: locationPath(home.location_id, locations).join(' / ') }]
+  }).slice(0, 5)
   const live = useRef({ draft, boxItems, allItems, items })
   live.current = { draft, boxItems, allItems, items }
   const busy = useRef(Promise.resolve(true))
@@ -204,7 +216,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
 
   const step = (delta: number) => patch({ quantity: String(Math.max(0, (Number(draft.quantity.replace(',', '.')) || 0) + delta)) })
   const number = (value: number) => value.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB')
-  const list = (field: 'name' | 'person' | 'tag') => (
+  const list = (field: 'person' | 'tag') => (
     <datalist id={`kk-${field}s`}>{suggestions(allItems, field).map((value) => <option key={value} value={value} />)}</datalist>
   )
 
@@ -270,13 +282,32 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
           <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <Field label={t('items.name')}>
-                <input ref={nameInput} className={inputClass} value={draft.name} maxLength={80} list="kk-names"
+                <input ref={nameInput} className={inputClass} value={draft.name} maxLength={80}
                   placeholder={draft.barcode && !draft.name ? t('items.namePending') : undefined}
-                  onChange={(e) => patch({ name: e.target.value })} />
+                  onChange={(e) => { patch({ name: e.target.value }); setLooking(false) }} />
               </Field>
-              {list('name')}
             </div>
+            <button type="button" data-testid="name-search" aria-label={t('items.findStored')} aria-pressed={looking}
+              disabled={normaliseSearch(draft.name).length < 2} onClick={() => setLooking((value) => !value)}
+              className="flex size-14 shrink-0 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40 aria-pressed:border-primary aria-pressed:text-primary">
+              <Search size={18} />
+            </button>
           </div>
+          {looking && (
+            <div className="mt-2 rounded-2xl bg-secondary px-4 py-3 text-[12px]" data-testid="name-hits" role="status">
+              {hits.length === 0 ? <p className="text-muted-foreground">{t('items.findNone')}</p> : (
+                <>
+                  {hits.map((hit) => (
+                    <p key={hit.id} className="py-1">
+                      {t('items.findHit', { name: hit.name, quantity: number(hit.quantity), box: hit.box })}
+                      {hit.path && <span className="text-muted-foreground"> · {hit.path}</span>}
+                    </p>
+                  ))}
+                  <p className="mt-1 text-muted-foreground">{t('items.findHint')}</p>
+                </>
+              )}
+            </div>
+          )}
           {draft.barcode && <p className="code mt-2 text-[10px] text-muted-foreground" data-testid="draft-barcode">{draft.barcode}</p>}
 
           <div className="mt-4 flex items-end gap-2">

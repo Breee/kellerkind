@@ -24,7 +24,7 @@ A cellar holds very different things. Tins need a barcode and a date, a winter j
 - F20-07 Only the essential fields show. "Mehr" opens unit, notes, typed barcode and (for types that are not photo-first) photo.
 - F20-08 Saving a product that is already in the box with the same barcode and the same date adds to its quantity. A different date makes a separate item.
 - F20-09 Remembered barcodes: a barcode that the household has named before names the new item at once, offline too. The source is the newest item with that barcode and a real name, deleted items included. No extra table.
-- F20-10 Name, tag and "for whom" suggest values already used in the household. "For whom" is prefilled with the last one used on the device.
+- F20-10 The name field has no suggestion list. A search button next to it lists up to five items whose name contains the typed text, each with quantity, box and place ("Kichererbsen (2) liegt in Regal links"), and the hint that there may still be room; no hit says so. Typing again hides the list. Tag and "for whom" suggest values already used in the household; "for whom" is prefilled with the last one used on the device.
 - F20-11 Editing an item shows the fields of the box's type. No type hides data: fields of another type keep their value.
 - F20-12 Not stored: price, warranty, serial numbers.
 
