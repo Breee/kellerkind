@@ -191,3 +191,5 @@ func (f fieldMap) boolValue(name string) (bool, error) {
 	}
 	return value, nil
 }
+
+var validItemTypes = map[string]bool{"pantry": true, "freezer": true, "clothes": true, "things": true, "supplies": true}

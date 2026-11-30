@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addItem as add } from './helpers'
 
 async function createBox(page: Page, name: string): Promise<{ id: string; code: string }> {
   await page.goto('/boxes')
@@ -21,12 +22,11 @@ async function createBox(page: Page, name: string): Promise<{ id: string; code: 
 }
 
 async function addItem(page: Page, name: string, notes = '', barcode = '') {
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByLabel('Notizen').fill(notes)
-  if (barcode) await page.locator('[data-testid="barcode-input"]').fill(barcode)
-  await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.locator('[data-testid="item-row"]').filter({ hasText: name })).toBeVisible()
+  await add(page, name, async (sheet) => {
+    await sheet.getByTestId('draft-more').click()
+    await sheet.getByLabel('Notizen').fill(notes)
+    if (barcode) await sheet.getByTestId('barcode-input').fill(barcode)
+  })
 }
 
 test('replica search is diacritics-insensitive, grouped and offline-ready', async ({ page, context }) => {

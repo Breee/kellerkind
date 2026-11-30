@@ -380,7 +380,7 @@ func TestSeedSections(t *testing.T) {
 		rows.Scan(&name)
 		names = append(names, name)
 	}
-	if strings.Join(names, ",") != "Essen,Kleidung,Camping" {
+	if strings.Join(names, ",") != "Essen,Tiefkühltruhe,Kleidung,Camping" {
 		t.Fatalf("seeded: %v", names)
 	}
 	var actor string
@@ -767,5 +767,32 @@ func TestBoxIconRoundTrip(t *testing.T) {
 	var icon string
 	if err := th.db.QueryRow("SELECT icon FROM boxes WHERE id = ?", id).Scan(&icon); err != nil || icon != "wrench" {
 		t.Fatalf("icon %q %v", icon, err)
+	}
+}
+
+func TestItemTypeFieldsRoundTrip(t *testing.T) {
+	th := newHarness(t)
+	section, box, item := newID(), newID(), newID()
+	th.apply(t, mutation(EntitySection, section, "upsert", stamp(0), map[string]any{"name": "Truhe", "item_type": "freezer"}))
+	th.apply(t, mutation(EntityBox, box, "upsert", stamp(0), map[string]any{"name": "Fach 1", "item_type": "supplies"}))
+	th.apply(t, mutation(EntityItem, item, "upsert", stamp(0), map[string]any{
+		"box_id": box, "name": "Hackfleisch", "frozen_on": "2026-11-30", "kind": "meat",
+		"size": "M", "person": "Anna", "season": "winter", "opened": true, "tag": "Weihnachten"}))
+	var sectionType, boxType, frozen, kind, size, person, season, tag string
+	var opened bool
+	if err := th.db.QueryRow("SELECT item_type FROM sections WHERE id = ?", section).Scan(&sectionType); err != nil || sectionType != "freezer" {
+		t.Fatalf("section type %q %v", sectionType, err)
+	}
+	if err := th.db.QueryRow("SELECT item_type FROM boxes WHERE id = ?", box).Scan(&boxType); err != nil || boxType != "supplies" {
+		t.Fatalf("box type %q %v", boxType, err)
+	}
+	err := th.db.QueryRow("SELECT frozen_on, kind, size, person, season, opened, tag FROM items WHERE id = ?", item).
+		Scan(&frozen, &kind, &size, &person, &season, &opened, &tag)
+	if err != nil || frozen != "2026-11-30" || kind != "meat" || size != "M" || person != "Anna" || season != "winter" || !opened || tag != "Weihnachten" {
+		t.Fatalf("item %q %q %q %q %q %v %q %v", frozen, kind, size, person, season, opened, tag, err)
+	}
+	row, err := fullRow(context.Background(), th.db, EntityItem, item)
+	if err != nil || row["opened"] != true {
+		t.Fatalf("pulled opened %v %v", row["opened"], err)
 	}
 }

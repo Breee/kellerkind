@@ -1,0 +1,39 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+
+export type AddOptions = { type?: string; manual?: boolean }
+
+// Opens the add sheet of the box on screen: picks the item type when the box
+// asks for it and switches to typing unless the scanner is wanted.
+export async function openAdd(page: Page, { type = 'pantry', manual = true }: AddOptions = {}): Promise<Locator> {
+  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  const sheet = page.getByTestId('item-sheet')
+  await expect(sheet).toBeVisible()
+  const tile = sheet.getByTestId(`type-${type}`)
+  if (await tile.isVisible()) await tile.click()
+  await expect(sheet.getByTestId('draft-card')).toBeVisible()
+  const typing = sheet.getByTestId('add-mode-manual')
+  if (manual && (await typing.count())) await typing.click()
+  return sheet
+}
+
+export async function closeAdd(page: Page): Promise<void> {
+  await page.getByTestId('add-done').click()
+  await expect(page.getByTestId('item-sheet')).toHaveCount(0)
+}
+
+export async function addItem(page: Page, name: string, fill?: (sheet: Locator) => Promise<void>, options?: AddOptions): Promise<Locator> {
+  const sheet = await openAdd(page, options)
+  await sheet.getByLabel('Name', { exact: true }).fill(name)
+  if (fill) await fill(sheet)
+  await closeAdd(page)
+  const row = page.getByTestId('item-row').filter({ hasText: name })
+  await expect(row).toBeVisible()
+  return row
+}
+
+export async function openEdit(page: Page, name: string): Promise<Locator> {
+  await page.getByTestId('item-row').filter({ hasText: name }).getByRole('button', { name: 'Artikel bearbeiten' }).click()
+  const sheet = page.getByTestId('item-sheet')
+  await expect(sheet.getByTestId('barcode-input')).toBeVisible()
+  return sheet
+}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import QRCode from 'qrcode'
+import { addItem, closeAdd, openAdd } from './helpers'
 
 const BARCODE = '4006040197218'
 
@@ -11,59 +12,141 @@ async function createBox(page: Page, name: string) {
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
 }
 
-test('new item shows the scanner first; auto-name fills in after reconnect', async ({ page, context }) => {
-  await createBox(page, 'AutoName')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.route(`**/api/lookup/barcode/${BARCODE}`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ barcode: BARCODE, product_name: 'Hafermilch', brand: '', quantity: '' }) }))
-  await context.setOffline(true)
+test('a box without section asks for the item type once', async ({ page }) => {
+  await createBox(page, 'Typfrage')
   await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
   const sheet = page.getByTestId('item-sheet')
-  await expect(sheet.getByTestId('item-scanner')).toBeVisible()
+  for (const type of ['pantry', 'freezer', 'clothes', 'things', 'supplies']) await expect(sheet.getByTestId(`type-${type}`)).toBeVisible()
+  await sheet.getByTestId('type-things').click()
+  await expect(sheet.getByTestId('draft-card')).toBeVisible()
+  await expect(sheet.getByTestId('item-scanner')).toHaveCount(0)
+  await expect(sheet.getByTestId('draft-expiry')).toHaveCount(0)
+  await closeAdd(page)
+  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  await expect(sheet.getByTestId('draft-card')).toBeVisible()
+  await expect(sheet.getByTestId('type-things')).toHaveCount(0)
+})
+
+test('pantry: scanner first, typing is remembered, the sheet stays open, undo removes', async ({ page }) => {
+  await createBox(page, 'Vorratsbox')
+  const sheet = await openAdd(page, { manual: false })
   const scannerBox = await sheet.getByTestId('item-scanner').boundingBox()
   const nameBox = await sheet.getByLabel('Name', { exact: true }).boundingBox()
   expect(scannerBox!.y).toBeLessThan(nameBox!.y)
   await sheet.getByTestId('add-mode-manual').click()
   await expect(sheet.getByTestId('item-scanner')).toHaveCount(0)
-  await expect(sheet.getByLabel('Name', { exact: true })).toBeFocused()
-  await expect(sheet.getByTestId('barcode-input')).toHaveCount(0)
-  await expect(sheet.getByTestId('auto-name')).toHaveCount(0)
-  await sheet.getByRole('button', { name: 'Abbrechen' }).click()
+
+  await sheet.getByLabel('Name', { exact: true }).fill('Bohnen')
+  await sheet.getByTestId('draft-plus').click()
+  await sheet.getByTestId('date-1y').click()
+  await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-list')).toContainText('Bohnen')
+  await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('')
+  await sheet.getByLabel('Name', { exact: true }).fill('Linsen')
+  await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('undo')).toHaveCount(2)
+  await sheet.getByTestId('saved-list').locator('div', { hasText: 'Linsen' }).getByTestId('undo').click()
+  await expect(sheet.getByTestId('undo')).toHaveCount(1)
+  await closeAdd(page)
+  await expect(page.getByTestId('item-row')).toHaveCount(1)
+  await expect(page.getByTestId('item-row')).toContainText('Bohnen')
+  await expect(page.getByTestId('item-row')).toHaveAttribute('data-new', /.*/)
+
   await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await expect(sheet.getByTestId('item-scanner')).toHaveCount(0)
-  await sheet.getByTestId('add-mode-scan').click()
-  await expect(sheet.getByTestId('item-scanner')).toBeVisible()
-  await expect(sheet.getByTestId('auto-name')).toBeChecked()
-  await sheet.getByTestId('barcode-input').fill(BARCODE)
-  await sheet.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.getByTestId('item-row')).toContainText('Name folgt')
-  await context.setOffline(false)
-  await expect(page.getByTestId('item-row')).toContainText('Hafermilch', { timeout: 15_000 })
+  await expect(sheet.getByTestId('draft-card')).toBeVisible()
+  await expect(sheet.getByTestId('item-scanner')).toHaveCount(0) // typing was remembered
+  await sheet.getByTestId('add-save').click() // empty name is refused
+  await expect(sheet.getByTestId('undo')).toHaveCount(0)
 })
 
-test('without auto-name an empty name is refused; a typed name stays', async ({ page }) => {
-  await createBox(page, 'TypedName')
+test('a barcode without a name is named after reconnect, and known at once the next time', async ({ page, context }) => {
+  await createBox(page, 'AutoName')
+  await page.evaluate(() => navigator.serviceWorker.ready)
   let calls = 0
   await page.route(`**/api/lookup/barcode/${BARCODE}`, (route) => {
     calls += 1
-    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not_found', message: '' }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ barcode: BARCODE, product_name: 'Hafermilch', brand: '', quantity: '' }) })
   })
+  await context.setOffline(true)
+  let sheet = await openAdd(page)
+  await sheet.getByTestId('draft-more').click()
+  await sheet.getByTestId('barcode-input').fill(BARCODE)
+  await closeAdd(page)
+  await expect(page.getByTestId('item-row')).toContainText('Name folgt')
+  await context.setOffline(false)
+  await expect(page.getByTestId('item-row')).toContainText('Hafermilch', { timeout: 15_000 })
+  const before = calls
+
+  // Bought again, no network: the household already knows this barcode.
+  await context.setOffline(true)
+  sheet = await openAdd(page)
+  await sheet.getByTestId('draft-more').click()
+  await sheet.getByTestId('barcode-input').fill(BARCODE)
+  await sheet.getByTestId('barcode-input').blur()
+  await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
+  await sheet.getByTestId('date-6m').click()
+  await closeAdd(page)
+  await expect(page.getByTestId('item-row')).toHaveCount(2) // other date, own item
+  expect(calls).toBe(before)
+  await context.setOffline(false)
+})
+
+test('freezer: a kind suggests the best-by date from the freezing date', async ({ page }) => {
+  await createBox(page, 'Truhe')
+  const sheet = await openAdd(page, { type: 'freezer' })
+  await sheet.getByTestId('frozen-on').fill('2026-01-31')
+  await sheet.getByTestId('kind-meat').click()
+  await expect(sheet.getByTestId('draft-expiry')).toHaveValue('2026-05-31')
+  await sheet.getByTestId('kind-vegetables').click()
+  await expect(sheet.getByTestId('draft-expiry')).toHaveValue('2026-11-30')
+  await sheet.getByLabel('Name', { exact: true }).fill('Erbsen')
+  await closeAdd(page)
+  await expect(page.getByTestId('item-extras')).toContainText('Gemüse')
+})
+
+test('clothes: size, person and season, no barcode and no date', async ({ page }) => {
+  await createBox(page, 'Kleiderbox')
+  let sheet = await openAdd(page, { type: 'clothes' })
+  await expect(sheet.getByTestId('add-mode-scan')).toHaveCount(0)
+  await expect(sheet.getByTestId('draft-expiry')).toHaveCount(0)
+  await sheet.getByLabel('Name', { exact: true }).fill('Skijacke')
+  await sheet.getByTestId('size-M').click()
+  await sheet.getByLabel('Für wen').fill('Mia')
+  await sheet.getByTestId('season-winter').click()
+  await sheet.getByTestId('draft-more').click()
+  await expect(sheet.getByTestId('barcode-input')).toHaveCount(0)
+  await closeAdd(page)
+  await expect(page.getByTestId('item-extras')).toContainText('M · Mia · Winter')
+  sheet = await openAdd(page, { type: 'clothes' })
+  await expect(sheet.getByLabel('Für wen')).toHaveValue('Mia') // remembered for the next piece
+})
+
+test('supplies: opened is kept; a section decides the type', async ({ page }) => {
+  await page.goto('/more/sections')
+  await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click()
+  await page.getByLabel('Name').fill('Farben')
+  await page.getByTestId('section-type').selectOption('supplies')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByTestId('section-row').filter({ hasText: 'Farben' })).toContainText('Verbrauch')
+  await page.goto('/boxes')
+  await page.getByRole('button', { name: 'Neue Box' }).click()
+  await page.getByLabel('Name (optional)').fill('Lackdosen')
+  await page.getByLabel('Abschnitt').selectOption({ label: 'Farben' })
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
   await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
   const sheet = page.getByTestId('item-sheet')
-  await sheet.getByTestId('auto-name').uncheck()
-  await sheet.getByRole('button', { name: 'Speichern' }).click()
-  await expect(sheet).toBeVisible()
-  await sheet.getByLabel('Name', { exact: true }).fill('Meine Bohnen')
-  await sheet.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.getByTestId('item-row')).toContainText('Meine Bohnen')
-  expect(calls).toBe(0)
+  await expect(sheet.getByTestId('draft-card')).toBeVisible() // no type question
+  await sheet.getByTestId('add-mode-manual').click()
+  await sheet.getByLabel('Name', { exact: true }).fill('Wandfarbe weiß')
+  await sheet.getByTestId('opened').check()
+  await closeAdd(page)
+  await expect(page.getByTestId('item-extras')).toContainText('Angebrochen')
 })
 
 test('an item is deleted from its row after a confirm', async ({ page }) => {
   await createBox(page, 'DeleteRow')
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await page.getByTestId('item-sheet').getByLabel('Name', { exact: true }).fill('Weg damit')
-  await page.getByTestId('item-sheet').getByRole('button', { name: 'Speichern' }).click()
+  await addItem(page, 'Weg damit')
   await expect(page.getByTestId('item-row')).toHaveCount(1)
   await page.getByTestId('item-delete-open').click()
   await page.getByTestId('item-delete-confirm').click()

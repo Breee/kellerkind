@@ -4,6 +4,7 @@ import { LookupError, lookupBarcode } from './lookup'
 import { writeEntity } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import type { ItemRow } from '@/replica/types'
+import { knownProduct } from './itemtypes'
 
 // F14-09: an item saved without a name carries its barcode as the name.
 // That is the marker for "name follows".
@@ -20,9 +21,12 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
   running = true
   try {
     for (const item of items) {
-      if (!namePending(item) || !item.barcode) continue
+      if (item.deleted_at || !namePending(item) || !item.barcode) continue
       const last = tried.get(item.barcode)
       if (last !== undefined && Date.now() - last < RETRY_MS) continue
+      const known = knownProduct(items, item.barcode)
+      if (known) { await writeEntity('item', { name: known, product_name: known }, item.id); continue }
+      if (!navigator.onLine) continue
       try {
         const product = await lookupBarcode(item.barcode)
         const name = [...product.product_name.trim()].slice(0, 80).join('')
@@ -44,9 +48,8 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
 
 export function useAutoNames(): void {
   const online = useOnline()
-  const items = useReplicaList<ItemRow>('item')
+  const items = useReplicaList<ItemRow>('item', false)
   useEffect(() => {
-    if (!online) return
     void resolveNames(items)
     const timer = setInterval(() => void resolveNames(items), RETRY_MS)
     return () => clearInterval(timer)

@@ -44,8 +44,9 @@ Invariants:
 | `color` | hex, default from palette |
 | `sort` | integer |
 | `archived_at` | null = shown in pickers |
+| `item_type` | `pantry` \| `freezer` \| `clothes` \| `things` \| `supplies`, default `things` ([F20](features/F20-item-types.md)) |
 
-Seeded once per installation (tracked by an instance flag, not by row count): Food, Clothes, Camping in `DEFAULT_LOCALE`. Deleting all sections does not re-seed them. Seed rows use the fixed system actor ULID.
+Seeded once per installation (tracked by an instance flag, not by row count): Food (pantry), Freezer (freezer), Clothes (clothes), Camping (things) in `DEFAULT_LOCALE`. Deleting all sections does not re-seed them. Seed rows use the fixed system actor ULID.
 
 A box may point at a deleted/archived section; UI shows "Archived" and still opens.
 
@@ -92,6 +93,7 @@ Alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. QR content: `{BASE_URL}/b/{code}`.
 | `location_id` | null allowed |
 | `notes` | 0–2000 |
 | `icon` | lucide icon name, 0–64 chars, empty = default glyph |
+| `item_type` | empty or an item type; only used while the box has no section |
 | `photo_id` | null or photos.id |
 
 ## KK-DM-06 — items
@@ -108,6 +110,9 @@ Alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. QR content: `{BASE_URL}/b/{code}`.
 | `notes` | 0–2000 |
 | `photo_id` | null or photos.id |
 | `sort` | integer in the box |
+| `size`, `person`, `season`, `kind`, `tag` | text 0–40, default empty; which ones a form shows depends on the item type |
+| `frozen_on` | date or null |
+| `opened` | boolean, default false |
 
 Moving an item is changing `box_id`. Quantity 0 is allowed (empty pack kept for the barcode).
 

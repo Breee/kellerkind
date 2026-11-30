@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addItem, openEdit } from './helpers'
 
 const BARCODE = '4006040197218'
 const PRODUCT = '<img src=x onerror=alert(1)> Hafermilch'
@@ -11,9 +12,10 @@ async function createBox(page: Page, name: string) {
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
 }
 
-async function openItemForm(page: Page) {
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await expect(page.locator('[data-testid="barcode-input"]')).toBeVisible()
+// The lookup controls live in the edit sheet; adding uses the scanner or the name.
+async function openItemForm(page: Page, name = 'Karton') {
+  await addItem(page, name)
+  await openEdit(page, name)
 }
 
 async function mockLookup(page: Page, status: number, body: unknown) {
@@ -25,6 +27,7 @@ test('online lookup fills an empty name and renders OFF text as text', async ({ 
   await createBox(page, 'BarcodeBox')
   await openItemForm(page)
   await mockLookup(page, 200, { barcode: BARCODE, product_name: PRODUCT, brand: 'B', quantity: '1 l' })
+  await page.getByLabel('Name', { exact: true }).fill('')
   await page.locator('[data-testid="barcode-input"]').fill(BARCODE)
   await page.locator('[data-testid="barcode-lookup"]').click()
 
@@ -35,9 +38,8 @@ test('online lookup fills an empty name and renders OFF text as text', async ({ 
 
 test('a user-edited name is never overwritten without confirm', async ({ page }) => {
   await createBox(page, 'BarcodeConfirm')
-  await openItemForm(page)
+  await openItemForm(page, 'Mein Name')
   await mockLookup(page, 200, { barcode: BARCODE, product_name: 'Hafermilch', brand: '', quantity: '' })
-  await page.getByLabel('Name', { exact: true }).fill('Mein Name')
   await page.locator('[data-testid="barcode-input"]').fill(BARCODE)
   await page.locator('[data-testid="barcode-lookup"]').click()
 

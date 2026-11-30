@@ -10,6 +10,7 @@ import type { BoxRow, SectionRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { IconPicker } from '@/lib/icons'
+import { ITEM_TYPES, isItemType } from '@/lib/itemtypes'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 
 export const Route = createFileRoute('/more/sections')({
@@ -27,6 +28,7 @@ function SectionsScreen() {
   const [name, setName] = useState('')
   const [icon, setIcon] = useState('package')
   const [color, setColor] = useState(colors[0])
+  const [itemType, setItemType] = useState<string>('things')
   const [confirm, setConfirm] = useState<string | null>(null)
   const [error, setError] = useState('')
 
@@ -35,6 +37,7 @@ function SectionsScreen() {
     setName(section?.name ?? '')
     setIcon(section?.icon ?? 'package')
     setColor(section?.color ?? colors[0])
+    setItemType(section?.item_type || 'things')
     setError('')
     setOpen(true)
   }
@@ -44,7 +47,7 @@ function SectionsScreen() {
     const problem = validateSection({ name, icon, color }, sections, editing ?? '')
     if (problem) { setError(t(problem)); return }
     const message = await runWrite(() => writeEntity('section', {
-      name: name.trim(), slug: slugify(name.trim()), icon, color,
+      name: name.trim(), slug: slugify(name.trim()), icon, color, item_type: itemType,
       sort: editing ? (sections.find((s) => s.id === editing)?.sort ?? 0) : sections.length,
       archived_at: editing ? (sections.find((s) => s.id === editing)?.archived_at ?? null) : null,
     }, editing ?? undefined))
@@ -93,6 +96,13 @@ function SectionsScreen() {
                 ))}
               </div>
             </div>
+            <div className="mt-4">
+              <Field label={t('sections.itemType')}>
+                <select className={inputClass} data-testid="section-type" value={itemType} onChange={(e) => setItemType(e.target.value)}>
+                  {ITEM_TYPES.map((value) => <option key={value} value={value}>{t(`itemType.${value}`)}</option>)}
+                </select>
+              </Field>
+            </div>
             <FormError>{error}</FormError>
             <FormActions save={t('sections.save')} cancel={t('sections.cancel')} onCancel={() => setOpen(false)} />
           </form>
@@ -108,6 +118,7 @@ function SectionsScreen() {
               <span className="size-3 shrink-0 rounded-full" style={{ background: section.color }} />
               <span className={`min-w-0 flex-1 text-[13px] font-semibold ${section.archived_at ? 'text-muted-foreground' : ''}`}>
                 {section.name}
+                <span className="ml-2 text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>
                 {section.archived_at && <span className="ml-2 text-[10px] uppercase">{t('sections.archived')}</span>}
               </span>
               <button aria-label={t('sections.up')} onClick={() => void move(section, -1)} className="text-muted-foreground"><ChevronUp size={16} /></button>

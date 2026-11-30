@@ -22,14 +22,15 @@ const MaxBatch = 104
 // (the section seed). It is documented as a system actor in data-model.md.
 const SystemActorID = "00000000000000000000000000"
 
-// SeedSections creates the three default sections once per installation. The
+// SeedSections creates the four default sections once per installation. The
 // instance flag, not the row count, decides: a household that deletes all
 // sections keeps them deleted.
 func SeedSections(ctx context.Context, db *sql.DB, locale string) error {
-	names := []string{"Food", "Clothes", "Camping"}
-	icons := []string{"apple", "shirt", "tent"}
+	names := []string{"Food", "Freezer", "Clothes", "Camping"}
+	icons := []string{"apple", "snowflake", "shirt", "tent"}
+	types := []string{"pantry", "freezer", "clothes", "things"}
 	if locale == "de" {
-		names = []string{"Essen", "Kleidung", "Camping"}
+		names = []string{"Essen", "Tiefkühltruhe", "Kleidung", "Camping"}
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -51,7 +52,7 @@ func SeedSections(ctx context.Context, db *sql.DB, locale string) error {
 		}
 		fields := map[string]any{
 			"name": name, "slug": slugify(name), "icon": icons[i], "color": "#64748b", "sort": i,
-			"archived_at": nil, "updated_at": now, "updated_by": SystemActorID,
+			"item_type": types[i], "archived_at": nil, "updated_at": now, "updated_by": SystemActorID,
 			"server_seq": seq, "deleted_at": nil,
 		}
 		if err := upsertRow(ctx, tx, EntitySection, ulid.Make().String(), fields, seq); err != nil {

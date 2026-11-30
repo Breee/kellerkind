@@ -4,8 +4,8 @@ Phase: 3. Depends: F01, sync PoC. [data-model.md](../data-model.md) KK-DM-02.
 
 ## Requirements
 
-- F06-01 Seed three sections on empty DB (locale of default).
-- F06-02 Member CRUD: name, icon (lucide picker), color, sort (reorder).
+- F06-01 Seed four sections on empty DB (locale of default): Food, Freezer, Clothes, Camping.
+- F06-02 Member CRUD: name, icon (lucide picker), color, sort (reorder), item type (select, [F20](F20-item-types.md)).
 - F06-03 Archive / unarchive. Archived hidden from create-box picker, still visible on old boxes as muted pill.
 - F06-04 Delete only if no live boxes; else `409` and UI says archive instead.
 - F06-05 Unique name among non-deleted.

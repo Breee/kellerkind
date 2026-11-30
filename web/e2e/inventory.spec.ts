@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { addItem } from './helpers'
 
 const CODE = '7K3M9QX2AB'
 
@@ -51,12 +52,6 @@ async function createBox(page: Page, name: string): Promise<string> {
   return boxIdFromUrl(page)
 }
 
-async function addItem(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await page.getByLabel('Name').fill(name)
-  await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.locator('[data-testid="item-row"]').filter({ hasText: name })).toBeVisible()
-}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/scan')

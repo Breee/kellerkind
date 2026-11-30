@@ -1,0 +1,56 @@
+# F20 — Item types and the add sheet
+
+Phase: 4. Depends: F06, F11, F12, F13, F14. ADR [0016](../../adr/0016-item-types.md). [data-model.md](../data-model.md) KK-DM-02, KK-DM-05, KK-DM-06.
+
+A cellar holds very different things. Tins need a barcode and a date, a winter jacket needs a photo and a size. The item type decides which add form opens, and the add sheet stays open so a whole box is filled in one go.
+
+## Requirements
+
+- F20-01 Five item types:
+
+  | Type | For | Add form |
+  |---|---|---|
+  | `pantry` (Vorrat) | tins, pasta, preserves, drinks | barcode scan first, count, best-before |
+  | `freezer` (Tiefkühl) | chest freezer | as pantry, plus frozen-on (default today) and kind |
+  | `clothes` (Kleidung) | clothes, shoes, linen | photo first, name, size, for whom, season; no barcode, no date |
+  | `things` (Gegenstände) | dishes, decoration, camping, tools, toys | photo first, name, count, tag; no barcode, no date |
+  | `supplies` (Verbrauch) | paint, cleaning, batteries | name, count, opened yes/no, optional date, barcode optional |
+
+- F20-02 Every section has one item type (default `things`). The section of a box decides the type. A box without a section asks once ("Was kommt in diese Box?", five tiles) and stores the answer in `box.item_type`.
+- F20-03 The add sheet stays open. "Speichern" (photo-first types: "Nächstes") saves the item and clears the form for the next one. Saved items are listed at the top, each with Undo. "Fertig" saves a filled form, closes the sheet, and the box page highlights the new items.
+- F20-04 Pantry, freezer and supplies have a switch at the top: scan or type (freezer and supplies: "Ohne Barcode"). The device remembers the choice; first time is scan. Scan keeps the camera on. A decoded barcode fills a card with the name (or "Name folgt"), count −/+ and the date. The next barcode saves that card and starts a new one. The same barcode again adds 1 to the open card; a product that stays in view counts once (it must be out of view for 3 s to count again). Each scan vibrates and flashes.
+- F20-05 Date for these three types: a date field plus chips "kein Datum", "+6 Mon.", "+1 Jahr". The date is asked for every item; "kein Datum" is the default.
+- F20-06 Freezer without barcode: six kind tiles (meat, fish, vegetables/fruit, cooked meal, bread, other). Picking one suggests best-by = frozen-on + 4 / 3 / 10 / 3 / 3 / 6 months. These are quality windows, not safety limits; the date stays editable.
+- F20-07 Only the essential fields show. "Mehr" opens unit, notes, typed barcode and (for types that are not photo-first) photo.
+- F20-08 Saving a product that is already in the box with the same barcode and the same date adds to its quantity. A different date makes a separate item.
+- F20-09 Remembered barcodes: a barcode that the household has named before names the new item at once, offline too. The source is the newest item with that barcode and a real name, deleted items included. No extra table.
+- F20-10 Name, tag and "for whom" suggest values already used in the household. "For whom" is prefilled with the last one used on the device.
+- F20-11 Editing an item shows the fields of the box's type. No type hides data: fields of another type keep their value.
+- F20-12 Not stored: price, warranty, serial numbers.
+
+## Offline
+
+Full. Names of unknown barcodes arrive after reconnect (F14-09).
+
+## Edge cases
+
+- The section of a box changes to another type: items keep all values; the add and edit forms follow the new type.
+- A box gets a section after it answered the type question: the section wins.
+- Undo of an item that was merged into an existing one (F20-08) takes the added quantity away again.
+- Month arithmetic at the end of a month: 31 January + 1 month is the last day of February.
+- Camera denied: the sheet falls back to typing.
+
+## GOOD
+
+A shopping bag of twelve tins is in the box in under a minute, each with a date, without touching the keyboard. A jacket is one photo and three taps.
+
+## DONE
+
+- [x] Section type select; box without section asks once
+- [x] Sheet stays open, Undo, Fertig, new rows highlighted
+- [x] Scan card: count, date chips, next scan saves, same barcode +1 (fake camera)
+- [x] Freezer kind suggests the date
+- [x] Clothes: size, for whom, season; no barcode, no date
+- [x] Supplies: opened
+- [x] Known barcode names the item offline
+- [ ] Checked on a real phone

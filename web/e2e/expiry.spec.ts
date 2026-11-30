@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addItem } from './helpers'
 
 function dateIn(days: number): string {
   const now = new Date()
@@ -17,13 +18,7 @@ async function createBox(page: Page, name: string): Promise<string> {
 }
 
 async function addDatedItem(page: Page, name: string, expiry: string) {
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByLabel('Ablaufdatum').fill(expiry)
-  await page.getByRole('button', { name: 'Speichern' }).click()
-  const row = page.locator('[data-testid="item-row"]').filter({ hasText: name })
-  await expect(row).toBeVisible()
-  return row
+  return addItem(page, name, (sheet) => sheet.getByTestId('draft-expiry').fill(expiry))
 }
 
 test('expiry dots, groups and More count use local date-only logic', async ({ page }) => {

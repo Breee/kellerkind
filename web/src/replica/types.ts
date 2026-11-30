@@ -17,6 +17,7 @@ export interface SectionRow extends CommonRow {
   color: string
   sort: number
   archived_at: string | null
+  item_type: string
 }
 
 export type LocationKind = 'site' | 'room' | 'furniture' | 'position'
@@ -43,6 +44,7 @@ export interface BoxRow extends CommonRow {
   notes: string
   photo_id: string | null
   icon: string
+  item_type: string
 }
 
 export interface ItemRow extends CommonRow {
@@ -56,6 +58,13 @@ export interface ItemRow extends CommonRow {
   notes: string
   photo_id: string | null
   sort: number
+  size: string
+  person: string
+  season: string
+  frozen_on: string | null
+  kind: string
+  opened: boolean
+  tag: string
 }
 
 export interface PhotoRow extends CommonRow {

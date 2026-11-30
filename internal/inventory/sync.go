@@ -345,8 +345,15 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if err := uniqueName(ctx, tx, EntitySection, "slug", slug, "", id); err != nil {
 			return nil, err
 		}
+		itemType := str("item_type")
+		if itemType == "" {
+			itemType = "things"
+		}
+		if !validItemTypes[itemType] {
+			return nil, invalid("Unknown item type.")
+		}
 		fields = map[string]any{"name": name, "slug": slug, "icon": icon, "color": color,
-			"sort": intVal("sort"), "archived_at": archived}
+			"sort": intVal("sort"), "archived_at": archived, "item_type": itemType}
 
 	case EntityLocation:
 		name := strings.TrimSpace(str("name"))
@@ -442,8 +449,12 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if len(icon) > 64 {
 			return nil, invalid("Box icon is too long.")
 		}
+		itemType := str("item_type")
+		if itemType != "" && !validItemTypes[itemType] {
+			return nil, invalid("Unknown item type.")
+		}
 		fields = map[string]any{"name": name, "section_id": nullable(section), "location_id": nullable(location),
-			"notes": notes, "photo_id": nullable(photo), "icon": icon}
+			"notes": notes, "photo_id": nullable(photo), "icon": icon, "item_type": itemType}
 
 	case EntityItem:
 		box := strings.TrimSpace(str("box_id"))
@@ -490,9 +501,21 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if photo != "" && !validULID(photo) {
 			return nil, invalid("Invalid photo_id.")
 		}
+		frozen, err := parseDate(str("frozen_on"))
+		if err != nil {
+			return nil, invalid(err.Error())
+		}
+		size, person, season, kind, tag := str("size"), str("person"), str("season"), str("kind"), str("tag")
+		for _, value := range []string{size, person, season, kind, tag} {
+			if len([]rune(value)) > 40 {
+				return nil, invalid("Size, person, season, kind and tag must be at most 40 characters.")
+			}
+		}
 		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit,
 			"expiry": expiry, "barcode": nullable(barcode), "product_name": nullable(product),
-			"notes": notes, "photo_id": nullable(photo), "sort": intVal("sort")}
+			"notes": notes, "photo_id": nullable(photo), "sort": intVal("sort"),
+			"size": size, "person": person, "season": season, "frozen_on": frozen,
+			"kind": kind, "opened": boolVal("opened"), "tag": tag}
 
 	case EntityPhoto:
 		sha := strings.ToLower(strings.TrimSpace(str("sha256")))

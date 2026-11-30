@@ -15,11 +15,11 @@ type querier interface {
 }
 
 var entityColumns = map[string][]string{
-	EntitySection:  {"name", "slug", "icon", "color", "sort", "archived_at"},
+	EntitySection:  {"name", "slug", "icon", "color", "sort", "archived_at", "item_type"},
 	EntityLocation: {"parent_id", "name", "kind", "sort"},
 	EntityCode:     {"code", "box_id", "batch_id", "retired_at", "created_at"},
-	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id", "icon"},
-	EntityItem:     {"box_id", "name", "quantity", "unit", "expiry", "barcode", "product_name", "notes", "photo_id", "sort"},
+	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id", "icon", "item_type"},
+	EntityItem:     {"box_id", "name", "quantity", "unit", "expiry", "barcode", "product_name", "notes", "photo_id", "sort", "size", "person", "season", "frozen_on", "kind", "opened", "tag"},
 	EntityPhoto:    {"sha256", "mime", "width", "height", "bytes", "local_only"},
 }
 
@@ -216,9 +216,9 @@ func fullRow(ctx context.Context, q querier, entity, id string) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	if row["local_only"] != nil {
-		if n, ok := row["local_only"].(int64); ok {
-			row["local_only"] = n != 0
+	for _, flag := range []string{"local_only", "opened"} {
+		if n, ok := row[flag].(int64); ok {
+			row[flag] = n != 0
 		}
 	}
 	row["entity"] = entity
