@@ -225,15 +225,12 @@ export async function deleteEntity(entity: Entity, id: string): Promise<void> {
 export async function restoreBox(id: string): Promise<void> {
   const box = await getRow<BoxRow>('box', id)
   if (!box?.deleted_at) return
-  const items = await listRows<ItemRow>('item')
+  const items = await listRows<ItemRow>('item', false)
   const revived = items.filter((item) => item.box_id === id && item.deleted_at === box.deleted_at)
+  // writeBatch merges the stored row, so an empty payload carries every field.
   await writeBatch([
-    { entity: 'box', id, payload: { name: box.name, section_id: box.section_id, location_id: box.location_id, notes: box.notes, photo_id: box.photo_id } },
-    ...revived.map((item) => ({
-      entity: 'item' as const,
-      id: item.id,
-      payload: { box_id: item.box_id, name: item.name, quantity: item.quantity, unit: item.unit, expiry: item.expiry, barcode: item.barcode, product_name: item.product_name, notes: item.notes, photo_id: item.photo_id, sort: item.sort },
-    })),
+    { entity: 'box', id, payload: {} },
+    ...revived.map((item) => ({ entity: 'item' as const, id: item.id, payload: {} })),
   ])
 }
 

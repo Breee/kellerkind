@@ -38,7 +38,7 @@ try {
 
   mkdirSync(out, { recursive: true })
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
-  for (const [kind, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 800 }]]) {
+  for (const [kind, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]]) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permissions: ['camera'], locale: 'de-DE' })
     const page = await context.newPage()
     const shot = async (name) => {
@@ -80,6 +80,10 @@ try {
     await page.goto(`${base}/scan`)
     await page.getByTestId('scan-start').waitFor()
     await shot('scan')
+
+    await page.goto(`${base}/more`)
+    await page.getByRole('link', { name: 'Abschnitte' }).waitFor()
+    if (kind === 'desktop') await shot('more')
 
     await page.goto(`${base}/print`)
     await page.getByTestId('print-source-boxes').click()

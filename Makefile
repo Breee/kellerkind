@@ -1,4 +1,4 @@
-.PHONY: build test docker-build up https down logs setup-link
+.PHONY: build test docker-build up https down logs setup-link smoke
 
 # Host 8080 belongs to Wedwise. `make https` owns 80/443 and routes by host
 # name; other local apps get a route file in local/traefik/ (see README).
@@ -83,3 +83,15 @@ logs:
 setup-link:
 	@docker compose exec -T kellerkind /app/kellerkind user setup-link --username $(BOOTSTRAP_ADMIN) 2>/dev/null || \
 		docker compose exec -T kellerkind /app/kellerkind user create --username $(BOOTSTRAP_ADMIN) --role admin --display-name $(BOOTSTRAP_ADMIN)
+
+# Playwright smoke against the compose stack (KK-ARCH-09). Own project name,
+# port and volume, so a running `make up` / `make https` is left alone.
+SMOKE_PORT ?= 8089
+SMOKE := BASE_URL=http://localhost:$(SMOKE_PORT) APP_PORT=$(SMOKE_PORT) BOOTSTRAP_ADMIN=smoke docker compose -p kellerkind-smoke
+smoke: $(ENV_FILE)
+	$(SMOKE) down -v
+	$(SMOKE) up -d --build
+	@for i in $$(seq 1 30); do curl -sf "http://localhost:$(SMOKE_PORT)/api/health" >/dev/null 2>&1 && break; sleep 1; done
+	cd web && SMOKE_BASE_URL=http://localhost:$(SMOKE_PORT) \
+		SMOKE_SETUP_URL="$$($(SMOKE) exec -T kellerkind /app/kellerkind user setup-link --username smoke | grep -o 'http[^ ]*/setup/[^ ]*')" \
+		npx playwright test -c e2e/compose.config.ts; status=$$?; cd .. && $(SMOKE) down -v; exit $$status

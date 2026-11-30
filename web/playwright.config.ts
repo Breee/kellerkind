@@ -8,7 +8,7 @@ const fixture = resolve(dirname(fileURLToPath(import.meta.url)), 'e2e', 'fixture
 export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   testDir: './e2e',
-  testIgnore: ['auth.spec.ts', 'barcode-camera.spec.ts'], // each owns its own config/fixture
+  testIgnore: ['auth.spec.ts', 'barcode-camera.spec.ts', 'compose.spec.ts'], // each owns its own config/fixture
   fullyParallel: false,
   workers: 1,
   timeout: 90_000,

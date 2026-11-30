@@ -126,5 +126,5 @@ Until Phase 2, only spec and `pocs/` exist.
 
 - Go: `go test ./...` (auth, sync apply, invariants)
 - Web unit: not required in v1 beyond TypeScript `tsc`
-- Playwright smoke against `make up`: login, create box, scan route, offline edit, sync
+- Playwright smoke against the compose stack (`make smoke`, own project and port): login, create box, scan route, offline edit, sync
 - Helm lint + template in CI

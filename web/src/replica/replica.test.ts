@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import {
-  deleteEntity, getClientId, initReplica, listRows, writeBatch, writeEntity,
+  deleteEntity, getClientId, initReplica, listRows, restoreBox, writeBatch, writeEntity,
 } from './db'
 import { acknowledge, pendingCount, pendingMutations } from './queue'
 import {
@@ -43,6 +43,20 @@ describe('replica', () => {
     const queued = await pendingMutations(200)
     await acknowledge(queued.map((mutation) => mutation.client_seq))
     expect(await pendingCount()).toBe(0)
+  })
+
+  it('restores a box and its items with every field', async () => {
+    await initReplica()
+    const boxId = await writeEntity('box', { name: 'Back', icon: 'shirt', item_type: 'clothes' })
+    await writeEntity('item', { box_id: boxId, name: 'Jacke', quantity: 1, size: '98', person: 'Mia', season: 'winter', tag: 'warm' })
+    await deleteEntity('box', boxId)
+    await restoreBox(boxId)
+    const box = (await listRows<BoxRow>('box')).find((row) => row.id === boxId)
+    expect(box).toMatchObject({ deleted_at: null, icon: 'shirt', item_type: 'clothes' })
+    const item = (await listRows<ItemRow>('item')).find((row) => row.box_id === boxId)
+    expect(item).toMatchObject({ deleted_at: null, size: '98', person: 'Mia', season: 'winter', tag: 'warm' })
+    const queued = await pendingMutations(200)
+    expect(queued.at(-1)!.payload).toMatchObject({ size: '98', person: 'Mia' })
   })
 
   it('writes several entities in one batch', async () => {

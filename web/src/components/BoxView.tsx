@@ -275,7 +275,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="text-primary" />{path.join(' / ')}</p>
       )}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
-      {box.deleted_at && (
+      {box.deleted_at && Date.now() - Date.parse(box.deleted_at) < 90 * 86_400_000 && (
         <Button className="cta mt-4" onClick={() => void runWrite(() => restoreBox(id))}>{t('boxes.restore')}</Button>
       )}
       </div>

@@ -35,6 +35,7 @@ Desktop:
 ![Scan](docs/screenshots/desktop-scan.png)
 ![Expiry](docs/screenshots/desktop-expiry.png)
 ![Search](docs/screenshots/desktop-search.png)
+![More](docs/screenshots/desktop-more.png)
 ![Print labels](docs/screenshots/desktop-print.png)
 
 ## Run locally

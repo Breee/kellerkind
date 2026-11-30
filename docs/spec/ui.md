@@ -37,6 +37,15 @@ Bottom bar, four items:
 
 `/scan` is the home after login. Desktop: left rail, same four, plus denser tables.
 
+## KK-UI-08 — Widths and breakpoints
+
+- Below 768 px: phone column, bottom nav.
+- From 768 px: left rail. Reading and form screens (scan, search, expiry, more, print settings, login) are centred at up to 760 px. The box grid and the box page use up to 1400 px.
+- Box grid columns: 2 on phone, 3 from 768 px, 4 from 1024 px, 5 from 1280 px.
+- Box page from 1024 px: items left, photo and label right.
+- Filter chips wrap; they never scroll sideways.
+- Print output does not depend on the screen width.
+
 ## KK-UI-03 — Routes
 
 | Path | Page |
