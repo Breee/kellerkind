@@ -1,0 +1,18 @@
+# Example: another local app behind the same proxy. Copy to local/traefik/,
+# put its certificate into local/certs/ and adjust host, port and file names.
+http:
+  routers:
+    wedwise:
+      rule: "Host(`wedding.local`)"
+      entryPoints: [websecure]
+      service: wedwise
+      tls: {}
+  services:
+    wedwise:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:8080"
+tls:
+  certificates:
+    - certFile: /certs/wedding.crt
+      keyFile: /certs/wedding.key

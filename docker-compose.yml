@@ -23,7 +23,8 @@ services:
     volumes:
       - kellerkind-data:/data
 
-  # Local HTTPS for phones: `make https`. Host 80/443 belong to Wedwise.
+  # Local HTTPS for phones: `make https`. Owns host 80/443 and routes by host
+  # name, so other local apps can sit behind it (route files in local/traefik/).
   traefik:
     image: traefik:v3.7@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
     profiles: [https]
@@ -31,13 +32,19 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     command:
-      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
     ports:
-      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     volumes:
-      - ./examples/local-https/traefik.yaml:/etc/traefik/dynamic.yaml:ro
+      - ./local/traefik:/etc/traefik/dynamic:ro
       - ./local/certs:/certs:ro
 
 volumes:

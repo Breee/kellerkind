@@ -1,8 +1,9 @@
-# Traefik routes for `make https`: TLS for kellerkind.local with the local cert.
+# Traefik route for `make https` (copied to local/traefik/): TLS for
+# kellerkind.local with the local cert.
 http:
   routers:
     kellerkind:
-      rule: "PathPrefix(`/`)"
+      rule: "Host(`kellerkind.local`)"
       entryPoints: [websecure]
       service: kellerkind
       tls: {}

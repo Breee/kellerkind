@@ -1,8 +1,10 @@
 .PHONY: build test docker-build up https down logs setup-link
 
-# Host ports: 80, 443 and 8080 are taken by Wedwise and are never touched.
+# Host 8080 belongs to Wedwise. `make https` owns 80/443 and routes by host
+# name; other local apps get a route file in local/traefik/ (see README).
 APP_PORT ?= 8088
-HTTPS_PORT ?= 8443
+HTTP_PORT ?= 80
+HTTPS_PORT ?= 443
 BASE_URL ?= http://localhost:$(APP_PORT)
 TRUST_PROXY_HEADERS ?= false
 BOOTSTRAP_ADMIN ?= admin
@@ -10,7 +12,9 @@ DEFAULT_LOCALE ?= de
 
 HTTPS_HOST ?= kellerkind.local
 LAN_IP ?= $(shell hostname -I | cut -d' ' -f1)
+HTTPS_URL := https://$(HTTPS_HOST)$(if $(filter 443,$(HTTPS_PORT)),,:$(HTTPS_PORT))
 CERTS := local/certs
+ROUTES := local/traefik
 ENV_FILE := local/.env
 
 build:
@@ -58,13 +62,15 @@ up: $(ENV_FILE)
 	@echo "Kellerkind: $(BASE_URL) — setup link: make setup-link"
 
 https: $(CERTS)/server.crt
-	$(MAKE) up BASE_URL=https://$(HTTPS_HOST):$(HTTPS_PORT) TRUST_PROXY_HEADERS=true
-	BASE_URL=https://$(HTTPS_HOST):$(HTTPS_PORT) TRUST_PROXY_HEADERS=true \
-	APP_PORT=$(APP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
+	@mkdir -p $(ROUTES)
+	sed 's/kellerkind\.local/$(HTTPS_HOST)/' examples/local-https/traefik.yaml > $(ROUTES)/kellerkind.yaml
+	$(MAKE) up BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true
+	BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true \
+	APP_PORT=$(APP_PORT) HTTP_PORT=$(HTTP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
 	docker compose --profile https up -d
 	@if [ -f $(CERTS)/mdns.pid ]; then kill `cat $(CERTS)/mdns.pid` 2>/dev/null || true; fi
 	@nohup avahi-publish -a -R $(HTTPS_HOST) $(LAN_IP) >/dev/null 2>&1 & echo $$! > $(CERTS)/mdns.pid
-	@echo "Kellerkind: https://$(HTTPS_HOST):$(HTTPS_PORT) ($(LAN_IP)) — install $(CERTS)/ca.crt on each phone first"
+	@echo "Kellerkind: $(HTTPS_URL) ($(LAN_IP)) — install $(CERTS)/ca.crt on each phone first"
 
 down:
 	@if [ -f $(CERTS)/mdns.pid ]; then kill `cat $(CERTS)/mdns.pid` 2>/dev/null || true; rm -f $(CERTS)/mdns.pid; fi

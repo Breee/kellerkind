@@ -19,10 +19,11 @@ make logs
 make down        # keeps the data volume
 ```
 
-For phones on the LAN, use the HTTPS variant (host 80, 443 and 8080 stay with Wedwise):
+For phones on the LAN, use the HTTPS variant. Its proxy owns host 80 and 443 and
+routes by host name:
 
 ```sh
-make https       # https://kellerkind.local:8443
+make https       # https://kellerkind.local
 ```
 
 It generates a local CA plus a certificate for `kellerkind.local`, `localhost`,
@@ -32,3 +33,7 @@ already owns it). Install `local/certs/ca.crt` on each phone before opening the
 site. Secrets are generated once into `local/.env` (gitignored). Override hosts
 with `make https HTTPS_HOST=... LAN_IP=... HTTPS_PORT=...` and the plain port
 with `APP_PORT=...`.
+
+Another local app can share the proxy: copy `examples/local-https/neighbour.yaml`
+to `local/traefik/`, put that app's certificate into `local/certs/`, and stop the
+app's own proxy. Traefik picks the file up without a restart.
