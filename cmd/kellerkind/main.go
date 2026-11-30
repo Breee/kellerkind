@@ -20,6 +20,7 @@ import (
 	"github.com/Breee/kellerkind/internal/database"
 	"github.com/Breee/kellerkind/internal/server"
 	"github.com/Breee/kellerkind/internal/users"
+	"github.com/Breee/kellerkind/internal/version"
 )
 
 const usage = `kellerkind – offline-first household inventory
@@ -29,6 +30,7 @@ const usage = `kellerkind – offline-first household inventory
   kellerkind user create --username NAME --role admin|member [--display-name NAME]
   kellerkind user setup-link --username NAME
   kellerkind backup
+  kellerkind version
 
 Configuration comes from SESSION_SECRET, DATA_KEY, BASE_URL, DATA_DIR, LISTEN,
 DEFAULT_LOCALE, SESSION_MAX_AGE, SESSION_IDLE_TIMEOUT, REQUIRE_TWO_FACTOR and
@@ -56,6 +58,9 @@ func run(args []string) error {
 		return userCommand(args[1:])
 	case "backup":
 		return backup()
+	case "version":
+		fmt.Println(version.Version)
+		return nil
 	default:
 		return fmt.Errorf("unknown command %q, see kellerkind help", args[0])
 	}
@@ -100,7 +105,7 @@ func healthcheck() error {
 		addr = "localhost" + addr
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get("http://" + addr + "/api/health")
+	resp, err := client.Get("http://" + addr + "/api/health") // #nosec G704 -- own listen address from the operator
 	if err != nil {
 		return fmt.Errorf("health check: %w", err)
 	}

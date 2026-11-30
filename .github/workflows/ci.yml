@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:unit
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: kellerkind:ci-build
+          cache-from: type=gha,scope=kellerkind-image
+          cache-to: type=gha,scope=kellerkind-image,mode=max,ignore-error=true
+          provenance: false
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: go build ./...
+        working-directory: .
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: npx playwright test -c e2e/auth.config.ts
+      - run: npx playwright test -c e2e/barcode.config.ts
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: web/test-results
+          retention-days: 7
+
+  helm-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - run: helm lint charts/kellerkind --set secret.sessionSecret=ci-only-session-secret --set secret.dataKey=ci-only-data-key-with-32-characters
+      - run: helm template kellerkind charts/kellerkind --set secret.sessionSecret=ci-only-session-secret --set secret.dataKey=ci-only-data-key-with-32-characters --set ingress.enabled=true --set networkPolicy.enabled=true --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000

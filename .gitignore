@@ -10,3 +10,5 @@ web/dist/*
 test-results/
 playwright-report/
 web/public/zxing_reader.wasm
+web/e2e/.server.log
+web/e2e/.storage.json

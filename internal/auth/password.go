@@ -96,6 +96,7 @@ func decodeHash(encodedHash string) (Argon2Params, []byte, []byte, error) {
 	if len(salt) > 1024 || len(key) > 1024 {
 		return Argon2Params{}, nil, nil, ErrInvalidHash
 	}
-	params.SaltLength, params.KeyLength = uint32(len(salt)), uint32(len(key))
+	params.SaltLength = uint32(len(salt)) // #nosec G115 -- bounded above
+	params.KeyLength = uint32(len(key))   // #nosec G115 -- bounded above
 	return params, salt, key, nil
 }

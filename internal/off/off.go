@@ -163,7 +163,7 @@ func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, RequestTimeout)
 	defer cancel()
 	u := strings.TrimRight(base, "/") + "/api/v3/product/" + barcode + ".json?fields=" + fields
-	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, u, nil) // #nosec G704 -- host is the configured lookup service, barcode is digits only
 	if err != nil {
 		return Product{}, err
 	}
@@ -173,7 +173,7 @@ func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := httpClient.Do(req) // #nosec G704 -- see above
 	if err != nil {
 		return cacheError(cache, barcode, err)
 	}
