@@ -1,4 +1,4 @@
-import { locationPath } from './paths'
+import { boxCode, locationPath } from './paths'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 
 // F15-03: case- and diacritics-insensitive substring. NFD splits `ö` into `o`
@@ -37,7 +37,7 @@ export function searchReplica(
   if (!needle) return { items: [], boxes: [] }
 
   const boxFor = (id: string) => boxes.find((box) => box.id === id && !box.deleted_at)
-  const codeFor = (boxId: string) => codes.find((code) => code.box_id === boxId && !code.deleted_at)?.code ?? null
+  const codeFor = (boxId: string) => boxCode(codes, boxId)?.code ?? null
   const pathFor = (box: BoxRow | undefined) => locationPath(box?.location_id ?? null, locations).join(' / ')
 
   const foundItems: ItemResult[] = items

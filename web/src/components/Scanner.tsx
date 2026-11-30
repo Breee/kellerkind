@@ -27,7 +27,7 @@ export const wasmReady = Promise.resolve(
 export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): string | null {
   const value = text.trim().toUpperCase()
   if (mode === 'barcode') return /^\d{8}$|^\d{12}$|^\d{13}$/.test(value) ? value : null
-  const fromUrl = value.match(/\/B\/([0-9A-Z]{10})(?:\D|$)/)
+  const fromUrl = value.match(/\/B\/([0-9A-Z-]{3,32})(?:[^0-9A-Z-]|$)/)
   if (fromUrl && isValidCode(fromUrl[1])) return fromUrl[1]
   if (isValidCode(value)) return value
   return null

@@ -104,6 +104,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0012](../adr/0012-zxing-wasm-decoder.md) | zxing-wasm decodes QR and product barcodes, self-hosted wasm |
 | [0013](../adr/0013-idb-replica.md) | idb wraps the IndexedDB replica; Web Locks, one syncing tab |
 | [0014](../adr/0014-csp-wasm-unsafe-eval.md) | CSP allows WebAssembly compilation for the scanner |
+| [0015](../adr/0015-memorable-codes.md) | Codes are word slugs or chosen by the user |
 
 ## Open decisions
 

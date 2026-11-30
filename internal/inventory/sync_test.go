@@ -202,7 +202,7 @@ func TestValidationRejections(t *testing.T) {
 		entity  string
 		payload map[string]any
 	}{
-		{"bad code", EntityCode, map[string]any{"code": "TOO-SHORT"}},
+		{"bad code", EntityCode, map[string]any{"code": "NO--GOOD"}},
 		{"bad section name", EntitySection, map[string]any{"name": ""}},
 		{"bad section color", EntitySection, map[string]any{"name": "Food", "color": "red"}},
 		{"bad location kind", EntityLocation, map[string]any{"name": "Keller", "kind": "unknown"}},
@@ -589,7 +589,7 @@ func TestRejectedMutationReplayIsConflictAgain(t *testing.T) {
 	body := map[string]any{
 		"client_id": clientID,
 		"mutations": []any{
-			mutationSeq(1, EntityCode, newID(), "upsert", stamp(0), map[string]any{"code": "BAD"}),
+			mutationSeq(1, EntityCode, newID(), "upsert", stamp(0), map[string]any{"code": "B!"}),
 		},
 	}
 	first := th.postPush(t, server, cookie, body)
@@ -738,5 +738,34 @@ func TestPhotoValidationRejectsEXIFAndLargeSide(t *testing.T) {
 	}
 	if !bytes.Equal(stored, clean) {
 		t.Fatal("stored bytes differ from uploaded bytes")
+	}
+}
+
+func TestValidCode(t *testing.T) {
+	for _, code := range []string{"0123456789", "IGEL-BIRNE-427", "WINTERJACKEN", "A-1"} {
+		if !validCode(code) {
+			t.Errorf("%q should be valid", code)
+		}
+	}
+	for _, code := range []string{"AB", "-ABC", "ABC-", "A--B", "abc", "ÄPFEL", "A B", strings.Repeat("A", 33)} {
+		if validCode(code) {
+			t.Errorf("%q should be invalid", code)
+		}
+	}
+	for _, locale := range []string{"de", "en", "xx"} {
+		code, err := randomCode(locale)
+		if err != nil || !validCode(code) {
+			t.Errorf("randomCode(%q) = %q, %v", locale, code, err)
+		}
+	}
+}
+
+func TestBoxIconRoundTrip(t *testing.T) {
+	th := newHarness(t)
+	id := newID()
+	th.apply(t, mutation(EntityBox, id, "upsert", stamp(0), map[string]any{"name": "Tools", "icon": "wrench"}))
+	var icon string
+	if err := th.db.QueryRow("SELECT icon FROM boxes WHERE id = ?", id).Scan(&icon); err != nil || icon != "wrench" {
+		t.Fatalf("icon %q %v", icon, err)
 	}
 }

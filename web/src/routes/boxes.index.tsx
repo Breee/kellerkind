@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { BoxForm } from '@/components/BoxForm'
 import { Sheet } from '@/components/Sheet'
+import { EntityIcon } from '@/lib/icons'
+import { boxCode } from '@/lib/paths'
 import { usePhotoUrl } from '@/lib/photos'
 
 export const Route = createFileRoute('/boxes/')({
@@ -31,7 +33,7 @@ function BoxesScreen() {
     return true
   }).filter((box) => {
     if (!query) return true
-    const code = codes.find((row) => row.box_id === box.id && !row.deleted_at)?.code ?? ''
+    const code = boxCode(codes, box.id)?.code ?? ''
     return `${box.name} ${code}`.toLowerCase().includes(query.toLowerCase())
   }), [boxes, codes, section, query])
 
@@ -62,7 +64,7 @@ function BoxesScreen() {
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="box-grid">
         {shown.length === 0 && <p className="col-span-full text-[12px] text-muted-foreground">{t('boxes.empty')}</p>}
         {shown.map((box) => {
-          const code = codes.find((row) => row.box_id === box.id && !row.deleted_at)
+          const code = boxCode(codes, box.id)
           const boxItems = items.filter((item) => item.box_id === box.id && !item.deleted_at)
           const count = boxItems.length
           const level = boxItems.some((item) => expiryLevel(item.expiry) === 'expired')
@@ -71,7 +73,7 @@ function BoxesScreen() {
           const sect = sections.find((row) => row.id === box.section_id)
           return (
             <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} className="group overflow-hidden rounded-[20px] border border-white/[.07] bg-card transition hover:border-white/[.15]">
-              <BoxCover photoId={box.photo_id} />
+              <BoxCover photoId={box.photo_id} icon={box.icon} />
               <div className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -96,12 +98,12 @@ function BoxesScreen() {
   )
 }
 
-function BoxCover({ photoId }: { photoId?: string | null }) {
+function BoxCover({ photoId, icon }: { photoId?: string | null; icon?: string }) {
   const url = usePhotoUrl(photoId)
   if (url) return <img src={url} alt="" data-testid="box-cover" className="h-[132px] w-full object-cover" />
   return (
     <div className="flex h-[132px] items-center justify-center bg-[#1d2025] text-primary">
-      <Grid2X2 size={48} strokeWidth={1.2} />
+      <EntityIcon name={icon} fallback={Grid2X2} size={48} strokeWidth={1.2} />
     </div>
   )
 }

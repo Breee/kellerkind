@@ -6,14 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/oklog/ulid/v2"
 )
-
-// Crockford base32 without I, L, O and U.
-const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 // Entities that flow through the mutation log.
 const (
@@ -85,16 +81,23 @@ func validULID(id string) bool {
 	return err == nil
 }
 
+// validCode accepts 3 to 32 characters A-Z and 0-9 in groups joined by single
+// hyphens. Codes are stored in upper case.
 func validCode(code string) bool {
-	if len(code) != 10 {
+	if len(code) < 3 || len(code) > 32 {
 		return false
 	}
+	previous := '-'
 	for _, r := range code {
-		if !strings.ContainsRune(crockford, r) {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '-' && previous != '-':
+		default:
 			return false
 		}
+		previous = r
 	}
-	return true
+	return previous != '-'
 }
 
 func parseTime(value string) (time.Time, error) {

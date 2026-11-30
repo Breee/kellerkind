@@ -66,6 +66,7 @@ test('clearing an expiry date removes it from /expiry', async ({ page }) => {
   await page.getByRole('button', { name: 'Artikel bearbeiten' }).first().click()
   await page.getByLabel('Ablaufdatum').fill('')
   await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByTestId('item-sheet')).toBeHidden()
   await page.goto('/expiry')
   await expect(page.locator('[data-testid="expiry-row"]').filter({ hasText: 'Joghurt' })).toHaveCount(0)
 })

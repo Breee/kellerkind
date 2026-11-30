@@ -70,7 +70,7 @@ The public QR payload id.
 
 | Column | Rule |
 |---|---|
-| `code` | 10 chars Crockford base32, unique, no `U` |
+| `code` | 3–32 chars, upper case, `^[A-Z0-9]+(-[A-Z0-9]+)*$` (letters, digits, single hyphens), unique. Generated codes are `WORD-WORD-NNN` (ADR 0015); older 10-char codes stay valid |
 | `box_id` | null = unused (blank stock), else the box |
 | `batch_id` | print batch, nullable |
 | `created_at` | |
@@ -91,6 +91,7 @@ Alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. QR content: `{BASE_URL}/b/{code}`.
 | `section_id` | null allowed |
 | `location_id` | null allowed |
 | `notes` | 0–2000 |
+| `icon` | lucide icon name, 0–64 chars, empty = default glyph |
 | `photo_id` | null or photos.id |
 
 ## KK-DM-06 — items

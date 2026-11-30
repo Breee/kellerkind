@@ -385,7 +385,7 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 	case EntityCode:
 		code := strings.ToUpper(strings.TrimSpace(str("code")))
 		if !validCode(code) {
-			return nil, invalid("A code must be 10 Crockford base32 characters.")
+			return nil, invalid("A code must be 3 to 32 letters, digits and single hyphens.")
 		}
 		boxID := strings.TrimSpace(str("box_id"))
 		if boxID != "" && !validULID(boxID) {
@@ -438,8 +438,12 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if len([]rune(notes)) > 2000 {
 			return nil, invalid("Notes must be at most 2000 characters.")
 		}
+		icon := str("icon")
+		if len(icon) > 64 {
+			return nil, invalid("Box icon is too long.")
+		}
 		fields = map[string]any{"name": name, "section_id": nullable(section), "location_id": nullable(location),
-			"notes": notes, "photo_id": nullable(photo)}
+			"notes": notes, "photo_id": nullable(photo), "icon": icon}
 
 	case EntityItem:
 		box := strings.TrimSpace(str("box_id"))

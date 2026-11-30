@@ -11,12 +11,13 @@ Phase: 3. Depends: F06, F09. [data-model.md](../data-model.md) KK-DM-05.
 - F08-05 Delete: tombstone box + items; scan says "Box gelöscht" and offers restore (upsert revival) for 90 days.
 - F08-06 Empty name displays the code as title.
 - F08-07 Item count on cards is live replica data.
+- F08-09 A box may carry an icon, picked from a fixed set in the box form (tap the active one to clear). It shows on the grid card when there is no photo, on the box page next to the section, and in search results.
 
 ## Offline
 
 Full, including create (ULID + code from local unused stock or locally generated code that push inserts).
 
-Local code generation: client may create a code (10 Crockford) and upsert `code` then `box`. Collision on push: retry with a new code, remap the box, toast. **PoC** in `01-offline-replica`.
+Local code generation: client may create a code (word slug, F09-08) and upsert `code` then `box`. Collision on push: retry with a new code, remap the box, toast. **PoC** in `01-offline-replica`.
 
 ## Edge cases
 

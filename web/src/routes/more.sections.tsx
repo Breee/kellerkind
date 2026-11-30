@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Archive, Box, ChevronDown, ChevronUp, Package, Pencil, RotateCcw, Shirt, Tent, Trash2, Utensils } from 'lucide-react'
+import { Archive, ChevronDown, ChevronUp, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { useReplicaList } from '@/replica/hooks'
@@ -9,16 +9,13 @@ import { slugify, validateDelete, validateSection } from '@/replica/validation'
 import type { BoxRow, SectionRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { IconPicker } from '@/lib/icons'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 
 export const Route = createFileRoute('/more/sections')({
   component: SectionsScreen,
 })
 
-const icons = [
-  { name: 'package', Icon: Package }, { name: 'apple', Icon: Utensils },
-  { name: 'shirt', Icon: Shirt }, { name: 'tent', Icon: Tent }, { name: 'box', Icon: Box },
-]
 const colors = ['#64748b', '#c8f54a', '#ff5c5c', '#ffb020', '#60a5fa', '#c084fc']
 
 function SectionsScreen() {
@@ -83,15 +80,7 @@ function SectionsScreen() {
             </Field>
             <div className="mt-4">
               <span className="eyebrow mb-2 block">{t('sections.icon')}</span>
-              <div className="flex flex-wrap gap-2">
-                {icons.map(({ name: key, Icon }) => (
-                  <button key={key} type="button" aria-label={key} aria-pressed={icon === key}
-                    onClick={() => setIcon(key)}
-                    className={`flex size-11 items-center justify-center rounded-xl border ${icon === key ? 'border-primary bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground'}`}>
-                    <Icon size={18} />
-                  </button>
-                ))}
-              </div>
+              <IconPicker value={icon} onChange={(key) => setIcon(key || 'package')} label={t('sections.icon')} />
             </div>
             <div className="mt-4">
               <span className="eyebrow mb-2 block">{t('sections.color')}</span>

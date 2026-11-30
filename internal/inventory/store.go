@@ -18,7 +18,7 @@ var entityColumns = map[string][]string{
 	EntitySection:  {"name", "slug", "icon", "color", "sort", "archived_at"},
 	EntityLocation: {"parent_id", "name", "kind", "sort"},
 	EntityCode:     {"code", "box_id", "batch_id", "retired_at", "created_at"},
-	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id"},
+	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id", "icon"},
 	EntityItem:     {"box_id", "name", "quantity", "unit", "expiry", "barcode", "product_name", "notes", "photo_id", "sort"},
 	EntityPhoto:    {"sha256", "mime", "width", "height", "bytes", "local_only"},
 }

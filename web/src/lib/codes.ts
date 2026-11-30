@@ -1,4 +1,5 @@
 import { api } from './api'
+import { getLocale } from './i18n'
 import { listRows, writeBatch } from '@/replica/db'
 import { notifyLocalWrite, syncNow } from '@/replica/sync'
 import { generateCode } from '@/replica/validation'
@@ -26,7 +27,7 @@ export async function mintStockCodes(count: number): Promise<CodeRow[]> {
     await notifyLocalWrite()
     return (await fresh()).slice(0, count)
   }
-  await api.post('/codes/batch', { count })
+  await api.post('/codes/batch', { count, locale: getLocale() })
   await syncNow()
   // The first sync may still hold the Web Lock; wait for the pull to bring
   // the newly minted rows into this device's replica.

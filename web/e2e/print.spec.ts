@@ -38,7 +38,7 @@ test('labels keep their size, text stays inside, options change pages', async ({
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes', { timeout: 30_000 })
   const codes = await labels.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.code))
   expect(new Set(codes).size).toBe(40)
-  expect(codes.every((code) => /^[0-9A-Z]{10}$/.test(code ?? ''))).toBe(true)
+  expect(codes.every((code) => /^[A-Z]+-[A-Z]+-\d{3}$/.test(code ?? ''))).toBe(true)
 
   await page.emulateMedia({ media: 'print' })
   const measure = () => page.evaluate(() => {

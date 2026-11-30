@@ -6,7 +6,7 @@ const base = {
   updated_at: '', updated_by: '', server_seq: 0, deleted_at: null,
 }
 const box = (id: string, name: string, location_id: string | null = null): BoxRow => ({
-  ...base, id, name, section_id: null, location_id, notes: '', photo_id: null,
+  ...base, id, name, section_id: null, location_id, notes: '', photo_id: null, icon: '',
 })
 const item = (id: string, name: string, box_id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   ...base, id, name, box_id, quantity: 1, unit: 'pcs', expiry: null, barcode: null,

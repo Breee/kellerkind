@@ -18,7 +18,7 @@ Full. Search never hits the network.
 
 - Tombstones are not in results.
 - Query of only spaces = empty query (recents).
-- Codes match case-insensitive (Crockford).
+- Codes match case-insensitive.
 
 ## GOOD
 

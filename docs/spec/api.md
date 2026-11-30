@@ -59,7 +59,7 @@ Inventory writes from the SPA go through sync, not through per-entity CRUD, so t
 | DELETE | `/api/users/{id}` | |
 | POST | `/api/users/{id}/totp/reset` | |
 | PUT | `/api/instance` | household_name, default_locale |
-| POST | `/api/codes/batch` | `{ count: 1–104 }` → unused codes (print sheet) |
+| POST | `/api/codes/batch` | `{ count: 1–104, locale? }` → unused codes (print sheet) |
 
 ## KK-API-04 — QR landing
 
@@ -120,7 +120,7 @@ Implemented routes:
 | POST | `/api/users/{id}/setup-link` | `{ "setup_url" }`; older links die |
 | DELETE | `/api/me/sessions/{id}` and `DELETE /api/me/sessions` | `204` |
 | POST | `/api/users/{id}/totp/reset` | `204` |
-| POST | `/api/codes/batch` | `{ "count": 1–104 }` → `201 { "codes": ["0123456789", ...] }` |
+| POST | `/api/codes/batch` | `{ "count": 1–104, "locale": "de" }` → `201 { "codes": ["IGEL-BIRNE-427", ...] }` |
 | GET | `/b/{code}`, SPA fallback | HTML |
 
 Setup URLs are browser URLs `{BASE_URL}/setup/{token}`; the API path is `{BASE_URL}/api/setup/{token}`.

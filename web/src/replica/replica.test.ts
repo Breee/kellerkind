@@ -5,7 +5,7 @@ import {
 } from './db'
 import { acknowledge, pendingCount, pendingMutations } from './queue'
 import {
-  generateCode, isUlid, isValidCode, validateBatchCount, validateBox,
+  generateCode, normalizeCode, isUlid, isValidCode, validateBatchCount, validateBox,
   validateDelete, validateItem, validateLocation, validateSection,
 } from './validation'
 import type { BoxRow, ItemRow, LocationRow, SectionRow } from './types'
@@ -61,10 +61,16 @@ describe('replica', () => {
 describe('client-side validation mirrors the server', () => {
   const section = (name: string) => ({ name, slug: name.toLowerCase(), icon: 'package', color: '#64748b', sort: 0 }) as SectionRow
 
-  it('generates 10-char Crockford codes', () => {
-    expect(isValidCode(generateCode())).toBe(true)
-    expect(isValidCode('KK-0248')).toBe(false)
+  it('generates word codes and accepts own slugs', () => {
+    const code = generateCode('de')
+    expect(isValidCode(code)).toBe(true)
+    expect(code.split('-')).toHaveLength(3)
+    expect(isValidCode('KK-0248')).toBe(true)
     expect(isValidCode('7K3M9QX2AB')).toBe(true)
+    expect(isValidCode('A--B')).toBe(false)
+    expect(isValidCode('AB')).toBe(false)
+    expect(normalizeCode('Winter Jacken')).toBe('WINTER-JACKEN')
+    expect(normalizeCode('müsli')).toBe('MUESLI')
   })
 
   it('rejects duplicate section names and bad colours', () => {

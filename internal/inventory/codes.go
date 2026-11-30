@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -69,7 +68,8 @@ func SeedSections(ctx context.Context, db *sql.DB, locale string) error {
 func (h *Handler) HandleCodesBatch(w http.ResponseWriter, r *http.Request) {
 	identity, _ := auth.IdentityFrom(r.Context())
 	var req struct {
-		Count int `json:"count"`
+		Count  int    `json:"count"`
+		Locale string `json:"locale"`
 	}
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
@@ -88,7 +88,7 @@ func (h *Handler) HandleCodesBatch(w http.ResponseWriter, r *http.Request) {
 	codes := make([]string, 0, req.Count)
 	used := map[string]bool{}
 	for len(codes) < req.Count {
-		code, err := randomCode()
+		code, err := randomCode(req.Locale)
 		if err != nil {
 			httpx.Internal(w, err)
 			return
@@ -127,14 +127,30 @@ func (h *Handler) HandleCodesBatch(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"codes": codes})
 }
 
-func randomCode() (string, error) {
-	var b strings.Builder
-	for range 10 {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(crockford))))
-		if err != nil {
-			return "", fmt.Errorf("random code: %w", err)
-		}
-		b.WriteByte(crockford[n.Int64()])
+// randomCode makes a memorable code: two words and three digits (ADR 0015).
+func randomCode(locale string) (string, error) {
+	words, ok := codeWords[locale]
+	if !ok {
+		words = codeWords["en"]
 	}
-	return b.String(), nil
+	pick := func(n int) (int, error) {
+		v, err := rand.Int(rand.Reader, big.NewInt(int64(n)))
+		if err != nil {
+			return 0, fmt.Errorf("random code: %w", err)
+		}
+		return int(v.Int64()), nil
+	}
+	a, err := pick(len(words))
+	if err != nil {
+		return "", err
+	}
+	b, err := pick(len(words))
+	if err != nil {
+		return "", err
+	}
+	n, err := pick(900)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s-%s-%d", words[a], words[b], n+100), nil
 }

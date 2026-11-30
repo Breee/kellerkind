@@ -642,7 +642,7 @@ func TestSyncValidationHTTP(t *testing.T) {
 	client := h.admin(t)
 	got := call(t, client, http.MethodPost, h.ts.URL+"/api/sync/push", map[string]any{
 		"client_id": newID(), "mutations": []any{
-			mutation(1, "code", newID(), "upsert", stamp(0), map[string]any{"code": "BAD"}),
+			mutation(1, "code", newID(), "upsert", stamp(0), map[string]any{"code": "B!"}),
 		},
 	}, nil)
 	conflicts := got.json["conflicts"].([]any)
@@ -666,7 +666,7 @@ func TestCodesBatchHTTP(t *testing.T) {
 	}
 	for _, raw := range got.json["codes"].([]any) {
 		code := raw.(string)
-		if len(code) != 10 {
+		if strings.Count(code, "-") != 2 {
 			t.Fatalf("bad code %q", code)
 		}
 	}

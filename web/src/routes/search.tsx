@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Archive, ChevronRight, Package, Search, X } from 'lucide-react'
+import { ChevronRight, Package, Search, X } from 'lucide-react'
+import { EntityIcon } from '@/lib/icons'
 import { useT } from '@/lib/i18n'
 import { recentBoxIds, searchReplica, type SearchResult } from '@/lib/search'
 import { useReplicaList } from '@/replica/hooks'
@@ -33,7 +34,7 @@ function SearchScreen() {
     <Link key={`${result.kind}-${result.id}`} to="/boxes/$id" params={{ id: result.kind === 'item' ? result.boxId : result.id }}
       className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="search-result">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/[.05] text-primary">
-        {result.kind === 'item' ? <Package size={16} /> : <Archive size={16} />}
+        {result.kind === 'item' ? <Package size={16} /> : <EntityIcon name={boxes.find((box) => box.id === result.id)?.icon} size={16} />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-semibold">

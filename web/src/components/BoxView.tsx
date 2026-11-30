@@ -13,6 +13,8 @@ import { generateCode, validateItem } from '@/replica/validation'
 import type { BoxRow, CodeRow, ItemRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
 import { saveEntityPhoto, usePhotoUrl, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
+import { EntityIcon } from '@/lib/icons'
+import { boxCode } from '@/lib/paths'
 import { LookupError, lookupBarcode, validBarcode } from '@/lib/lookup'
 import { PhotoField } from '@/components/PhotoField'
 import { Scanner } from '@/components/Scanner'
@@ -118,7 +120,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const section = sections.find((row) => row.id === box.section_id)
   const path = locationPath(box.location_id, locations)
   const boxItems = items.filter((item) => item.box_id === id).sort((a, b) => a.sort - b.sort)
-  const currentCode = code ?? codes.find((row) => row.box_id === id && !row.deleted_at)
+  const labelCode = boxCode(codes, id)
+  const currentCode = code ?? labelCode
 
   function startItem(item?: ItemRow) {
     setFormOpen(true)
@@ -228,6 +231,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   }
 
   async function replaceCode() {
+    const currentCode = labelCode
     if (!currentCode) return
     const stock = await takeUnusedCode()
     const code = stock?.code ?? generateCode()
@@ -251,6 +255,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {section && <Badge variant={section.archived_at ? 'mute' : 'primary'}>{section.name}{section.archived_at ? ` · ${t('boxes.archived')}` : ''}</Badge>}
+        {box.icon && <span data-testid="box-icon" className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary"><EntityIcon name={box.icon} size={15} /></span>}
         {currentCode && <span className="code rounded-full border border-white/[.12] px-3 py-1.5 text-muted-foreground">{currentCode.code}</span>}
         {currentCode?.retired_at && <Badge variant="offline">{t('codes.old')}</Badge>}
       </div>
@@ -322,7 +327,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         <>
           <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('boxes.label')}</h2>
           <Card className="mt-3 flex items-center gap-4 p-4">
-            <div className="shrink-0"><QrImage code={currentCode.code} url={`${location.origin}/b/${currentCode.code}`} size={96} /></div>
+            <div className="shrink-0"><QrImage code={(labelCode ?? currentCode).code} url={`${location.origin}/b/${(labelCode ?? currentCode).code}`} size={96} /></div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Link to="/boxes/$id/print" params={{ id }} className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
                 <Printer size={15} />{t('action.print')}
@@ -493,7 +498,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                 aria-label={t('items.move')} value="" onChange={(event) => void moveItem(editItem, event.target.value)}>
                 <option value="">{t('items.move')}</option>
                 {boxes.filter((row) => !row.deleted_at && row.id !== id).map((row) => (
-                  <option key={row.id} value={row.id}>{row.name || codes.find((entry) => entry.box_id === row.id && !entry.deleted_at)?.code || row.id}</option>
+                  <option key={row.id} value={row.id}>{row.name || boxCode(codes, row.id)?.code || row.id}</option>
                 ))}
               </select>
               <div className="mt-3 flex items-center gap-2">

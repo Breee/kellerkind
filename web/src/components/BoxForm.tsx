@@ -4,12 +4,13 @@ import { useNavigate } from '@tanstack/react-router'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { LocationPicker } from '@/components/LocationPicker'
-import { takeUnusedCode, writeBatch, writeEntity } from '@/replica/db'
+import { takeUnusedCode, writeBatch } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
-import { generateCode, validateBox } from '@/replica/validation'
+import { generateCode, isValidCode, normalizeCode, validateBox } from '@/replica/validation'
 import type { BoxRow, CodeRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
 import { PhotoField } from '@/components/PhotoField'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
+import { IconPicker } from '@/lib/icons'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 
 export function BoxForm({
@@ -30,27 +31,44 @@ export function BoxForm({
   const [newPhoto, setNewPhoto] = useState<StoredPhoto | null>(null)
 
   const activeCode = codes.find((code) => code.id === codeId)
+  const currentCode = box ? codes.find((code) => code.box_id === box.id && !code.retired_at && !code.deleted_at) : undefined
+  const [icon, setIcon] = useState(box?.icon ?? '')
+  const [ownCode, setOwnCode] = useState(currentCode?.code ?? '')
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const problem = validateBox({ name, notes }, boxes, box?.id ?? '')
     if (problem) { setError(t(problem)); return }
+    // F09-08: an own code replaces the generated one; a changed code retires the old label.
+    const wanted = normalizeCode(ownCode)
+    const changed = wanted !== '' && wanted !== (currentCode?.code ?? '')
+    if (changed) {
+      if (!isValidCode(wanted)) { setError(t('validation.code')); return }
+      if (codes.some((code) => code.code === wanted)) { setError(t('validation.codeTaken')); return }
+    }
+    const now = new Date().toISOString()
     let id = box?.id
     const message = await runWrite(async () => {
       if (box) {
-        await writeEntity('box', {
-          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes,
-        }, box.id)
+        await writeBatch([
+          { entity: 'box', id: box.id, payload: {
+            ...box, name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes, icon,
+          } },
+          ...(changed ? [
+            ...(currentCode ? [{ entity: 'code' as const, id: currentCode.id, payload: { ...currentCode, retired_at: now } }] : []),
+            { entity: 'code' as const, payload: { code: wanted, box_id: box.id, created_at: now } },
+          ] : []),
+        ])
       } else {
-        const stock = await takeUnusedCode()
-        const code = activeCode?.code ?? stock?.code ?? generateCode()
+        const stock = changed ? undefined : await takeUnusedCode()
+        const code = activeCode?.code ?? (changed ? wanted : stock?.code ?? generateCode())
         const newBoxId = monotonicFactory()()
         id = newBoxId
         const codeEntry = activeCode || stock
           ? { entity: 'code' as const, id: (activeCode ?? stock)!.id, payload: { code, box_id: newBoxId, retired_at: null } }
-          : { entity: 'code' as const, payload: { code, box_id: newBoxId, created_at: new Date().toISOString() } }
+          : { entity: 'code' as const, payload: { code, box_id: newBoxId, created_at: now } }
         await writeBatch([codeEntry, { entity: 'box', id: newBoxId, payload: {
-          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes,
+          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes, icon,
         } }])
         if (newPhoto) await saveEntityPhoto('box', newBoxId, newPhoto)
       }
@@ -86,6 +104,20 @@ export function BoxForm({
             <textarea className={`${inputClass} h-24 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
           </Field>
         </div>
+        <div className="mt-4">
+          <span className="eyebrow mb-2 block">{t('boxes.icon')}</span>
+          <IconPicker value={icon} onChange={setIcon} label={t('boxes.icon')} />
+        </div>
+        {!activeCode && (
+          <div className="mt-4">
+            <Field label={t('boxes.ownCode')}>
+              <input className={`${inputClass} code uppercase`} data-testid="own-code" value={ownCode} maxLength={32}
+                autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                placeholder={t('boxes.ownCodePlaceholder')} onChange={(e) => setOwnCode(e.target.value)} />
+            </Field>
+            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{t(box ? 'boxes.ownCodeChange' : 'boxes.ownCodeHint')}</p>
+          </div>
+        )}
         <div className="mt-4">
           {box ? (
             <PhotoField

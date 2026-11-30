@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useT } from '@/lib/i18n'
+import { boxCode } from '@/lib/paths'
 import { useReplicaList, useReplicaRow } from '@/replica/hooks'
 import type { BoxRow, CodeRow } from '@/replica/types'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ function BoxPrintScreen() {
   const { id } = Route.useParams()
   const box = useReplicaRow<BoxRow>('box', id)
   const codes = useReplicaList<CodeRow>('code', false)
-  const code = codes.find((row) => row.box_id === id && !row.deleted_at)?.code
+  const code = boxCode(codes, id)?.code
 
   return (
     <section className="px-5 pb-28 pt-6">

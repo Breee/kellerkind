@@ -1,9 +1,9 @@
 // Client-side validation mirrors internal/inventory/sync.go. It never replaces
 // server validation: conflicts still arrive through the push response.
-import type { MessageKey } from '@/lib/i18n'
+import { getLocale, type MessageKey } from '@/lib/i18n'
+import { CODE_WORDS } from './words'
 import type { BoxRow, ItemRow, LocationRow, SectionRow } from './types'
 
-export const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const ULID_RE = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/
 const KINDS = ['site', 'room', 'furniture', 'position']
@@ -14,14 +14,32 @@ export function isUlid(value: string | null | undefined): boolean {
   return !!value && ULID_RE.test(value)
 }
 
+const CODE_RE = /^[A-Z0-9]+(-[A-Z0-9]+)*$/
+
+// 3–32 characters A–Z and 0–9 in groups joined by single hyphens (ADR 0015).
 export function isValidCode(value: string): boolean {
-  if (value.length !== 10) return false
-  return [...value.toUpperCase()].every((char) => CROCKFORD.includes(char))
+  const code = value.toUpperCase()
+  return code.length >= 3 && code.length <= 32 && CODE_RE.test(code)
 }
 
-export function generateCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(10))
-  return [...bytes].map((byte) => CROCKFORD[byte % 32]).join('')
+// Turns what a person types ("Winter Jacken", "müsli") into code form.
+export function normalizeCode(value: string): string {
+  return value.trim().toUpperCase()
+    .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/gi, 'SS')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+// Memorable code: two words and three digits, e.g. IGEL-BIRNE-427.
+export function generateCode(locale: string = getLocale()): string {
+  const words = CODE_WORDS[locale === 'de' ? 'de' : 'en']
+  const pick = (n: number) => {
+    const limit = Math.floor(0x100000000 / n) * n
+    const buffer = new Uint32Array(1)
+    do crypto.getRandomValues(buffer); while (buffer[0] >= limit)
+    return buffer[0] % n
+  }
+  return `${words[pick(words.length)]}-${words[pick(words.length)]}-${pick(900) + 100}`
 }
 
 export function slugify(name: string): string {
@@ -118,7 +136,7 @@ export function validateDelete(
 }
 
 export function validateBox(
-  input: { name: string; notes: string },
+  input: { name: string; notes: string; icon?: string },
   boxes: BoxRow[],
   id: string,
 ): MessageKey | null {

@@ -42,6 +42,7 @@ export interface BoxRow extends CommonRow {
   location_id: string | null
   notes: string
   photo_id: string | null
+  icon: string
 }
 
 export interface ItemRow extends CommonRow {
