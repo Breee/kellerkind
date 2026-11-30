@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Package, Pencil, X,
@@ -40,6 +40,14 @@ function PlanScreen() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
+  // A dropped block is shown where it was put until the replica list has caught up.
+  useEffect(() => {
+    if (!drag) return
+    const row = locations.find((item) => item.id === drag.id)
+    const stored = row ? blockOf(row) : null
+    if (stored && stored.x === drag.block.x && stored.y === drag.block.y && stored.w === drag.block.w && stored.h === drag.block.h) setDrag(null)
+  }, [locations, drag])
+
   const room = locations.find((row) => row.id === id && !row.deleted_at)
   if (!room || !hasPlan(room)) {
     return (
@@ -60,15 +68,19 @@ function PlanScreen() {
   }
   const select = (block?: string) => void navigate({ search: block ? { at: block } : {}, replace: true })
 
+  const current = (row: LocationRow) => (drag?.id === row.id ? drag.block : blockOf(row))
+
   async function store(row: LocationRow, block: Block | null) {
+    setDrag(block ? { id: row.id, block } : null)
     const message = await runWrite(() => writeEntity('location', {
       plan_x: block?.x ?? 0, plan_y: block?.y ?? 0, plan_w: block?.w ?? 0, plan_h: block?.h ?? 0,
     }, row.id))
     setError(message ?? '')
+    if (message) setDrag(null)
   }
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>, row: LocationRow) {
-    const start = blockOf(row)
+    const start = current(row)
     if (!editing || !start || !grid.current) return
     const resize = (event.target as HTMLElement).dataset.handle !== undefined
     const cell = grid.current.clientWidth / PLAN_SIZE
@@ -89,7 +101,8 @@ function PlanScreen() {
       element.removeEventListener('pointerup', end)
       element.removeEventListener('pointercancel', end)
       const changed = last.x !== start.x || last.y !== start.y || last.w !== start.w || last.h !== start.h
-      void (changed ? store(row, last) : Promise.resolve()).then(() => setDrag(null))
+      if (changed) void store(row, last)
+      else setDrag(null)
     }
     element.addEventListener('pointermove', move)
     element.addEventListener('pointerup', end)
@@ -112,7 +125,7 @@ function PlanScreen() {
   }
 
   function nudge(row: LocationRow, change: (block: Block) => Block) {
-    const block = blockOf(row)
+    const block = current(row)
     if (!block) return
     const next = change(block)
     if (fits(next, row.id, children)) void store(row, next)
@@ -154,7 +167,7 @@ function PlanScreen() {
           <h1 className="display-title truncate">{room.name}<span className="text-primary">.</span></h1>
         </div>
         <Button variant={editing ? 'default' : 'outline'} data-testid="plan-edit" aria-pressed={editing}
-          onClick={() => { setEditing(!editing); setPlacing(null); setError('') }}>
+          onClick={() => { setEditing(!editing); setPlacing(null); setDrag(null); setError('') }}>
           {editing ? t('plan.done') : <><Pencil size={14} />{t('plan.edit')}</>}
         </Button>
       </div>
@@ -166,7 +179,7 @@ function PlanScreen() {
           backgroundSize: `${percent(1)} ${percent(1)}`,
         }}>
         {placed.map((row) => {
-          const block = drag?.id === row.id ? drag.block : blockOf(row)!
+          const block = current(row)!
           const count = boxesIn(row).length
           const active = selected?.id === row.id
           const clash = editing && placed.some((other) => other.id !== row.id && overlaps(block, blockOf(other)!))
