@@ -403,6 +403,15 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               {adding && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
             </div>
           )}
+          <dl className="hidden flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted-foreground md:flex" data-testid="plan-keys">
+            {([['← ↑ → ↓', 'plan.keyMove'], ['Shift + ← ↑ → ↓', 'plan.keySize'], ['Del', 'plan.keyDelete'], ['Ctrl + Z', 'plan.keyUndo'], ['Esc', 'plan.keyEscape']] as const).map(([key, label]) => (
+              <div key={label} className="flex items-center gap-1.5">
+                <dt><kbd className="rounded-md border border-white/[.16] bg-card px-1.5 py-0.5 font-mono text-[10px] text-foreground">{key}</kbd></dt>
+                <dd>{t(label)}</dd>
+              </div>
+            ))}
+            {!selected && <p className="w-full">{t('plan.keysFirst')}</p>}
+          </dl>
           {selected && (
             <Card className="p-4" data-testid="plan-tools">
               <input key={selected.id + selected.name} className={inputClass} defaultValue={selected.name} maxLength={40} aria-label={t('plan.rename')} data-testid="plan-rename"
@@ -420,7 +429,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
                   {deleteNote(t, doomed.places, doomed.boxes.length, room.name)} {t('locations.deleteAgain')}
                 </p>
               )}
-              <p className="mt-3 hidden text-[11px] text-muted-foreground md:block">{t('plan.keys')}</p>
             </Card>
           )}
           {loose.length > 0 && (
