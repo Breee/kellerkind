@@ -5,14 +5,15 @@ import { ingestAndStore, photoErrorMessage, usePhotoUrl, type StoredPhoto } from
 import { FormError } from '@/components/forms'
 
 export function PhotoField({
-  photoId, localOnly, onChange,
+  photoId, unsavedSha, localOnly, onChange,
 }: {
+  unsavedSha?: string
   photoId?: string | null
   localOnly?: boolean
   onChange: (photo: StoredPhoto | null, removedId?: string) => void
 }) {
   const t = useT()
-  const url = usePhotoUrl(photoId)
+  const url = usePhotoUrl(photoId, unsavedSha)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -49,7 +50,7 @@ export function PhotoField({
         </div>
       )}
       {localOnly && <p data-testid="photo-local" className="mb-2 text-[10px] text-warning">{t('photos.local')}</p>}
-      {!url && !busy && <p className="mb-2 text-[10px] text-muted-foreground">{t('photos.missing')}</p>}
+      {photoId && !url && !busy && <p className="mb-2 text-[10px] text-muted-foreground">{t('photos.missing')}</p>}
       {busy && <p className="mb-2 text-[10px] text-muted-foreground">{t('photos.busy')}</p>}
       <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 text-[12px] font-semibold text-primary">
         <ImagePlus size={16} />

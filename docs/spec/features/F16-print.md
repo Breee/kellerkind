@@ -10,7 +10,7 @@ Phase: 4. Depends: F09.
 - F16-04 Blank labels: amount 1–104, default one full page. Option "use unused codes first". Missing codes are created (same as batch, F09-01) only when Print is pressed; the preview shows placeholders for them.
 - F16-05 Preview before `window.print()`. The preview is the real page in mm, zoomed to fit.
 - F16-06 Label size is fixed per choice and never changes with the number per row: S (QR 20 mm, label 28×36), M (QR 30 mm, 38×46), L (QR 45 mm, 53×61). Per row: 1 up to what fits the paper. Paper: A4, A5, Letter. Margin 8 mm. Rows per page and page count follow.
-- F16-07 Each label: QR, code, and below it the box name (box labels) or "Neue Box" (blank). Text never leaves its label; long names are cut with an ellipsis.
+- F16-07 Each label: QR, code, and below it the box name (box labels) or nothing (blank). Text never leaves its label; long names are cut with an ellipsis.
 - F16-08 Only the pages print: no navigation, rail, banners or toasts, no empty trailing page, at phone and desktop width.
 
 ## Offline

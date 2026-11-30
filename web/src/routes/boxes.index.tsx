@@ -8,6 +8,8 @@ import type { BoxRow, CodeRow, ItemRow, SectionRow } from '@/replica/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { BoxForm } from '@/components/BoxForm'
+import { Sheet } from '@/components/Sheet'
+import { usePhotoUrl } from '@/lib/photos'
 
 export const Route = createFileRoute('/boxes/')({
   component: BoxesScreen,
@@ -55,7 +57,7 @@ function BoxesScreen() {
       </div>
 
       <Button className="cta mt-4" onClick={() => setCreating(true)}><Plus size={17} />{t('boxes.new')}</Button>
-      {creating && <div className="mt-4"><BoxForm onDone={() => setCreating(false)} /></div>}
+      {creating && <Sheet title={t('boxes.new')} onClose={() => setCreating(false)}><BoxForm onDone={() => setCreating(false)} /></Sheet>}
 
       <div className="mt-5 grid grid-cols-2 gap-3" data-testid="box-grid">
         {shown.length === 0 && <p className="col-span-2 text-[12px] text-muted-foreground">{t('boxes.empty')}</p>}
@@ -69,9 +71,7 @@ function BoxesScreen() {
           const sect = sections.find((row) => row.id === box.section_id)
           return (
             <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} className="group overflow-hidden rounded-[20px] border border-white/[.07] bg-card transition hover:border-white/[.15]">
-              <div className="flex h-[132px] items-center justify-center bg-[#1d2025] text-primary">
-                <Grid2X2 size={48} strokeWidth={1.2} />
-              </div>
+              <BoxCover photoId={box.photo_id} />
               <div className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -93,5 +93,15 @@ function BoxesScreen() {
         })}
       </div>
     </section>
+  )
+}
+
+function BoxCover({ photoId }: { photoId?: string | null }) {
+  const url = usePhotoUrl(photoId)
+  if (url) return <img src={url} alt="" data-testid="box-cover" className="h-[132px] w-full object-cover" />
+  return (
+    <div className="flex h-[132px] items-center justify-center bg-[#1d2025] text-primary">
+      <Grid2X2 size={48} strokeWidth={1.2} />
+    </div>
   )
 }

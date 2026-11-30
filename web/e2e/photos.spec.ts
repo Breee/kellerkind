@@ -14,6 +14,7 @@ async function createBox(page: Page, name: string): Promise<string> {
   await page.getByLabel('Name (optional)').fill(name)
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+  await page.getByRole('button', { name: 'Box bearbeiten' }).click()
   await expect(page.locator('[data-testid="photo-field"]').first()).toBeVisible()
   return new URL(page.url()).pathname.split('/').pop()!
 }

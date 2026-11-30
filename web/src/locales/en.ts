@@ -77,6 +77,8 @@ export const en = {
   'action.addItem': 'Add item',
   'action.print': 'Print labels',
   'action.logout': 'Sign out',
+  'action.close': 'Close',
+  'boxes.label': 'Label',
   'action.save': 'Save',
   'error.title': 'Something went wrong.',
   'error.request': 'Request failed ({status}).',
@@ -417,7 +419,6 @@ export const en = {
   'print.selectAll': 'Select all',
   'print.selectNone': 'None',
   'print.noBoxes': 'Choose at least one box.',
-  'print.blankCaption': 'New box',
   'print.preparing': 'Preparing labels …',
   'print.summary': '{count} labels · {pages} page(s) · {width} × {height} mm per label',
 } satisfies typeof de

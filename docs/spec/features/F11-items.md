@@ -4,9 +4,9 @@ Phase: 3. Depends: F08. [data-model.md](../data-model.md) KK-DM-06.
 
 ## Requirements
 
-- F11-01 Add item: name required, quantity default 1, unit default `pcs`.
-- F11-02 Edit, reorder in box, delete (tombstone).
-- F11-03 Move to another box (picker).
+- F11-01 Add item: name required, quantity default 1, unit default `pcs`. Add and edit open a modal sheet (bottom sheet on a phone); Escape, Cancel and the backdrop close it.
+- F11-02 Tap an item row to edit. Reorder in box and delete (tombstone) are in the item sheet.
+- F11-03 Move to another box (picker in the item sheet).
 - F11-04 Quantity stepper ±, direct edit. 0 allowed.
 - F11-05 Units: `pcs|g|kg|ml|l|pack` + custom ≤16.
 - F11-06 Box page lists items with qty+unit, expiry dot if F12, thumbnail if F13.

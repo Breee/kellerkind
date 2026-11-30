@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Plus, Printer, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, Trash2 } from 'lucide-react'
 import { useLocale, useT } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
@@ -21,11 +21,18 @@ import { Badge } from '@/components/ui/badge'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { QrImage } from '@/components/QrImage'
 import { BoxForm } from '@/components/BoxForm'
+import { Sheet } from '@/components/Sheet'
+
+function PhotoHero({ photoId }: { photoId: string }) {
+  const url = usePhotoUrl(photoId)
+  if (!url) return null
+  return <img src={url} alt="" data-testid="photo-image" className="mt-5 h-44 w-full rounded-[20px] border border-white/10 object-cover" />
+}
 
 function PhotoThumb({ sha }: { sha: string }) {
   const url = usePhotoUrl(sha)
   if (!url) return null
-  return <img src={url} alt="" data-testid="item-photo" className="mb-2 size-12 rounded-xl border border-white/10 object-cover" />
+  return <img src={url} alt="" data-testid="item-photo" className="size-11 shrink-0 rounded-xl border border-white/10 object-cover" />
 }
 
 export function BoxView({ id, code }: { id?: string; code?: string }) {
@@ -53,7 +60,7 @@ export function BoxView({ id, code }: { id?: string; code?: string }) {
         <h1 className="display-title">{t('scan.createBox')}<span className="text-primary">.</span></h1>
         <p className="mt-2 text-[13px] text-muted-foreground">{t('scan.unused')}</p>
         <p className="code mt-3 inline-block rounded-full border border-white/[.12] px-3 py-1.5 text-primary">{matchedCode?.code}</p>
-        <div className="mt-5"><BoxForm codeId={matchedCode?.id} /></div>
+        <Card className="mt-5 p-5"><BoxForm codeId={matchedCode?.id} /></Card>
       </section>
     )
   }
@@ -182,6 +189,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   async function moveItem(item: ItemRow, target: string) {
     if (!target) return
     await runWrite(() => writeEntity('item', { box_id: target }, item.id))
+    setFormOpen(false)
   }
 
   async function reorder(item: ItemRow, direction: -1 | 1) {
@@ -207,6 +215,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setConfirmCode(false)
   }
 
+  const editItem = itemId ? boxItems.find((item) => item.id === itemId) : undefined
+
   return (
     <section className="px-5 pb-32 pt-6">
       <div className="flex items-center justify-between">
@@ -218,33 +228,75 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         {currentCode && <span className="code rounded-full border border-white/[.12] px-3 py-1.5 text-muted-foreground">{currentCode.code}</span>}
         {currentCode?.retired_at && <Badge variant="offline">{t('codes.old')}</Badge>}
       </div>
-      <h1 className="display-title mt-4 break-words">{box.name || currentCode?.code || t('boxes.code')}<span className="text-primary">.</span></h1>
+      <div className="mt-4 flex items-start justify-between gap-3">
+        <h1 className="display-title min-w-0 break-words">{box.name || currentCode?.code || t('boxes.code')}<span className="text-primary">.</span></h1>
+        {!box.deleted_at && (
+          <button aria-label={t('boxes.edit')} onClick={() => setEditing(true)}
+            className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground">
+            <Pencil size={16} />
+          </button>
+        )}
+      </div>
       {path.length > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="text-primary" />{path.join(' / ')}</p>
       )}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
+      {box.photo_id && <PhotoHero photoId={box.photo_id} />}
 
-      {currentCode && (
-        <div className="mt-5 flex justify-center"><QrImage code={currentCode.code} url={`${location.origin}/b/${currentCode.code}`} /></div>
+      {box.deleted_at && (
+        <Button className="cta mt-4" onClick={() => void runWrite(() => restoreBox(id))}>{t('boxes.restore')}</Button>
       )}
 
-      <div className="mt-5">
-        <PhotoField
-          photoId={box.photo_id}
-          localOnly={photos.find((row) => row.id === box.photo_id)?.local_only}
-          onChange={(photo, removed) => void saveEntityPhoto('box', id, photo, removed)}
-        />
+      <div className="mt-7 flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
+        <Button onClick={() => startItem()}><Plus size={16} />{t('items.add')}</Button>
       </div>
+      <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
+        {boxItems.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('items.empty')}</p>}
+        {boxItems.map((item) => {
+          const level = expiryLevel(item.expiry)
+          return (
+            <div key={item.id} className="flex items-center gap-3 p-3.5" data-testid="item-row">
+              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                {item.photo_id && <PhotoThumb sha={item.photo_id} />}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    {level !== 'none' && (
+                      <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
+                        className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
+                    )}
+                    <span className="truncate text-[13px] font-semibold">{item.name}</span>
+                  </span>
+                  {item.expiry && (
+                    <span className={`code mt-1 block text-[10px] ${level === 'expired' ? 'text-destructive' : level === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
+                      {formatExpiry(item.expiry, locale)}
+                    </span>
+                  )}
+                </span>
+              </button>
+              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={15} /></button>
+              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
+              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={15} /></button>
+            </div>
+          )
+        })}
+      </Card>
+      <FormError>{!formOpen ? error : ''}</FormError>
 
-      <div className="mt-5 flex gap-2">
-        <Button variant="outline" className="flex-1" onClick={() => setEditing(true)}>{t('boxes.edit')}</Button>
-        {currentCode && (
-          <Button variant="outline" className="flex-1" onClick={() => setConfirmCode(true)}>{t('codes.replace')}</Button>
-        )}
-        <Link to="/boxes/$id/print" params={{ id }} className="flex size-10 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground" aria-label={t('action.print')}>
-          <Printer size={17} />
-        </Link>
-      </div>
+      {currentCode && (
+        <>
+          <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('boxes.label')}</h2>
+          <Card className="mt-3 flex items-center gap-4 p-4">
+            <div className="shrink-0"><QrImage code={currentCode.code} url={`${location.origin}/b/${currentCode.code}`} size={96} /></div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Link to="/boxes/$id/print" params={{ id }} className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
+                <Printer size={15} />{t('action.print')}
+              </Link>
+              <Button variant="outline" onClick={() => setConfirmCode(true)}><RefreshCw size={14} />{t('codes.replace')}</Button>
+            </div>
+          </Card>
+        </>
+      )}
       {confirmCode && (
         <Card className="mt-3 p-4 text-[12px]">
           <p>{t('codes.replaceConfirm')}</p>
@@ -254,13 +306,9 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           </div>
         </Card>
       )}
-      {editing && <div className="mt-4"><BoxForm box={box} onDone={() => setEditing(false)} /></div>}
 
-      {box.deleted_at && (
-        <Button className="cta mt-4" onClick={() => void runWrite(() => restoreBox(id))}>{t('boxes.restore')}</Button>
-      )}
       {confirmDelete && !box.deleted_at && (
-        <Card className="mt-4 p-4 text-[12px]">
+        <Card className="mt-6 p-4 text-[12px]">
           <p>{t('boxes.deleteConfirm')}</p>
           <div className="mt-3 flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => { void runWrite(() => deleteEntity('box', id)); setConfirmDelete(false) }}>{t('boxes.delete')}</Button>
@@ -268,114 +316,103 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           </div>
         </Card>
       )}
-      {!box.deleted_at && (
-        <button className="mt-4 text-[11px] text-destructive" onClick={() => setConfirmDelete(true)}>{t('boxes.delete')}</button>
+      {!box.deleted_at && !confirmDelete && (
+        <button className="mt-6 flex items-center gap-2 text-[12px] text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 size={14} />{t('boxes.delete')}</button>
       )}
 
-      <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
-      <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
-        {boxItems.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('items.empty')}</p>}
-        {boxItems.map((item) => (
-          <div key={item.id} className="p-4" data-testid="item-row">
-            {item.photo_id && <PhotoThumb sha={item.photo_id} />}
-            <div className="flex items-center gap-2">
-              {expiryLevel(item.expiry) !== 'none' && (
-                <span data-testid={`expiry-dot-${item.id}`} aria-label={expiryLevel(item.expiry) === 'expired' ? t('expiry.expired') : t('expiry.soon')}
-                  className={`size-2 shrink-0 rounded-full ${expiryLevel(item.expiry) === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
-              )}
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{item.name}</span>
-              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="text-muted-foreground"><Minus size={15} /></button>
-              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
-              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="text-muted-foreground"><Plus size={15} /></button>
-            </div>
-            <div className="mt-2 flex items-center gap-3 text-muted-foreground">
-              {item.expiry && (
-                <span className={`code text-[10px] ${expiryLevel(item.expiry) === 'expired' ? 'text-destructive' : expiryLevel(item.expiry) === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
-                  {formatExpiry(item.expiry, locale)}
-                </span>
-              )}
-              {item.barcode && <span className="code text-[9px]">{item.barcode}</span>}
-              <button aria-label={t('items.up')} onClick={() => void reorder(item, -1)}><ChevronUp size={14} /></button>
-              <button aria-label={t('items.down')} onClick={() => void reorder(item, 1)}><ChevronDown size={14} /></button>
-              <button aria-label={t('items.edit')} className="text-primary" onClick={() => startItem(item)}>✎</button>
-              <button aria-label={t('items.delete')} className="text-destructive" onClick={() => void runWrite(() => deleteEntity('item', item.id))}><Trash2 size={14} /></button>
-            </div>
-            <select className="mt-2 h-9 w-full rounded-xl border border-white/[.1] bg-background px-2 text-[11px] text-muted-foreground"
-              aria-label={t('items.move')} value="" onChange={(event) => void moveItem(item, event.target.value)}>
-              <option value="">{t('items.move')}</option>
-              {boxes.filter((row) => !row.deleted_at && row.id !== id).map((row) => (
-                <option key={row.id} value={row.id}>{row.name || codes.find((entry) => entry.box_id === row.id && !entry.deleted_at)?.code || row.id}</option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </Card>
+      {editing && (
+        <Sheet title={t('boxes.edit')} onClose={() => setEditing(false)} testId="box-sheet">
+          <BoxForm box={box} onDone={() => setEditing(false)} />
+        </Sheet>
+      )}
 
-      <div className="mt-4">
-        <Button size="cta" onClick={() => startItem()}>{t('items.add')}</Button>
-        {formOpen && (
-          <Card className="mt-3 p-5">
-            <form onSubmit={(event) => void saveItem(event)}>
-              <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
-              <div className="mt-4 flex gap-2">
-                <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
-                <div className="flex-1"><Field label={t('items.unit')}><input className={inputClass} value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={16} /></Field></div>
+      {formOpen && (
+        <Sheet title={itemId ? t('items.edit') : t('items.add')} onClose={() => setFormOpen(false)} testId="item-sheet">
+          <form onSubmit={(event) => void saveItem(event)}>
+            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!itemId} /></Field>
+            <div className="mt-4 flex gap-2">
+              <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
+              <div className="flex-1">
+                <Field label={t('items.unit')}>
+                  <select className={inputClass} value={unit} onChange={(e) => setUnit(e.target.value)}>
+                    {[...new Set(['pcs', 'pack', 'g', 'kg', 'ml', 'l', unit])].map((value) => (
+                      <option key={value} value={value}>{value === 'pcs' ? t('unit.pcs') : value === 'pack' ? t('unit.pack') : value}</option>
+                    ))}
+                  </select>
+                </Field>
               </div>
-              <div className="mt-4 flex gap-2">
-                <div className="flex-1"><Field label={t('items.expiry')}><input className={inputClass} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field></div>
-                <div className="flex-1">
-                  <Field label={t('items.barcode')}>
-                    <input className={inputClass} inputMode="numeric" data-testid="barcode-input"
-                      value={barcode} onChange={(e) => setBarcode(e.target.value)}
-                      onBlur={() => { if (validBarcode(barcode)) void runLookup(barcode) }} />
-                  </Field>
+            </div>
+            <div className="mt-4"><Field label={t('items.expiry')}><input className={inputClass} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field></div>
+            <div className="mt-4">
+              <Field label={t('items.barcode')}>
+                <input className={inputClass} inputMode="numeric" data-testid="barcode-input"
+                  value={barcode} onChange={(e) => setBarcode(e.target.value)}
+                  onBlur={() => { if (validBarcode(barcode)) void runLookup(barcode) }} />
+              </Field>
+            </div>
+            <div className="mt-3 grid gap-2">
+              <Button type="button" variant="outline" className="flex-1" data-testid="barcode-scan-toggle"
+                onClick={() => setBarcodeScan(true)}><ScanBarcode size={15} />{t('barcode.scan')}</Button>
+              <Button type="button" variant="outline" className="flex-1" data-testid="barcode-lookup"
+                onClick={() => void runLookup(barcode)}>{t('barcode.lookup')}</Button>
+            </div>
+            {barcodeHint && <p data-testid="barcode-hint" className="mt-2 text-[11px] text-muted-foreground">{barcodeHint}</p>}
+            {pendingProduct && (
+              <div className="mt-3 rounded-2xl border border-white/[.1] p-4 text-[12px]" data-testid="barcode-confirm">
+                <p>{t('barcode.overwrite')} <span className="font-semibold">{pendingProduct.product_name}</span></p>
+                <div className="mt-3 flex gap-2">
+                  <Button type="button" className="flex-1" onClick={() => {
+                    setName(pendingProduct.product_name)
+                    setPendingProduct(null)
+                    setBarcodeHint(t('barcode.found', { name: pendingProduct.product_name }))
+                  }}>{t('barcode.overwriteYes')}</Button>
+                  <Button type="button" variant="outline" onClick={() => setPendingProduct(null)}>{t('barcode.overwriteNo')}</Button>
                 </div>
               </div>
-              <div className="mt-3 flex gap-2">
-                <Button type="button" variant="outline" className="flex-1" data-testid="barcode-lookup"
-                  onClick={() => void runLookup(barcode)}>{t('barcode.lookup')}</Button>
-                <Button type="button" variant="outline" className="flex-1" data-testid="barcode-scan-toggle"
-                  onClick={() => setBarcodeScan(!barcodeScan)}>{t('barcode.scan')}</Button>
+            )}
+            <div className="mt-4"><Field label={t('items.notes')}><textarea className={`${inputClass} h-20 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field></div>
+            <div className="mt-4">
+              <PhotoField
+                photoId={itemPhoto?.id ?? itemPhotoSha}
+                unsavedSha={itemPhoto?.sha256}
+                localOnly={itemPhoto ? true : photos.find((row) => row.id === itemPhotoSha)?.local_only}
+                onChange={(photo, removedId) => {
+                  setItemPhoto(photo)
+                  setItemPhotoRemoved(removedId)
+                  if (photo) setItemPhotoSha(photo.id)
+                  else if (removedId) setItemPhotoSha(null)
+                }}
+              />
+            </div>
+            <FormError>{error}</FormError>
+            <FormActions save={t('items.save')} cancel={t('items.cancel')} onCancel={() => setFormOpen(false)} />
+          </form>
+          {editItem && (
+            <div className="mt-5 border-t border-white/[.08] pt-4">
+              <select className={`${inputClass} text-muted-foreground`}
+                aria-label={t('items.move')} value="" onChange={(event) => void moveItem(editItem, event.target.value)}>
+                <option value="">{t('items.move')}</option>
+                {boxes.filter((row) => !row.deleted_at && row.id !== id).map((row) => (
+                  <option key={row.id} value={row.id}>{row.name || codes.find((entry) => entry.box_id === row.id && !entry.deleted_at)?.code || row.id}</option>
+                ))}
+              </select>
+              <div className="mt-3 flex items-center gap-2">
+                <Button type="button" variant="outline" aria-label={t('items.up')} onClick={() => void reorder(editItem, -1)}><ChevronUp size={15} /></Button>
+                <Button type="button" variant="outline" aria-label={t('items.down')} onClick={() => void reorder(editItem, 1)}><ChevronDown size={15} /></Button>
+                <button type="button" className="ml-auto flex items-center gap-2 text-[12px] text-destructive"
+                  onClick={() => { void runWrite(() => deleteEntity('item', editItem.id)); setFormOpen(false) }}>
+                  <Trash2 size={14} />{t('items.delete')}
+                </button>
               </div>
-              {barcodeScan && (
-                <div className="mt-3" data-testid="barcode-scanner">
-                  <Scanner mode="barcode" autoStart onDetected={(code) => { setBarcodeScan(false); void runLookup(code) }} />
-                </div>
-              )}
-              {barcodeHint && <p data-testid="barcode-hint" className="mt-2 text-[11px] text-muted-foreground">{barcodeHint}</p>}
-              {pendingProduct && (
-                <Card className="mt-3 p-4 text-[12px]" data-testid="barcode-confirm">
-                  <p>{t('barcode.overwrite')} <span className="font-semibold">{pendingProduct.product_name}</span></p>
-                  <div className="mt-3 flex gap-2">
-                    <Button type="button" className="flex-1" onClick={() => {
-                      setName(pendingProduct.product_name)
-                      setPendingProduct(null)
-                      setBarcodeHint(t('barcode.found', { name: pendingProduct.product_name }))
-                    }}>{t('barcode.overwriteYes')}</Button>
-                    <Button type="button" variant="outline" onClick={() => setPendingProduct(null)}>{t('barcode.overwriteNo')}</Button>
-                  </div>
-                </Card>
-              )}
-              <div className="mt-4"><Field label={t('items.notes')}><textarea className={`${inputClass} h-20 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field></div>
-              <div className="mt-4">
-                <PhotoField
-                  photoId={itemPhoto?.id ?? itemPhotoSha}
-                  localOnly={itemPhoto ? true : photos.find((row) => row.id === itemPhotoSha)?.local_only}
-                  onChange={(photo, removedId) => {
-                    setItemPhoto(photo)
-                    setItemPhotoRemoved(removedId)
-                    if (photo) setItemPhotoSha(photo.id)
-                    else if (removedId) setItemPhotoSha(null)
-                  }}
-                />
-              </div>
-              <FormError>{error}</FormError>
-              <FormActions save={t('items.save')} cancel={t('items.cancel')} onCancel={() => setFormOpen(false)} />
-            </form>
-          </Card>
-        )}
-        <FormError>{!formOpen ? error : ''}</FormError>
-      </div>
+            </div>
+          )}
+          {barcodeScan && (
+            <Sheet title={t('barcode.scan')} onClose={() => setBarcodeScan(false)} testId="barcode-scanner">
+              <Scanner mode="barcode" autoStart onDetected={(code) => { setBarcodeScan(false); void runLookup(code) }} />
+            </Sheet>
+          )}
+        </Sheet>
+      )}
     </section>
   )
 }

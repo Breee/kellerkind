@@ -75,6 +75,8 @@ export const de = {
   'action.addItem': 'Artikel hinzufügen',
   'action.print': 'Etiketten drucken',
   'action.logout': 'Abmelden',
+  'action.close': 'Schließen',
+  'boxes.label': 'Etikett',
   'action.save': 'Speichern',
   'error.title': 'Etwas ist schiefgelaufen.',
   'error.request': 'Anfrage fehlgeschlagen ({status}).',
@@ -415,7 +417,6 @@ export const de = {
   'print.selectAll': 'Alle auswählen',
   'print.selectNone': 'Keine',
   'print.noBoxes': 'Wähle mindestens eine Box.',
-  'print.blankCaption': 'Neue Box',
   'print.preparing': 'Etiketten werden vorbereitet …',
   'print.summary': '{count} Etiketten · {pages} Seite(n) · {width} × {height} mm je Etikett',
 }

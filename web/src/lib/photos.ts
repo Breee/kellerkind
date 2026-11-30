@@ -163,15 +163,15 @@ export async function loadPhotoUrl(sha256: string): Promise<string | null> {
 }
 
 // A box/item stores a photo ULID; the row carries the sha256 blob key.
-export function usePhotoUrl(photoId?: string | null): string | null {
+export function usePhotoUrl(photoId?: string | null, unsavedSha?: string): string | null {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!photoId) { setUrl(null); return }
     let active = true
     void getRow<PhotoRow>('photo', photoId)
-      .then((row) => (row ? loadPhotoUrl(row.sha256) : null))
+      .then((row) => (row ? loadPhotoUrl(row.sha256) : unsavedSha ? loadPhotoUrl(unsavedSha) : null))
       .then((next) => { if (active) setUrl(next) })
     return () => { active = false }
-  }, [photoId])
+  }, [photoId, unsavedSha])
   return url
 }

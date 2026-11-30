@@ -7,8 +7,9 @@ import { LocationPicker } from '@/components/LocationPicker'
 import { takeUnusedCode, writeBatch, writeEntity } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import { generateCode, validateBox } from '@/replica/validation'
-import type { BoxRow, CodeRow, LocationRow, SectionRow } from '@/replica/types'
-import { Card } from '@/components/ui/card'
+import type { BoxRow, CodeRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
+import { PhotoField } from '@/components/PhotoField'
+import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 
 export function BoxForm({
@@ -25,6 +26,8 @@ export function BoxForm({
   const [locationId, setLocationId] = useState(box?.location_id ?? '')
   const [notes, setNotes] = useState(box?.notes ?? '')
   const [error, setError] = useState('')
+  const photos = useReplicaList<PhotoRow>('photo')
+  const [newPhoto, setNewPhoto] = useState<StoredPhoto | null>(null)
 
   const activeCode = codes.find((code) => code.id === codeId)
 
@@ -49,6 +52,7 @@ export function BoxForm({
         await writeBatch([codeEntry, { entity: 'box', id: newBoxId, payload: {
           name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes,
         } }])
+        if (newPhoto) await saveEntityPhoto('box', newBoxId, newPhoto)
       }
     })
     if (message) { setError(message); return }
@@ -57,7 +61,6 @@ export function BoxForm({
   }
 
   return (
-    <Card className="p-5">
       <form onSubmit={(event) => void save(event)}>
         <Field label={t('boxes.name')}>
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
@@ -83,10 +86,21 @@ export function BoxForm({
             <textarea className={`${inputClass} h-24 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
           </Field>
         </div>
+        <div className="mt-4">
+          {box ? (
+            <PhotoField
+              photoId={box.photo_id}
+              localOnly={photos.find((row) => row.id === box.photo_id)?.local_only}
+              onChange={(photo, removed) => void saveEntityPhoto('box', box.id, photo, removed)}
+            />
+          ) : (
+            <PhotoField photoId={newPhoto?.id} unsavedSha={newPhoto?.sha256} localOnly={newPhoto ? true : undefined}
+              onChange={(photo) => setNewPhoto(photo)} />
+          )}
+        </div>
         {activeCode && <p className="code mt-3 text-primary">{activeCode.code}</p>}
         <FormError>{error}</FormError>
         <FormActions save={t('boxes.save')} cancel={t('boxes.cancel')} onCancel={() => onDone?.()} />
       </form>
-    </Card>
   )
 }

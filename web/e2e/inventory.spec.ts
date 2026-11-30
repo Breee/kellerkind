@@ -229,6 +229,7 @@ test('409 app_version shows a sticky banner and stops retrying', async ({ page }
 
 test('401 keeps the queue and shows the sign-in banner', async ({ page, context }) => {
   const box = await createBox(page, 'AuthBox')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
   await page.goto(`/boxes/${box}`)
   await addItem(page, 'Keep me')
@@ -238,4 +239,23 @@ test('401 keeps the queue and shows the sign-in banner', async ({ page, context 
   await page.reload()
   await expect(page.locator('[data-testid="sync-auth"]')).toBeVisible({ timeout: 30_000 })
   expect(await count(page, 'mutations')).toBeGreaterThan(0)
+})
+
+test('item form and box form are modal sheets inside the phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await createBox(page, 'Sheetbox')
+  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  const sheet = page.locator('[data-testid="item-sheet"]')
+  await expect(sheet).toBeVisible()
+  expect(await sheet.evaluate((el) => (el as HTMLDialogElement).matches(':modal'))).toBe(true)
+  const box = await sheet.boundingBox()
+  expect(box!.y).toBeGreaterThanOrEqual(0)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(852)
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Box bearbeiten' }).click()
+  await expect(page.locator('[data-testid="box-sheet"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Abbrechen' }).click()
+  await expect(page.locator('[data-testid="box-sheet"]')).toHaveCount(0)
 })

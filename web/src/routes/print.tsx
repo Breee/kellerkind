@@ -54,12 +54,12 @@ function PrintScreen() {
       return chosen.flatMap((id) => {
         const box = boxes.find((row) => row.id === id)
         const code = codes.find((row) => row.box_id === id && !row.retired_at && !row.deleted_at)?.code
-        return box && code ? [{ key: code, code, caption: box.name || t('print.blankCaption') }] : []
+        return box && code ? [{ key: code, code, caption: box.name }] : []
       })
     }
     const ready = job ?? (reuse ? unused.slice(0, count) : [])
     return Array.from({ length: count }, (_, index) => ({
-      key: ready[index] ?? `new-${index}`, code: ready[index], caption: t('print.blankCaption'),
+      key: ready[index] ?? `new-${index}`, code: ready[index], caption: '',
     }))
   }, [source, chosen, boxes, codes, job, reuse, unused, count, t])
 
@@ -198,7 +198,7 @@ function PrintScreen() {
                   {label.code
                     ? <QrImage code={label.code} url={`${location.origin}/b/${label.code}`} size={240} mono />
                     : <><div className="print-blank-qr"><b>{t('print.newCode')}</b>{size !== 's' && <span>{t('print.newCodeHint')}</span>}</div><span className="print-code code">··········</span></>}
-                  <span className="print-caption">{label.caption}</span>
+                  {label.caption && <span className="print-caption">{label.caption}</span>}
                 </div>
               ))}
             </div>
