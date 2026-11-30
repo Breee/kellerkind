@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Trash2 } from 'lucide-react'
 import { useLocale, useT } from '@/lib/i18n'
@@ -94,6 +94,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [itemPhotoRemoved, setItemPhotoRemoved] = useState<string | undefined>()
   const [barcodeScan, setBarcodeScan] = useState(false)
   const [scanFirst, setScanFirst] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
   const [autoName, setAutoName] = useState(() => localStorage.getItem('kk.autoName') !== '0')
   const [scanMode, setScanMode] = useState(false)
   const [scanLog, setScanLog] = useState<string[]>([])
@@ -131,7 +132,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setItemPhotoSha(item?.photo_id ?? null)
     setItemPhotoRemoved(undefined)
     setBarcodeScan(false)
-    setScanFirst(!item)
+    setScanFirst(!item && localStorage.getItem('kk.addMode') !== 'manual')
     setBarcodeHint('')
     setPendingProduct(null)
     setError('')
@@ -395,12 +396,27 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       {formOpen && (
         <Sheet title={itemId ? t('items.edit') : t('items.add')} onClose={() => setFormOpen(false)} testId="item-sheet">
           <form onSubmit={(event) => void saveItem(event)}>
+            {!itemId && (
+              <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="group" aria-label={t('items.addMode')}>
+                {([['scan', true, ScanBarcode], ['manual', false, Pencil]] as const).map(([mode, scan, Icon]) => (
+                  <button key={mode} type="button" data-testid={`add-mode-${mode}`} aria-pressed={scanFirst === scan}
+                    className={`flex min-h-10 items-center justify-center gap-2 rounded-full text-[12px] font-semibold ${scanFirst === scan ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+                    onClick={() => {
+                      setScanFirst(scan)
+                      localStorage.setItem('kk.addMode', mode)
+                      if (!scan) nameInput.current?.focus()
+                    }}>
+                    <Icon size={15} />{t(scan ? 'items.addModeScan' : 'items.addModeManual')}
+                  </button>
+                ))}
+              </div>
+            )}
             {scanFirst && (
               <div className="mb-4" data-testid="item-scanner">
                 <Scanner mode="barcode" autoStart compact onDetected={(code) => { setScanFirst(false); void runLookup(code) }} />
               </div>
             )}
-            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
+            <Field label={t('items.name')}><input ref={nameInput} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
               placeholder={autoName ? t('items.autoNamePlaceholder') : undefined} /></Field>
             <label className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
               <input type="checkbox" data-testid="auto-name" checked={autoName} className="size-4 accent-[var(--primary)]"

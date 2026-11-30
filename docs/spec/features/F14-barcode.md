@@ -4,7 +4,7 @@ Phase: 4. Depends: F11. PoC: `03-barcode`, `06-off-lookup`. ADR [0009](../../adr
 
 ## Requirements
 
-- F14-01 On add item the sheet shows the running barcode scanner first (compact, above the form); the form below stays usable. After a hit the scanner closes and the barcode is filled in. On edit, and to scan again, "Barcode scannen" opens the scanner in its own modal above the item sheet; it closes after a hit. Digits can be typed.
+- F14-01 On add item a switch at the top of the sheet chooses "Scan" or "Enter manually"; the device remembers the last choice (first time: Scan). Scan shows the running barcode scanner (compact, above the form), and the form below stays usable. Enter manually shows no scanner, starts no camera, and puts the cursor in the name field. After a hit the scanner closes and the barcode is filled in. On edit, and to scan again, "Barcode scannen" opens the scanner in its own modal above the item sheet; it closes after a hit. Digits can be typed.
 - F14-02 Online: `GET /api/lookup/barcode/{code}` proxies Open Food Facts. Fill `name` and `product_name` if empty; never overwrite a user-edited name without confirm.
 - F14-03 Offline: store barcode, name stays what the user typed; lookup later once.
 - F14-04 Timeout 3s; 404 → "Nicht gefunden, Namen selbst eintragen".
