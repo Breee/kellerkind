@@ -108,6 +108,24 @@ export function shelfEntries(
   return entries
 }
 
+// F19-17: compartments of a shelf that has none of them on its plan are stacked top to bottom, in their order.
+export function stackedBlocks(shelf: LocationRow, locations: LocationRow[]): Map<string, Block> {
+  const children = locations.filter((row) => !row.deleted_at && row.parent_id === shelf.id).sort((a, b) => a.sort - b.sort)
+  if (shelf.kind !== 'furniture' || shelf.deleted_at || children.length === 0 || children.length > PLAN_SIZE || children.some((row) => blockOf(row))) return new Map()
+  const cells = shelfCells(1, children.length)
+  return new Map(children.map((row, index) => [row.id, cells[index]]))
+}
+
+export function withShelfLayout(locations: LocationRow[]): LocationRow[] {
+  const blocks = new Map<string, Block>()
+  for (const row of locations) if (row.kind === 'furniture') for (const [id, block] of stackedBlocks(row, locations)) blocks.set(id, block)
+  if (blocks.size === 0) return locations
+  return locations.map((row) => {
+    const block = blocks.get(row.id)
+    return block ? { ...row, plan_x: block.x, plan_y: block.y, plan_w: block.w, plan_h: block.h } : row
+  })
+}
+
 export function isShelfMap(row: LocationRow, locations: LocationRow[]): boolean {
   return row.kind === 'furniture' && locations.some((child) => !child.deleted_at && child.parent_id === row.id && blockOf(child) !== null)
 }

@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, Trash2 } from 'lucide-react'
 import { useLocale, useT, type MessageKey } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
 import { locationPath } from '@/lib/paths'
-import { planSpot } from '@/lib/plan'
+import { planSpot, withShelfLayout } from '@/lib/plan'
 import { recordRecentBox } from '@/lib/search'
 import { runWrite } from '@/lib/writes'
 import { takeUnusedCode, writeBatch, writeEntity, deleteEntity, restoreBox } from '@/replica/db'
@@ -83,7 +83,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const codes = useReplicaList<CodeRow>('code', false)
   const boxes = useReplicaList<BoxRow>('box', false)
   const sections = useReplicaList<SectionRow>('section', false)
-  const locations = useReplicaList<LocationRow>('location', false)
+  const storedLocations = useReplicaList<LocationRow>('location', false)
+  const locations = useMemo(() => withShelfLayout(storedLocations), [storedLocations])
   const photos = useReplicaList<PhotoRow>('photo')
   useEffect(() => { recordRecentBox(id) }, [id])
   const [editing, setEditing] = useState(false)

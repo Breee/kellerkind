@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Package, Pencil, X,
@@ -8,6 +8,7 @@ import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
   PLAN_SIZE, blockOf, childKind, fits, hasPlan, moved, overlaps, placeAt, resized, shelfEntries, withDescendants, type Block,
+  stackedBlocks, withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
 import { writeBatch, writeEntity } from '@/replica/db'
@@ -27,7 +28,8 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   id: string; at?: string; onSelect: (block?: string) => void; embedded?: boolean; startEditing?: boolean
 }) {
   const t = useT()
-  const locations = useReplicaList<LocationRow>('location', false)
+  const stored = useReplicaList<LocationRow>('location', false)
+  const locations = useMemo(() => withShelfLayout(stored), [stored])
   const boxes = useReplicaList<BoxRow>('box')
   const codes = useReplicaList<CodeRow>('code')
   const grid = useRef<HTMLDivElement>(null)
@@ -47,6 +49,16 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     const stored = row ? blockOf(row) : null
     if (stored && stored.x === drag.block.x && stored.y === drag.block.y && stored.w === drag.block.w && stored.h === drag.block.h) setDrag(null)
   }, [locations, drag])
+
+  useEffect(() => {
+    if (!editing) return
+    const shelfRow = stored.find((row) => row.id === id)
+    const blocks = shelfRow ? stackedBlocks(shelfRow, stored) : new Map<string, Block>()
+    if (blocks.size === 0) return
+    void runWrite(() => writeBatch([...blocks].map(([rowId, block]) => ({
+      entity: 'location' as const, id: rowId, payload: { plan_x: block.x, plan_y: block.y, plan_w: block.w, plan_h: block.h },
+    }))))
+  }, [editing, id, stored])
 
   const room = locations.find((row) => row.id === id && !row.deleted_at)
   if (!room || !hasPlan(room)) {

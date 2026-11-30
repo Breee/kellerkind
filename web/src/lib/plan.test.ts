@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, withDescendants } from './plan'
+import { childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, stackedBlocks, withDescendants, withShelfLayout } from './plan'
 import type { LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
@@ -62,5 +62,19 @@ describe('plan', () => {
     expect(entries[2].payload).toEqual({ plan_x: 6, plan_y: 4, plan_w: 6, plan_h: 4 })
     const full = entries.map((entry, index) => ({ ...row(`n${index}`, 's', [entry.payload.plan_x, entry.payload.plan_y, entry.payload.plan_w, entry.payload.plan_h] as number[]), name: String(entry.payload.name ?? 'fach 4') }))
     expect(shelfEntries('s', 2, 3, [old[0], ...full], name)).toEqual([])
+  })
+
+  it('stacks the compartments of a shelf that has none on its plan', () => {
+    const pos = (id: string, sort: number, block?: number[]): LocationRow => ({ ...row(id, 's', block), kind: 'position', sort })
+    const rows = [row('s', null), pos('low', 1), pos('top', 0)]
+    const laid = withShelfLayout(rows)
+    const at = (id: string) => { const r = laid.find((item) => item.id === id)!; return [r.plan_x, r.plan_y, r.plan_w, r.plan_h] }
+    expect(at('top')).toEqual([0, 0, 12, 6])
+    expect(at('low')).toEqual([0, 6, 12, 6])
+    const placed = [row('s', null), pos('top', 0, [0, 0, 3, 3]), pos('low', 1)]
+    expect(stackedBlocks(placed[0], placed).size).toBe(0)
+    expect(withShelfLayout(placed)).toBe(placed)
+    const many = [row('s', null), ...Array.from({ length: 13 }, (_, index) => pos(`p${index}`, index))]
+    expect(stackedBlocks(many[0], many).size).toBe(0)
   })
 })

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, LayoutGrid, MapPin, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { locationPath } from '@/lib/paths'
-import { blockOf, isShelfMap } from '@/lib/plan'
+import { blockOf, isShelfMap, withShelfLayout } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 import { ShelfFront } from '@/components/Shelf'
@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 
 // F07-04: a bottom sheet on the phone, not a <select>. Paths are computed.
 export function LocationPicker({
-  value, locations, onChange,
+  value, locations: stored, onChange,
 }: { value: string | null; locations: LocationRow[]; onChange: (id: string | null) => void }) {
+  const locations = useMemo(() => withShelfLayout(stored), [stored])
   const t = useT()
   const [open, setOpen] = useState(false)
   const [shelfId, setShelfId] = useState<string | null>(null)
