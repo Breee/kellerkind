@@ -10,17 +10,29 @@ One household, several people. Works in a cellar with no internet and syncs late
 
 ## Screenshots
 
-<p>
-  <img src="docs/screenshots/phone-boxes.png" width="19%" alt="Boxes">
-  <img src="docs/screenshots/phone-box.png" width="19%" alt="Box">
-  <img src="docs/screenshots/phone-add.png" width="19%" alt="Add items">
-  <img src="docs/screenshots/phone-scan.png" width="19%" alt="Scan">
-  <img src="docs/screenshots/phone-expiry.png" width="19%" alt="Expiry">
-</p>
+Captured from the running app with demo data (`cd web && npm run screenshots`).
 
-![Boxes on a desktop](docs/screenshots/desktop-boxes.png)
+| Boxes | Box | Add items |
+|---|---|---|
+| ![Boxes](docs/screenshots/phone-boxes.png) | ![Box](docs/screenshots/phone-box.png) | ![Add items](docs/screenshots/phone-add.png) |
 
-More in [`docs/screenshots/`](docs/screenshots/). Remake them with `cd web && npm run screenshots`.
+| Scan | Expiry | Search |
+|---|---|---|
+| ![Scan](docs/screenshots/phone-scan.png) | ![Expiry](docs/screenshots/phone-expiry.png) | ![Search](docs/screenshots/phone-search.png) |
+
+| Print |
+|---|
+| ![Print labels](docs/screenshots/phone-print.png) |
+
+Desktop:
+
+![Boxes](docs/screenshots/desktop-boxes.png)
+![Box](docs/screenshots/desktop-box.png)
+![Add items](docs/screenshots/desktop-add.png)
+![Scan](docs/screenshots/desktop-scan.png)
+![Expiry](docs/screenshots/desktop-expiry.png)
+![Search](docs/screenshots/desktop-search.png)
+![Print labels](docs/screenshots/desktop-print.png)
 
 ## Run locally
 
