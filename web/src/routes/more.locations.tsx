@@ -5,13 +5,15 @@ import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { useReplicaList } from '@/replica/hooks'
 import { deleteEntity, writeBatch, writeEntity } from '@/replica/db'
-import { validateDelete, validateLocation } from '@/replica/validation'
+import { locationDepth, validateDelete, validateLocation } from '@/replica/validation'
 import type { BoxRow, LocationKind, LocationRow } from '@/replica/types'
 import type { MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { Empty } from '@/components/Empty'
+import { ShelfSize } from '@/components/Shelf'
+import { shelfEntries } from '@/lib/plan'
 
 export const Route = createFileRoute('/more/locations')({
   component: LocationsScreen,
@@ -27,6 +29,7 @@ function LocationsScreen() {
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [kind, setKind] = useState<LocationKind>('room')
+  const [size, setSize] = useState({ cols: 0, rows: 0 })
   const [confirm, setConfirm] = useState<string | null>(null)
   const [error, setError] = useState('')
 
@@ -38,8 +41,13 @@ function LocationsScreen() {
     setParentId(row ? row.parent_id : (childOf ?? null))
     setName(row?.name ?? '')
     setKind(row?.kind ?? 'room')
+    setSize({ cols: 0, rows: 0 })
     setError('')
   }
+
+  // F19-12: a new shelf can get its compartments at once, unless it is already on the lowest level.
+  const parent = locations.find((row) => row.id === parentId && !row.deleted_at)
+  const sized = !editing && kind === 'furniture' && (!parent || locationDepth(parent, locations) < 3)
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -49,10 +57,13 @@ function LocationsScreen() {
     if (problem) { setError(t(problem)); return }
     const before = locations.find((row) => row.id === editing)
     const offPlan = before && before.parent_id !== (parentId ?? null) ? { plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 } : {}
-    const message = await runWrite(() => writeEntity('location', {
-      name: name.trim(), parent_id: parentId ?? null, kind, ...offPlan,
-      sort: before ? before.sort : childrenOf(parentId ?? null).length,
-    }, editing ?? undefined))
+    const message = await runWrite(async () => {
+      const id = await writeEntity('location', {
+        name: name.trim(), parent_id: parentId ?? null, kind, ...offPlan,
+        sort: before ? before.sort : childrenOf(parentId ?? null).length,
+      }, editing ?? undefined)
+      if (sized && size.cols > 0) await writeBatch(shelfEntries(id, size.cols, size.rows, [], (number) => t('shelf.name', { number })))
+    })
     if (message) { setError(message); return }
     setParentId(undefined)
     setEditing(null)
@@ -124,6 +135,12 @@ function LocationsScreen() {
                 ))}
               </div>
             </div>
+            {sized && (
+              <div className="mt-4">
+                <span className="eyebrow mb-2 block">{t('shelf.title')}</span>
+                <ShelfSize cols={size.cols} rows={size.rows} onChange={(cols, rows) => setSize({ cols, rows })} />
+              </div>
+            )}
             <div className="mt-4">
               <span className="eyebrow mb-2 block">{t('locations.parent')}</span>
               <select className={inputClass} value={parentId ?? ''} onChange={(e) => setParentId(e.target.value || null)}>

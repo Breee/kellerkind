@@ -7,7 +7,7 @@ Phase: 3. [data-model.md](../data-model.md) KK-DM-03. ADR [0009](../../adr/0009-
 - F07-01 Tree of locations, kinds `site|room|furniture|position`, max depth 4, unique name among siblings.
 - F07-02 `/more/locations` editor: add child, rename, reorder siblings, delete.
 - F07-03 Delete rejected if children or live boxes.
-- F07-04 Box form: path picker (sheet on phone). Null = "Unknown".
+- F07-04 Box form: path picker (sheet on phone). Null = "Unknown". A shelf with compartments is shown from the front in the sheet (F19-14).
 - F07-05 Display path `Keller / Regal 2 / Links`.
 - F07-06 No cycle on parent change.
 - F07-07 Writes via mutations (entity `location`).

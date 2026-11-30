@@ -7,15 +7,16 @@ import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  PLAN_SIZE, blockOf, childKind, fits, hasPlan, moved, overlaps, placeAt, resized, withDescendants, type Block,
+  PLAN_SIZE, blockOf, childKind, fits, hasPlan, moved, overlaps, placeAt, resized, shelfEntries, withDescendants, type Block,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
-import { writeEntity } from '@/replica/db'
-import { validateLocation } from '@/replica/validation'
+import { writeBatch, writeEntity } from '@/replica/db'
+import { locationDepth, validateLocation } from '@/replica/validation'
 import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Empty } from '@/components/Empty'
+import { CompartmentContent, ShelfSize, compartmentClass, shelfFrame } from '@/components/Shelf'
 import { FormError, inputClass } from '@/components/forms'
 
 export const Route = createFileRoute('/plan/$id')({
@@ -39,6 +40,8 @@ function PlanScreen() {
   const [drag, setDrag] = useState<{ id: string; block: Block } | null>(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [size, setSize] = useState({ cols: 0, rows: 0 })
+  const [fill, setFill] = useState({ cols: 2, rows: 3 })
 
   // A dropped block is shown where it was put until the replica list has caught up.
   useEffect(() => {
@@ -68,6 +71,9 @@ function PlanScreen() {
   }
   const select = (block?: string) => void navigate({ search: block ? { at: block } : {}, replace: true })
 
+  const shelf = room.kind === 'furniture'
+  // A shelf on the lowest level cannot have compartments below it.
+  const sized = room.kind === 'room' && locationDepth(room, locations) < 3
   const current = (row: LocationRow) => (drag?.id === row.id ? drag.block : blockOf(row))
 
   async function store(row: LocationRow, block: Block | null) {
@@ -138,11 +144,21 @@ function PlanScreen() {
     const problem = validateLocation({ id: '', name, parent_id: id, kind }, locations, boxes)
     if (problem) { setError(t(problem)); return }
     let created = ''
-    const message = await runWrite(async () => { created = await writeEntity('location', { name: name.trim(), parent_id: id, kind, sort: children.length }) })
+    const message = await runWrite(async () => {
+      created = await writeEntity('location', { name: name.trim(), parent_id: id, kind, sort: children.length })
+      if (sized && size.cols > 0) await writeBatch(shelfEntries(created, size.cols, size.rows, [], (number) => t('shelf.name', { number })))
+    })
     if (message) { setError(message); return }
     setError('')
     setName('')
+    setSize({ cols: 0, rows: 0 })
     setPlacing(created)
+    grid.current?.scrollIntoView({ block: 'nearest' })
+  }
+
+  async function addCompartments() {
+    const message = await runWrite(() => writeBatch(shelfEntries(id, fill.cols, fill.rows, children, (number) => t('shelf.name', { number }))))
+    setError(message ?? '')
   }
 
   const tools: { label: string; icon: ReactElement; change: (block: Block) => Block }[] = [
@@ -173,8 +189,10 @@ function PlanScreen() {
       </div>
 
       <div ref={grid} data-testid="plan-grid" onClick={tapGrid}
-        className={`relative mt-5 aspect-square w-full overflow-hidden rounded-2xl lg:max-w-[560px] border bg-card ${placing ? 'border-primary' : 'border-white/[.12]'} ${editing ? 'touch-none' : ''}`}
-        style={{
+        className={`mt-5 lg:max-w-[560px] ${editing ? 'touch-none' : ''} ${shelf
+          ? `${shelfFrame} w-full ${placing ? '!border-primary' : ''}`
+          : `relative aspect-square w-full overflow-hidden rounded-2xl border bg-card ${placing ? 'border-primary' : 'border-white/[.12]'}`}`}
+        style={shelf && !editing ? undefined : {
           backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
           backgroundSize: `${percent(1)} ${percent(1)}`,
         }}>
@@ -188,12 +206,15 @@ function PlanScreen() {
               onPointerDown={(event) => startDrag(event, row)}
               onClick={() => select(row.id)}
               onKeyDown={(event) => { if (event.key === 'Enter') select(row.id) }}
-              className={`absolute flex select-none flex-col justify-between overflow-hidden rounded-lg border p-1 text-left text-[10px] font-semibold leading-tight md:p-1.5 md:text-[11px] ${editing ? 'touch-none cursor-grab' : 'cursor-pointer'} ${
-                active ? 'border-primary bg-primary text-primary-foreground'
-                  : clash ? 'border-destructive bg-secondary' : count > 0 ? 'border-primary/70 bg-secondary' : 'border-white/[.16] bg-secondary'}`}
+              className={`${editing ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shelf
+                ? `${compartmentClass(active, count > 0)} ${clash ? '!border-destructive' : ''}`
+                : `absolute flex select-none flex-col justify-between overflow-hidden rounded-lg border p-1 text-left text-[10px] font-semibold leading-tight md:p-1.5 md:text-[11px] ${
+                  active ? 'border-primary bg-primary text-primary-foreground'
+                    : clash ? 'border-destructive bg-secondary' : count > 0 ? 'border-primary/70 bg-secondary' : 'border-white/[.16] bg-secondary'}`}`}
               style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h), padding: block.w === 1 || block.h === 1 ? 3 : undefined }}>
-              <span className="pointer-events-none line-clamp-2 break-words">{row.name}</span>
-              {count > 0 && <span className={`pointer-events-none flex items-center gap-1 text-[10px] ${active ? '' : 'text-primary'}`}><Package size={11} />{count}</span>}
+              {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active} />}
+              {!shelf && <span className="pointer-events-none line-clamp-2 break-words">{row.name}</span>}
+              {!shelf && count > 0 && <span className={`pointer-events-none flex items-center gap-1 text-[10px] ${active ? '' : 'text-primary'}`}><Package size={11} />{count}</span>}
               {editing && <span data-handle="" data-testid="plan-handle" className={`absolute bottom-0 right-0 size-6 cursor-nwse-resize rounded-tl-lg ${active ? 'bg-black/25' : 'bg-primary/40'}`} />}
             </div>
           )
@@ -229,11 +250,21 @@ function PlanScreen() {
               {placing && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
             </div>
           )}
-          <form onSubmit={(event) => void addChild(event)} className="flex gap-2">
-            <input className={inputClass} value={name} maxLength={40} aria-label={t('plan.newName')} placeholder={t('plan.newName')}
-              onChange={(event) => setName(event.target.value)} />
-            <Button type="submit" disabled={!name.trim()}>{t('plan.add')}</Button>
+          <form onSubmit={(event) => void addChild(event)}>
+            <div className="flex gap-2">
+              <input className={inputClass} value={name} maxLength={40} aria-label={t('plan.newName')} placeholder={t(sized ? 'plan.newShelf' : 'plan.newName')}
+                onChange={(event) => setName(event.target.value)} />
+              <Button type="submit" disabled={!name.trim()}>{t('plan.add')}</Button>
+            </div>
+            {sized && name.trim() && <Card className="mt-3 p-4"><ShelfSize cols={size.cols} rows={size.rows} onChange={(cols, rows) => setSize({ cols, rows })} /></Card>}
           </form>
+          {shelf && (
+            <Card className="p-4" data-testid="shelf-fill">
+              <p className="eyebrow mb-3">{t('shelf.create')}</p>
+              <ShelfSize min={1} cols={fill.cols} rows={fill.rows} onChange={(cols, rows) => setFill({ cols, rows })} />
+              <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => void addCompartments()}>{t('shelf.create')}</Button>
+            </Card>
+          )}
         </div>
       )}
 

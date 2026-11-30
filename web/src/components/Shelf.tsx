@@ -1,0 +1,93 @@
+import { Minus, Plus } from 'lucide-react'
+import { useT } from '@/lib/i18n'
+import { EntityIcon } from '@/lib/icons'
+import { boxCode } from '@/lib/paths'
+import { PLAN_SIZE, blockOf, shelfCells } from '@/lib/plan'
+import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
+
+const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
+
+export const shelfFrame = 'relative aspect-square overflow-hidden rounded-xl border-[5px] border-[#30343b] bg-[#0d0e10]'
+
+// What a compartment shows: its name and the boxes that are in it.
+export function CompartmentContent({ name, boxes, codes, active }: { name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean }) {
+  const shown = boxes.slice(0, 3)
+  return (
+    <>
+      <span className={`pointer-events-none block truncate text-[9px] font-semibold uppercase tracking-[.08em] ${active ? '' : 'text-muted-foreground'}`}>{name}</span>
+      <span className="pointer-events-none mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+        {shown.map((box) => (
+          <span key={box.id} data-testid="shelf-box"
+            className={`flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
+            <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
+            <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
+          </span>
+        ))}
+        {boxes.length > shown.length && <span className={`text-[10px] font-semibold ${active ? '' : 'text-primary'}`}>+{boxes.length - shown.length}</span>}
+      </span>
+    </>
+  )
+}
+
+export function compartmentClass(active: boolean, filled: boolean): string {
+  return `absolute flex select-none flex-col overflow-hidden border-2 border-[#30343b] p-1.5 text-left ${
+    active ? 'bg-primary text-primary-foreground' : filled ? 'bg-[#1b1e23]' : 'bg-[#131519] opacity-70'}`
+}
+
+// F19-14: the shelf from the front, to pick a compartment.
+export function ShelfFront({
+  shelf, locations, boxes, codes, selected, onSelect,
+}: { shelf: LocationRow; locations: LocationRow[]; boxes: BoxRow[]; codes: CodeRow[]; selected: string | null; onSelect: (id: string) => void }) {
+  const cells = locations.filter((row) => !row.deleted_at && row.parent_id === shelf.id && blockOf(row))
+  return (
+    <div className={`${shelfFrame} w-full`} data-testid="shelf-front">
+      {cells.map((row) => {
+        const block = blockOf(row)!
+        const inside = boxes.filter((box) => box.location_id === row.id)
+        return (
+          <button key={row.id} type="button" data-testid="shelf-cell" aria-pressed={selected === row.id} onClick={() => onSelect(row.id)}
+            className={compartmentClass(selected === row.id, inside.length > 0)}
+            style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }}>
+            <CompartmentContent name={row.name} boxes={inside} codes={codes} active={selected === row.id} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// F19-12: how many compartments side by side and on top of each other, with a preview.
+export function ShelfSize({ cols, rows, onChange, min = 0 }: { cols: number; rows: number; onChange: (cols: number, rows: number) => void; min?: 0 | 1 }) {
+  const t = useT()
+  const set = (nextCols: number, nextRows: number) => {
+    const clamp = (value: number) => Math.min(PLAN_SIZE, Math.max(min, value))
+    let [c, r] = [clamp(nextCols), clamp(nextRows)]
+    if (c === 0 || r === 0) [c, r] = cols === 0 && rows === 0 ? [Math.max(c, 1), Math.max(r, 1)] : [0, 0]
+    onChange(c, r)
+  }
+  const stepper = (label: string, value: number, change: (value: number) => void, id: string) => (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[12px]">{label}</span>
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label={`${label} −`} onClick={() => change(value - 1)} className="flex size-10 items-center justify-center rounded-full border border-white/[.12]"><Minus size={15} /></button>
+        <span className="w-6 text-center text-[15px] font-bold" data-testid={id}>{value}</span>
+        <button type="button" aria-label={`${label} +`} onClick={() => change(value + 1)} className="flex size-10 items-center justify-center rounded-full border border-white/[.12]"><Plus size={15} /></button>
+      </div>
+    </div>
+  )
+  return (
+    <div className="flex items-center gap-4" data-testid="shelf-size">
+      <div className="min-w-0 flex-1 space-y-2">
+        {stepper(t('shelf.cols'), cols, (value) => set(value, rows), 'shelf-cols')}
+        {stepper(t('shelf.rows'), rows, (value) => set(cols, value), 'shelf-rows')}
+        <p className="text-[11px] text-muted-foreground">{cols > 0 ? t('shelf.count', { count: cols * rows }) : t('shelf.none')}</p>
+      </div>
+      <div className={`${shelfFrame} w-24 shrink-0 rounded-lg border-[3px]`} data-testid="shelf-preview" aria-hidden>
+        {shelfCells(cols, rows).map((cell, index) => (
+          <span key={index} className="absolute border border-[#30343b] bg-[#1b1e23]"
+            style={{ left: percent(cell.x), top: percent(cell.y), width: percent(cell.w), height: percent(cell.h) }} />
+        ))}
+      </div>
+    </div>
+  )
+}

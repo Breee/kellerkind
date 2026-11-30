@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { childKind, fits, moved, placeAt, planSpot, resized, withDescendants } from './plan'
+import { childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, withDescendants } from './plan'
 import type { LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
@@ -39,5 +39,28 @@ describe('plan', () => {
     expect([...withDescendants('a', all)].sort()).toEqual(['a', 'board'])
     expect(childKind('site')).toBe('room')
     expect(childKind('furniture')).toBe('position')
+  })
+
+  it('lays a shelf out as compartments that fill the grid', () => {
+    expect(shelfCells(2, 3)).toEqual([
+      { x: 0, y: 0, w: 6, h: 4 }, { x: 6, y: 0, w: 6, h: 4 },
+      { x: 0, y: 4, w: 6, h: 4 }, { x: 6, y: 4, w: 6, h: 4 },
+      { x: 0, y: 8, w: 6, h: 4 }, { x: 6, y: 8, w: 6, h: 4 },
+    ])
+    const five = shelfCells(5, 1)
+    expect(five.map((cell) => cell.w).reduce((a, b) => a + b)).toBe(12)
+    expect(five.every((cell) => cell.w >= 2)).toBe(true)
+    expect(shelfCells(12, 12)).toHaveLength(144)
+  })
+
+  it('adds only the missing compartments of a shelf', () => {
+    const name = (number: number) => `Fach ${number}`
+    expect(shelfEntries('s', 2, 3, [], name).map((entry) => entry.payload.name)).toEqual(['Fach 1', 'Fach 2', 'Fach 3', 'Fach 4', 'Fach 5', 'Fach 6'])
+    const old = [{ ...row('top', 's', [0, 0, 6, 4]), name: 'Oben' }, { ...row('f4', 's'), name: 'fach 4' }]
+    const entries = shelfEntries('s', 2, 3, old, name)
+    expect(entries.map((entry) => entry.id ?? entry.payload.name)).toEqual(['Fach 2', 'Fach 3', 'f4', 'Fach 5', 'Fach 6'])
+    expect(entries[2].payload).toEqual({ plan_x: 6, plan_y: 4, plan_w: 6, plan_h: 4 })
+    const full = entries.map((entry, index) => ({ ...row(`n${index}`, 's', [entry.payload.plan_x, entry.payload.plan_y, entry.payload.plan_w, entry.payload.plan_h] as number[]), name: String(entry.payload.name ?? 'fach 4') }))
+    expect(shelfEntries('s', 2, 3, [old[0], ...full], name)).toEqual([])
   })
 })

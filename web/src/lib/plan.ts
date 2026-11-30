@@ -75,3 +75,39 @@ export function planSpot(id: string | null, locations: LocationRow[]): { plan: s
   }
   return null
 }
+
+// F19-12: a shelf of cols × rows compartments fills the whole front plan, numbered left to right, top to bottom.
+export function shelfCells(cols: number, rows: number): Block[] {
+  const edge = (index: number, count: number) => Math.round((index * PLAN_SIZE) / count)
+  const cells: Block[] = []
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      cells.push({ x: edge(col, cols), y: edge(row, rows), w: edge(col + 1, cols) - edge(col, cols), h: edge(row + 1, rows) - edge(row, rows) })
+    }
+  }
+  return cells
+}
+
+// The writes that give a shelf its compartments. Existing children keep their place; a cell that is taken is skipped.
+export function shelfEntries(
+  shelfId: string, cols: number, rows: number, children: LocationRow[], nameOf: (number: number) => string,
+): { entity: 'location'; id?: string; payload: Record<string, unknown> }[] {
+  const taken = children.flatMap((row) => blockOf(row) ?? [])
+  const entries: { entity: 'location'; id?: string; payload: Record<string, unknown> }[] = []
+  shelfCells(cols, rows).forEach((cell, index) => {
+    if (taken.some((block) => overlaps(cell, block))) return
+    const name = nameOf(index + 1)
+    const known = children.find((row) => row.name.toLowerCase() === name.toLowerCase())
+    if (known && blockOf(known)) return
+    taken.push(cell)
+    const plan = { plan_x: cell.x, plan_y: cell.y, plan_w: cell.w, plan_h: cell.h }
+    entries.push(known
+      ? { entity: 'location', id: known.id, payload: plan }
+      : { entity: 'location', payload: { name, parent_id: shelfId, kind: 'position', sort: children.length + entries.length, ...plan } })
+  })
+  return entries
+}
+
+export function isShelfMap(row: LocationRow, locations: LocationRow[]): boolean {
+  return row.kind === 'furniture' && locations.some((child) => !child.deleted_at && child.parent_id === row.id && blockOf(child) !== null)
+}

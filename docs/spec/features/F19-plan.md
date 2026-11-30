@@ -22,6 +22,10 @@ A plan shows where things stand. It is a grid, and the things are blocks on it. 
 - F19-09 Blocks use the app style: the selected block is lime, other blocks are dark cards with a lime border when they hold boxes.
 - F19-10 Writes go through mutations (entity `location`). Deleting a location takes its block away.
 - F19-11 All texts in German and English.
+- F19-12 A new shelf (kind furniture) asks for its size: compartments side by side and on top of each other, 1–12 each, or none (default), with a small preview. Saving creates the compartments as positions named "Fach 1", "Fach 2" … ("Compartment N" in English), numbered left to right, top to bottom, and lays them out on the shelf's plan so that they fill it (cell edges at round(i · 12 / n)). The question is asked in the location editor and when a shelf is added on a room plan; it is not asked where a shelf could have no children (lowest level).
+- F19-13 The plan of an existing shelf has "Fächer anlegen" in edit mode (size as in F19-12, default 2 × 3). It adds only what is missing: a cell that overlaps a block already on the plan is skipped; a child with the same name that is not on the plan is placed instead of created again.
+- F19-14 Location picker (F07-04): tapping a shelf that has compartments on its plan shows the shelf from the front inside the sheet. Tapping a compartment chooses it; "Ganzes Regal" chooses the shelf itself; children that are not on the plan are offered as chips; "Alle Orte" goes back to the list. The sheet opens on the shelf the box is in, with its compartment marked.
+- F19-15 Look of a shelf from the front (plan and picker): a frame with compartments. A compartment shows its name and up to three of its boxes (icon and name, or code), then "+n". Empty compartments are dimmed, the selected one is lime. Rooms from above keep plain blocks; shelves there do not show their compartments.
 
 ## Offline
 
@@ -44,3 +48,6 @@ Someone who has never been in the cellar finds a box from the plan alone, also o
 - [x] Room plan from above, shelf plan from the front
 - [x] Block lists its boxes; box page opens the plan with its block selected
 - [x] Works offline and syncs to a second device (e2e)
+- [x] A new shelf with a size gets its compartments on its plan (location editor and room plan, e2e)
+- [x] "Fächer anlegen" adds only missing compartments (unit + e2e)
+- [x] A box is put into a compartment on the shelf map in the location picker (new box and edit box, e2e)
