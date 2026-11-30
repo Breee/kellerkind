@@ -331,7 +331,6 @@ export const en = {
   'locations.deleteBoxesNowhere': '{count} boxes have no place afterwards.',
   'locations.deleteAgain': 'Press again to delete.',
   'plan.keyMove': 'Move',
-  'plan.keySize': 'Resize',
   'plan.keyDelete': 'Delete',
   'plan.keyUndo': 'Undo',
   'plan.keyEscape': 'Clear selection',

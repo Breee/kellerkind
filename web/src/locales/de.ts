@@ -329,7 +329,6 @@ export const de = {
   'locations.deleteBoxesNowhere': '{count} Boxen haben danach keinen Ort.',
   'locations.deleteAgain': 'Zum Löschen noch einmal drücken.',
   'plan.keyMove': 'Verschieben',
-  'plan.keySize': 'Größe ändern',
   'plan.keyDelete': 'Löschen',
   'plan.keyUndo': 'Rückgängig',
   'plan.keyEscape': 'Auswahl aufheben',

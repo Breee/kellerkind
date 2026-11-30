@@ -263,13 +263,13 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       if (row && (!last.block || fits(last.block, row.id, children))) { event.preventDefault(); void store(row, last.block, false) }
       return
     }
-    if (!selected || event.ctrlKey || event.metaKey || event.altKey) return
+    if (!selected || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); askOrDestroy(selected); return }
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
     const start = current(selected)
     if (!step || !start) return
     event.preventDefault()
-    const block = event.shiftKey ? resized(start, step[0], step[1]) : moved(start, step[0], step[1])
+    const block = moved(start, step[0], step[1])
     const changed = block.x !== start.x || block.y !== start.y || block.w !== start.w || block.h !== start.h
     if (changed && fits(block, selected.id, children)) void store(selected, block)
   }
@@ -404,7 +404,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
             </div>
           )}
           <dl className="hidden flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted-foreground md:flex" data-testid="plan-keys">
-            {([['← ↑ → ↓', 'plan.keyMove'], ['Shift + ← ↑ → ↓', 'plan.keySize'], ['Del', 'plan.keyDelete'], ['Ctrl + Z', 'plan.keyUndo'], ['Esc', 'plan.keyEscape']] as const).map(([key, label]) => (
+            {([['← ↑ → ↓', 'plan.keyMove'], ['Del', 'plan.keyDelete'], ['Ctrl + Z', 'plan.keyUndo'], ['Esc', 'plan.keyEscape']] as const).map(([key, label]) => (
               <div key={label} className="flex items-center gap-1.5">
                 <dt><kbd className="rounded-md border border-white/[.16] bg-card px-1.5 py-0.5 font-mono text-[10px] text-foreground">{key}</kbd></dt>
                 <dd>{t(label)}</dd>
