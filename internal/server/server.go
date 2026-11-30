@@ -121,7 +121,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			"passkeys_available": passkeys.Available(),
 		})
 	})
-	r.Get("/manifest.webmanifest", middleware.NoCache(manifestHandler()))
+	r.Get("/manifest.webmanifest", middleware.NoCache(spa))
 	r.Get("/sw.js", middleware.NoCache(spa))
 	r.Get("/b/{code}", spa)
 

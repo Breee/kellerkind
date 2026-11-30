@@ -121,3 +121,14 @@ test('desktop uses the width: box grid has four columns or more, chips wrap', as
   const chips = page.getByTestId('section-chips')
   expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
+
+test('the manifest is the built one: scan start, dark theme, scan-mark icons', async ({ request }) => {
+  const response = await request.get('/manifest.webmanifest')
+  expect(response.headers()['cache-control']).toBe('no-cache')
+  const manifest = await response.json()
+  expect(manifest).toMatchObject({ name: 'Kellerkind', start_url: '/scan', display: 'standalone', theme_color: '#0B0C0E' })
+  expect(manifest.icons.map((icon: { src: string; purpose?: string }) => `${icon.src} ${icon.purpose ?? ''}`.trim())).toEqual([
+    '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png maskable',
+  ])
+  for (const path of ['/favicon.svg', '/favicon.ico', '/favicon-32.png', '/icons/apple-touch-icon.png']) expect((await request.get(path)).ok()).toBe(true)
+})

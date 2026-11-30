@@ -183,9 +183,13 @@ func TestHealthAndSPA(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-cache" {
 			t.Fatalf("%s cache: %d %q", path, resp.StatusCode, resp.Header.Get("Cache-Control"))
+		}
+		if path == "/manifest.webmanifest" && !strings.Contains(string(body), "<html") && !strings.Contains(string(body), `"start_url":"/scan"`) {
+			t.Fatalf("manifest is not the built one: %q", body)
 		}
 	}
 	got = call(t, client, http.MethodGet, h.ts.URL+"/api/nope", nil, nil)
