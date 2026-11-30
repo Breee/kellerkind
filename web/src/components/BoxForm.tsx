@@ -4,6 +4,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { LocationPicker } from '@/components/LocationPicker'
+import { Whereabouts } from '@/components/Whereabouts'
+import { withShelfLayout } from '@/lib/plan'
 import { takeUnusedCode, writeBatch } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import { generateCode, isValidCode, normalizeCode, validateBox } from '@/replica/validation'
@@ -98,6 +100,7 @@ export function BoxForm({
             <LocationPicker value={locationId || null} locations={locations}
               onChange={(id) => setLocationId(id ?? '')} />
           </Field>
+          <Whereabouts locationId={locationId || null} locations={withShelfLayout(locations)} />
         </div>
         <div className="mt-4">
           <Field label={t('boxes.notes')}>
