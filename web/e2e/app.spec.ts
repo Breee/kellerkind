@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a. shell renders and the four tabs switch', async ({ page }) => {
   await page.goto('/scan')
-  await expect(page.locator('header').getByText('Kellerkind')).toBeVisible()
+  await expect(page.locator('header').getByAltText('Kellerkind')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Scannen/ })).toBeVisible()
 
   const nav = page.locator('[data-testid="bottom-nav"]')

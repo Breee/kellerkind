@@ -12,6 +12,7 @@ import { Sheet } from '@/components/Sheet'
 import { EntityIcon } from '@/lib/icons'
 import { boxCode } from '@/lib/paths'
 import { usePhotoUrl } from '@/lib/photos'
+import { Empty } from '@/components/Empty'
 
 export const Route = createFileRoute('/boxes/')({
   component: BoxesScreen,
@@ -62,7 +63,7 @@ function BoxesScreen() {
       {creating && <Sheet title={t('boxes.new')} onClose={() => setCreating(false)}><BoxForm onDone={() => setCreating(false)} /></Sheet>}
 
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="box-grid">
-        {shown.length === 0 && <p className="col-span-full text-[12px] text-muted-foreground">{t('boxes.empty')}</p>}
+        {shown.length === 0 && <Empty icon="openBox" text={t('boxes.empty')} className="col-span-full" />}
         {shown.map((box) => {
           const code = boxCode(codes, box.id)
           const boxItems = items.filter((item) => item.box_id === box.id && !item.deleted_at)

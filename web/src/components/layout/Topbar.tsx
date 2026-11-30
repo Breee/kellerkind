@@ -7,6 +7,7 @@ import type { Me } from '@/lib/auth'
 import { useOnline } from '@/lib/online'
 import { usePendingCount } from '@/lib/pending'
 import { Badge } from '@/components/ui/badge'
+import logo from '@/assets/brand/logo-on-dark.svg'
 
 export function Topbar({ me }: { me: Me | null }) {
   const t = useT()
@@ -17,9 +18,7 @@ export function Topbar({ me }: { me: Me | null }) {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
       <Link to="/boxes" className="text-left">
-        <span className="block font-display text-[19px] font-extrabold tracking-[-.07em] md:hidden">
-          Kellerkind<span className="text-primary">.</span>
-        </span>
+        <img src={logo} alt="Kellerkind" className="h-[22px] w-auto md:hidden" />
         <span className="mt-0.5 block text-[10px] uppercase tracking-[.15em] text-muted-foreground">
           {instance?.household_name || me?.householdName || t('app.household')}
         </span>

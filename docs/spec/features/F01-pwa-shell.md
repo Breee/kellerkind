@@ -9,7 +9,7 @@ Installable web app. After first load on a network, the chrome and JS load from 
 ## Requirements
 
 - F01-01 SPA routes in [ui.md](../ui.md) KK-UI-03 exist as TanStack file routes. Unknown paths render a 404 with a link to Scan.
-- F01-02 Web app manifest: name Kellerkind, display standalone, theme `#0B0C0E`, icons 192 and 512.
+- F01-02 Web app manifest: name Kellerkind, display standalone, theme `#0B0C0E`, icons 192, 512 and maskable 512 (scan mark, see ui.md KK-UI-01).
 - F01-03 Service worker precaches app shell (JS/CSS/fonts/icons/i18n). Inventory data is IndexedDB, not the SW cache.
 - F01-04 Reload while offline shows the last shell, not the browser dinosaur, if the SW was installed.
 - F01-05 `make up` serves the app at `/` with the Go embed (Phase 2 may use Vite dev; DONE for the feature is embed).

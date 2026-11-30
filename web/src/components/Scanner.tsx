@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Camera, Flashlight, Keyboard, ImageUp } from 'lucide-react'
+import { Flashlight, Keyboard, ImageUp } from 'lucide-react'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import { useT } from '@/lib/i18n'
 import { addScan } from '@/replica/db'
@@ -10,6 +10,8 @@ import type { CodeRow } from '@/replica/types'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { inputClass } from '@/components/forms'
+import scanMark from '@/assets/brand/scan-mark-animated.svg'
+import scanLabel from '@/assets/brand/scan-label.svg'
 
 // The wasm is copied into public/ by scripts/copy-wasm.mjs and precached by
 // the service worker. Without this override zxing fetches from a CDN.
@@ -179,7 +181,7 @@ export function Scanner({
         {!enabled && status !== 'denied' && (
           <button data-testid="scan-start" onClick={() => setEnabled(true)}
             className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
-            <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground"><Camera size={28} /></span>
+            <img src={mode === 'barcode' ? scanLabel : scanMark} alt="" className="size-14" />
             <span className="text-[14px] font-semibold">{t('scan.start')}</span>
             <span className="text-[11px] text-muted-foreground">{t('scan.idle')}</span>
           </button>

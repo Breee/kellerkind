@@ -6,6 +6,7 @@ import { locationPath } from '@/lib/paths'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, ItemRow, LocationRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
+import { Empty } from '@/components/Empty'
 
 export const Route = createFileRoute('/expiry')({
   component: ExpiryScreen,
@@ -66,7 +67,7 @@ function ExpiryScreen() {
         {t('expiry.count', { count: groups.count })}
       </p>
 
-      {groups.count === 0 && <p className="mt-6 text-[12px] text-muted-foreground">{t('expiry.empty')}</p>}
+      {groups.count === 0 && <Empty icon="saved" text={t('expiry.empty')} className="mt-6" />}
       <div className="mt-6">
         {group(t('expiry.expired'), groups.expired)}
         {group(t('expiry.soon'), groups.soon)}

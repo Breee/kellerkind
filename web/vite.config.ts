@@ -21,7 +21,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: null, // src/pwa.ts registers and owns the update prompt
-      includeAssets: ['favicon.svg', 'icons/*.png'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'favicon-*.png', 'icons/*.png'],
       manifest: {
         name: 'Kellerkind',
         short_name: 'Kellerkind',
@@ -34,7 +34,6 @@ export default defineConfig({
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },

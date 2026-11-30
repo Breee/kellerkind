@@ -7,6 +7,7 @@ import { recentBoxIds, searchReplica, type SearchResult } from '@/lib/search'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
+import { Empty } from '@/components/Empty'
 
 export const Route = createFileRoute('/search')({
   component: SearchScreen,
@@ -66,11 +67,11 @@ function SearchScreen() {
       </p>
 
       {emptyQuery && recents.length === 0 && (
-        <p className="text-[12px] text-muted-foreground">{t('search.prompt')}</p>
+        <Empty icon="search" text={t('search.prompt')} />
       )}
 
       {!emptyQuery && total === 0 && (
-        <p className="text-[12px] text-muted-foreground">{t('search.empty')}</p>
+        <Empty icon="search" text={t('search.empty')} />
       )}
 
       {results.items.length > 0 && (

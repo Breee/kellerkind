@@ -3,6 +3,7 @@ import { Camera, Grid2X2, Menu, Search } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { navItems, type NavItem } from '@/lib/nav'
 import { cn } from '@/lib/utils'
+import logo from '@/assets/brand/logo-on-dark.svg'
 
 const icons: Record<NavItem['label'], typeof Camera> = {
   'nav.scan': Camera,
@@ -52,8 +53,8 @@ export function LeftRail() {
       aria-label={t('nav.aria')}
       className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-white/[.07] bg-[#101114] px-4 py-6 md:flex"
     >
-      <Link to="/scan" className="mb-8 px-3 font-display text-[19px] font-extrabold tracking-[-.07em]">
-        Kellerkind<span className="text-primary">.</span>
+      <Link to="/scan" className="mb-8 px-3">
+        <img src={logo} alt="Kellerkind" className="h-6 w-auto" />
       </Link>
       {navItems.map(({ label, to }) => {
         const Icon = icons[label]

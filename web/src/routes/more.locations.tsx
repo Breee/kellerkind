@@ -11,6 +11,7 @@ import type { MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
+import { Empty } from '@/components/Empty'
 
 export const Route = createFileRoute('/more/locations')({
   component: LocationsScreen,
@@ -137,7 +138,7 @@ function LocationsScreen() {
       )}
 
       <Card className="mt-5 overflow-hidden">
-        {childrenOf(null).length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('locations.empty')}</p>}
+        {childrenOf(null).length === 0 && <Empty icon="putAway" text={t('locations.empty')} className="p-4" />}
         {childrenOf(null).map((row) => renderNode(row, 0))}
       </Card>
       <FormError>{error}</FormError>

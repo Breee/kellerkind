@@ -1,4 +1,7 @@
-# Kellerkind
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-on-dark.svg">
+  <img src="docs/assets/logo-on-light.svg" alt="Kellerkind" width="320">
+</picture>
 
 Offline-first storage and pantry tracker. Put a QR code on a box, scan it, see what is inside.
 

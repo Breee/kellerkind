@@ -110,7 +110,7 @@ async function signIn(page: Page, username: string, password: string, code?: () 
   // The one-time "create a passkey" offer appears asynchronously after login.
   const later = page.getByRole('button', { name: 'Später', exact: true })
   await page.goto('/login')
-  await expect(page.getByText('Kellerkind')).toBeVisible()
+  await expect(page.getByAltText('Kellerkind')).toBeVisible()
   const toggle = page.getByRole('button', { name: 'Mit Passwort anmelden', exact: true })
   if (await toggle.count()) await toggle.click()
   await page.locator('#username').fill(username)

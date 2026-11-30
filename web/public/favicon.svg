@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#C8F54A" />
-  <text x="32" y="46" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="bold" fill="#0B0C0E">K</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img"><title>Kellerkind</title><rect width="64" height="64" rx="12" fill="#0B0C0E"/><g transform="translate(8 8) scale(1.5)"><g fill="#C8F54A"><polygon points="0,0 12,0 12,4 4,4 4,12 0,12"/><polygon points="20,0 32,0 32,12 28,12 28,4 20,4"/><polygon points="0,20 4,20 4,28 12,28 12,32 0,32"/><polygon points="18,18 32,18 32,32 18,32"/></g></g></svg>

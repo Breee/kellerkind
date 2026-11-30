@@ -27,6 +27,7 @@ import { BoxForm } from '@/components/BoxForm'
 import { Sheet } from '@/components/Sheet'
 import { AddItems } from '@/components/AddItems'
 import { FREEZER_KINDS, SEASONS, boxItemType } from '@/lib/itemtypes'
+import { Empty } from '@/components/Empty'
 
 function PhotoHero({ photoId }: { photoId: string }) {
   const url = usePhotoUrl(photoId)
@@ -287,7 +288,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         </div>
       </div>
       <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
-        {boxItems.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('items.empty')}</p>}
+        {boxItems.length === 0 && <Empty icon="addItem" text={t('items.empty')} className="p-4" />}
         {boxItems.map((item) => {
           const level = expiryLevel(item.expiry)
           return (

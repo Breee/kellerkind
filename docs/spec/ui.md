@@ -22,6 +22,8 @@ Dark is default. Light theme is not v1.
 
 Motion: 150–250 ms, no bounce on lists, camera shutter is the only playful motion.
 
+Brand assets (delivered files, not redrawn): the scan mark (three corner brackets and a filled square, lime on `#0B0C0E`) is the favicon (`favicon.svg`, `.ico`, 16, 32), the apple-touch icon and the manifest icons 192, 512 and maskable 512. The logo (mark + wordmark) is the brand in the phone top bar, the desktop rail, the login and setup screens and the README (dark and light file). The scan start button shows the animated scan mark for box labels and the scan-label icon for product barcodes. Empty states carry an icon: no boxes (open box), box without items (add item), search prompt and no result (search), nothing to expire (saved), no locations (put away). The animations play once and not at all with `prefers-reduced-motion`.
+
 ## KK-UI-02 — Navigation (phone)
 
 Bottom bar, four items:
