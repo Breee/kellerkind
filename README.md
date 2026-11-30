@@ -10,6 +10,17 @@ Status: specification. Do not build features until the matching PoC exists.
 - Decisions: [`docs/adr/`](docs/adr/)
 - Project: [github.com/users/Breee/projects/4](https://github.com/users/Breee/projects/4)
 
+## Screenshots
+
+Mock-data previews of the main workflows are in [`docs/screenshots/`](docs/screenshots/).
+
+- Phone overview: [`docs/screenshots/phone-boxes.png`](docs/screenshots/phone-boxes.png)
+- Desktop box overview: [`docs/screenshots/desktop-boxes.png`](docs/screenshots/desktop-boxes.png)
+- Box detail: [`docs/screenshots/desktop-box-detail.png`](docs/screenshots/desktop-box-detail.png)
+- Add item sheet: [`docs/screenshots/desktop-add-item.png`](docs/screenshots/desktop-add-item.png)
+- Scan flow: [`docs/screenshots/desktop-scan.png`](docs/screenshots/desktop-scan.png)
+- Print label: [`docs/screenshots/print-label.png`](docs/screenshots/print-label.png)
+
 ## Run locally
 
 ```sh

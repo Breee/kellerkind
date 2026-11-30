@@ -2,8 +2,8 @@ apiVersion: v2
 name: kellerkind
 description: Offline-first household inventory and pantry tracker
 type: application
-version: 0.0.0
-appVersion: "0.0.0"
+version: 0.1.0
+appVersion: "0.1.0"
 home: https://github.com/Breee/kellerkind
 sources:
   - https://github.com/Breee/kellerkind
