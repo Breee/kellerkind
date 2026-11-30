@@ -26,6 +26,8 @@ test('new item shows the scanner first; auto-name fills in after reconnect', asy
   await sheet.getByTestId('add-mode-manual').click()
   await expect(sheet.getByTestId('item-scanner')).toHaveCount(0)
   await expect(sheet.getByLabel('Name', { exact: true })).toBeFocused()
+  await expect(sheet.getByTestId('barcode-input')).toHaveCount(0)
+  await expect(sheet.getByTestId('auto-name')).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Abbrechen' }).click()
   await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
   await expect(sheet.getByTestId('item-scanner')).toHaveCount(0)

@@ -94,6 +94,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [itemPhotoRemoved, setItemPhotoRemoved] = useState<string | undefined>()
   const [barcodeScan, setBarcodeScan] = useState(false)
   const [scanFirst, setScanFirst] = useState(false)
+  const [manual, setManual] = useState(false)
   const nameInput = useRef<HTMLInputElement>(null)
   const [autoName, setAutoName] = useState(() => localStorage.getItem('kk.autoName') !== '0')
   const [scanMode, setScanMode] = useState(false)
@@ -132,7 +133,9 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setItemPhotoSha(item?.photo_id ?? null)
     setItemPhotoRemoved(undefined)
     setBarcodeScan(false)
-    setScanFirst(!item && localStorage.getItem('kk.addMode') !== 'manual')
+    const manualAdd = !item && localStorage.getItem('kk.addMode') === 'manual'
+    setManual(manualAdd)
+    setScanFirst(!item && !manualAdd)
     setBarcodeHint('')
     setPendingProduct(null)
     setError('')
@@ -399,10 +402,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
             {!itemId && (
               <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="group" aria-label={t('items.addMode')}>
                 {([['scan', true, ScanBarcode], ['manual', false, Pencil]] as const).map(([mode, scan, Icon]) => (
-                  <button key={mode} type="button" data-testid={`add-mode-${mode}`} aria-pressed={scanFirst === scan}
-                    className={`flex min-h-10 items-center justify-center gap-2 rounded-full text-[12px] font-semibold ${scanFirst === scan ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+                  <button key={mode} type="button" data-testid={`add-mode-${mode}`} aria-pressed={manual !== scan}
+                    className={`flex min-h-10 items-center justify-center gap-2 rounded-full text-[12px] font-semibold ${manual !== scan ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
                     onClick={() => {
                       setScanFirst(scan)
+                      setManual(!scan)
+                      if (!scan) { setBarcode(''); setBarcodeHint(''); setPendingProduct(null) }
                       localStorage.setItem('kk.addMode', mode)
                       if (!scan) nameInput.current?.focus()
                     }}>
@@ -417,12 +422,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               </div>
             )}
             <Field label={t('items.name')}><input ref={nameInput} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-              placeholder={autoName ? t('items.autoNamePlaceholder') : undefined} /></Field>
-            <label className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+              placeholder={autoName && !manual ? t('items.autoNamePlaceholder') : undefined} /></Field>
+            {!manual && <label className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
               <input type="checkbox" data-testid="auto-name" checked={autoName} className="size-4 accent-[var(--primary)]"
                 onChange={(e) => { setAutoName(e.target.checked); localStorage.setItem('kk.autoName', e.target.checked ? '1' : '0') }} />
               {t('items.autoName')}
-            </label>
+            </label>}
             <div className="mt-4 flex gap-2">
               <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
               <div className="flex-1">
@@ -436,6 +441,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               </div>
             </div>
             <div className="mt-4"><Field label={t('items.expiry')}><input className={inputClass} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field></div>
+            {!manual && <>
             <div className="mt-4">
               <Field label={t('items.barcode')}>
                 <input className={inputClass} inputMode="numeric" data-testid="barcode-input"
@@ -450,6 +456,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                 onClick={() => void runLookup(barcode)}>{t('barcode.lookup')}</Button>
             </div>
             <p data-testid="barcode-hint" className="mt-2 min-h-8 text-[11px] text-muted-foreground">{barcodeHint}</p>
+            </>}
             {pendingProduct && (
               <div className="mt-3 rounded-2xl border border-white/[.1] p-4 text-[12px]" data-testid="barcode-confirm">
                 <p>{t('barcode.overwrite')} <span className="font-semibold">{pendingProduct.product_name}</span></p>
