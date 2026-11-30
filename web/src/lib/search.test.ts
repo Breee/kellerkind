@@ -17,7 +17,7 @@ const code = (id: string, value: string, box_id: string): CodeRow => ({
   ...base, id, code: value, box_id, batch_id: null, retired_at: null, created_at: '',
 })
 const location = (id: string, name: string, parent_id: string | null): LocationRow => ({
-  ...base, id, name, parent_id, kind: 'room', sort: 0,
+  ...base, id, name, parent_id, kind: 'room', sort: 0, plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0,
 })
 
 describe('search normalisation and grouping', () => {

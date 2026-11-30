@@ -25,6 +25,8 @@ import { Route as MoreAccountRouteImport } from './routes/more.account'
 import { Route as MoreLocationsRouteImport } from './routes/more.locations'
 import { Route as MoreSectionsRouteImport } from './routes/more.sections'
 import { Route as MoreUsersRouteImport } from './routes/more.users'
+import { Route as PlanIndexRouteImport } from './routes/plan.index'
+import { Route as PlanIdRouteImport } from './routes/plan.$id'
 import { Route as SetupTokenRouteImport } from './routes/setup.$token'
 import { Route as BoxesIdIndexRouteImport } from './routes/boxes.$id.index'
 import { Route as BoxesIdPrintRouteImport } from './routes/boxes.$id.print'
@@ -109,6 +111,16 @@ const MoreUsersRoute = MoreUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => MoreRoute,
 } as any)
+const PlanIndexRoute = PlanIndexRouteImport.update({
+  id: '/plan/',
+  path: '/plan/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanIdRoute = PlanIdRouteImport.update({
+  id: '/plan/$id',
+  path: '/plan/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupTokenRoute = SetupTokenRouteImport.update({
   id: '/setup/$token',
   path: '/setup/$token',
@@ -140,9 +152,11 @@ export interface FileRoutesByFullPath {
   '/more/locations': typeof MoreLocationsRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
+  '/plan/$id': typeof PlanIdRoute
   '/setup/$token': typeof SetupTokenRoute
   '/boxes/': typeof BoxesIndexRoute
   '/more/': typeof MoreIndexRoute
+  '/plan/': typeof PlanIndexRoute
   '/boxes/$id/print': typeof BoxesIdPrintRoute
   '/boxes/$id/': typeof BoxesIdIndexRoute
 }
@@ -158,9 +172,11 @@ export interface FileRoutesByTo {
   '/more/locations': typeof MoreLocationsRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
+  '/plan/$id': typeof PlanIdRoute
   '/setup/$token': typeof SetupTokenRoute
   '/boxes': typeof BoxesIndexRoute
   '/more': typeof MoreIndexRoute
+  '/plan': typeof PlanIndexRoute
   '/boxes/$id/print': typeof BoxesIdPrintRoute
   '/boxes/$id': typeof BoxesIdIndexRoute
 }
@@ -180,9 +196,11 @@ export interface FileRoutesById {
   '/more/locations': typeof MoreLocationsRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
+  '/plan/$id': typeof PlanIdRoute
   '/setup/$token': typeof SetupTokenRoute
   '/boxes/': typeof BoxesIndexRoute
   '/more/': typeof MoreIndexRoute
+  '/plan/': typeof PlanIndexRoute
   '/boxes/$id/print': typeof BoxesIdPrintRoute
   '/boxes/$id/': typeof BoxesIdIndexRoute
 }
@@ -203,9 +221,11 @@ export interface FileRouteTypes {
     | '/more/locations'
     | '/more/sections'
     | '/more/users'
+    | '/plan/$id'
     | '/setup/$token'
     | '/boxes/'
     | '/more/'
+    | '/plan/'
     | '/boxes/$id/print'
     | '/boxes/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -221,9 +241,11 @@ export interface FileRouteTypes {
     | '/more/locations'
     | '/more/sections'
     | '/more/users'
+    | '/plan/$id'
     | '/setup/$token'
     | '/boxes'
     | '/more'
+    | '/plan'
     | '/boxes/$id/print'
     | '/boxes/$id'
   id:
@@ -242,9 +264,11 @@ export interface FileRouteTypes {
     | '/more/locations'
     | '/more/sections'
     | '/more/users'
+    | '/plan/$id'
     | '/setup/$token'
     | '/boxes/'
     | '/more/'
+    | '/plan/'
     | '/boxes/$id/print'
     | '/boxes/$id/'
   fileRoutesById: FileRoutesById
@@ -259,7 +283,9 @@ export interface RootRouteChildren {
   ScanRoute: typeof ScanRoute
   SearchRoute: typeof SearchRoute
   BCodeRoute: typeof BCodeRoute
+  PlanIdRoute: typeof PlanIdRoute
   SetupTokenRoute: typeof SetupTokenRoute
+  PlanIndexRoute: typeof PlanIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -376,6 +402,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoreUsersRouteImport
       parentRoute: typeof MoreRoute
     }
+    '/plan/': {
+      id: '/plan/'
+      path: '/plan'
+      fullPath: '/plan/'
+      preLoaderRoute: typeof PlanIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan/$id': {
+      id: '/plan/$id'
+      path: '/plan/$id'
+      fullPath: '/plan/$id'
+      preLoaderRoute: typeof PlanIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup/$token': {
       id: '/setup/$token'
       path: '/setup/$token'
@@ -453,7 +493,9 @@ const rootRouteChildren: RootRouteChildren = {
   ScanRoute: ScanRoute,
   SearchRoute: SearchRoute,
   BCodeRoute: BCodeRoute,
+  PlanIdRoute: PlanIdRoute,
   SetupTokenRoute: SetupTokenRoute,
+  PlanIndexRoute: PlanIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

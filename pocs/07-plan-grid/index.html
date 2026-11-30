@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoC 07 plan grid</title>
+<style>
+  body { margin: 0; background: #0B0C0E; color: #fff; font: 13px system-ui; }
+  #grid { position: relative; margin: 16px; aspect-ratio: 1; border: 1px solid #ffffff1f; border-radius: 16px;
+    background-image: linear-gradient(#ffffff0f 1px, transparent 1px), linear-gradient(90deg, #ffffff0f 1px, transparent 1px);
+    background-size: calc(100% / 12) calc(100% / 12); touch-action: none; }
+  .block { position: absolute; box-sizing: border-box; padding: 6px; border-radius: 10px; background: #17191d;
+    border: 1px solid #C8F54A; touch-action: none; user-select: none; overflow: hidden; }
+  .block[aria-pressed=true] { background: #C8F54A; color: #0B0C0E; }
+  .handle { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; border-radius: 10px 0 10px 0; background: #C8F54A66; }
+</style>
+<div id="grid"></div>
+<script>
+const N = 12
+const blocks = JSON.parse(localStorage.getItem('poc.blocks') || 'null') || [
+  { id: 'a', name: 'Regal A', x: 0, y: 0, w: 4, h: 2 },
+  { id: 'b', name: 'Regal B', x: 6, y: 0, w: 2, h: 6 },
+]
+const grid = document.getElementById('grid')
+const fits = (b, all) => b.w >= 1 && b.h >= 1 && b.x >= 0 && b.y >= 0 && b.x + b.w <= N && b.y + b.h <= N &&
+  !all.some((o) => o.id !== b.id && b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h)
+let selected = null
+function render() {
+  grid.replaceChildren(...blocks.map((b) => {
+    const el = document.createElement('div')
+    el.className = 'block'; el.dataset.id = b.id; el.textContent = b.name
+    el.setAttribute('aria-pressed', String(selected === b.id))
+    for (const [k, v] of [['left', b.x], ['top', b.y], ['width', b.w], ['height', b.h]]) el.style[k] = `${v * 100 / N}%`
+    const handle = document.createElement('div'); handle.className = 'handle'; el.append(handle)
+    el.addEventListener('pointerdown', (down) => {
+      const resize = down.target === handle, start = { ...b }, cell = grid.clientWidth / N
+      selected = b.id; el.setPointerCapture(down.pointerId)
+      const move = (e) => {
+        const dx = Math.round((e.clientX - down.clientX) / cell), dy = Math.round((e.clientY - down.clientY) / cell)
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+        const next = resize
+          ? { ...start, w: clamp(start.w + dx, 1, N - start.x), h: clamp(start.h + dy, 1, N - start.y) }
+          : { ...start, x: clamp(start.x + dx, 0, N - start.w), y: clamp(start.y + dy, 0, N - start.h) }
+        if (fits(next, blocks)) { Object.assign(b, next); for (const [k, v] of [['left', b.x], ['top', b.y], ['width', b.w], ['height', b.h]]) el.style[k] = `${v * 100 / N}%` }
+      }
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up)
+        localStorage.setItem('poc.blocks', JSON.stringify(blocks)); render() }
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up)
+    })
+    return el
+  }))
+  window.blocks = blocks
+}
+render()
+</script>

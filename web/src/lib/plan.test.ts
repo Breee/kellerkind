@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { childKind, fits, moved, placeAt, planSpot, resized, withDescendants } from './plan'
+import type { LocationRow } from '@/replica/types'
+
+const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
+  id, parent_id: parent, name: id, kind: 'furniture', sort: 0,
+  plan_x: block[0], plan_y: block[1], plan_w: block[2], plan_h: block[3],
+  updated_at: '', updated_by: '', server_seq: 0, deleted_at: null,
+})
+
+describe('plan', () => {
+  const all = [row('room', null), row('a', 'room', [0, 0, 4, 2]), row('b', 'room', [6, 0, 2, 6]), row('board', 'a'), row('loose', 'room')]
+
+  it('refuses overlap and leaving the grid, ignores the block itself', () => {
+    expect(fits({ x: 5, y: 0, w: 2, h: 2 }, 'a', all)).toBe(false)
+    expect(fits({ x: 11, y: 0, w: 2, h: 1 }, 'a', all)).toBe(false)
+    expect(fits({ x: 1, y: 0, w: 4, h: 2 }, 'a', all)).toBe(true)
+  })
+
+  it('clamps moves and sizes to the grid', () => {
+    expect(moved({ x: 0, y: 4, w: 5, h: 4 }, 0, 9)).toEqual({ x: 0, y: 8, w: 5, h: 4 })
+    expect(moved({ x: 0, y: 0, w: 2, h: 2 }, -3, -3)).toEqual({ x: 0, y: 0, w: 2, h: 2 })
+    expect(resized({ x: 8, y: 8, w: 2, h: 2 }, 9, -9)).toEqual({ x: 8, y: 8, w: 4, h: 1 })
+  })
+
+  it('places 2 × 2, or smaller when there is no room', () => {
+    expect(placeAt(8, 8, 'loose', all)).toEqual({ x: 8, y: 8, w: 2, h: 2 })
+    expect(placeAt(5, 0, 'loose', all)).toEqual({ x: 5, y: 0, w: 1, h: 2 })
+    expect(placeAt(6, 0, 'loose', all)).toBeNull()
+  })
+
+  it('finds the block of a location or of the nearest one above it', () => {
+    expect(planSpot('board', all)).toEqual({ plan: 'room', block: 'a' })
+    expect(planSpot('loose', all)).toBeNull()
+    expect(planSpot(null, all)).toBeNull()
+  })
+
+  it('collects descendants and derives the child kind', () => {
+    expect([...withDescendants('a', all)].sort()).toEqual(['a', 'board'])
+    expect(childKind('site')).toBe('room')
+    expect(childKind('furniture')).toBe('position')
+  })
+})

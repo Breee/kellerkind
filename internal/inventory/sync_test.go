@@ -634,6 +634,23 @@ func TestSmallClockSkewIsNotClamped(t *testing.T) {
 	}
 }
 
+func TestLocationPlanBlockStaysInsideTheGrid(t *testing.T) {
+	th := newHarness(t)
+	id := newID()
+	for i, block := range [][4]int{{11, 0, 2, 1}, {0, 11, 1, 2}, {-1, 0, 1, 1}, {0, 0, 1, 0}, {0, 0, 13, 1}} {
+		out, reason := th.apply(t, mutation(EntityLocation, id, "upsert", stamp(0), map[string]any{
+			"name": "Regal", "plan_x": block[0], "plan_y": block[1], "plan_w": block[2], "plan_h": block[3]}))
+		if out.applied || reason != "invalid" {
+			t.Fatalf("block %d accepted: %+v %q", i, out, reason)
+		}
+	}
+	out, reason := th.apply(t, mutation(EntityLocation, id, "upsert", stamp(0), map[string]any{
+		"name": "Regal", "plan_x": 8, "plan_y": 10, "plan_w": 4, "plan_h": 2}))
+	if !out.applied || reason != "" {
+		t.Fatalf("block at the edge rejected: %+v %q", out, reason)
+	}
+}
+
 func TestLocationParentMustBeLive(t *testing.T) {
 	th := newHarness(t)
 	parent := newID()

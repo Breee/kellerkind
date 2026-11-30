@@ -60,6 +60,8 @@ Tree.
 | `name` | 1–40, unique among siblings |
 | `kind` | `site` \| `room` \| `furniture` \| `position` |
 | `sort` | integer |
+| `plan_x`, `plan_y` | integers 0–11: column and row of the block on the plan of the parent (F19) |
+| `plan_w`, `plan_h` | integers 0–12. `plan_w` 0 = not on the plan, then all four are 0. Else `plan_x + plan_w ≤ 12` and `plan_y + plan_h ≤ 12` |
 
 Max depth 4. Path is computed, not stored (`Keller / Shelf 2 / Left`).
 

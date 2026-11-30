@@ -25,7 +25,7 @@ Captured from the running app with demo data (`cd web && npm run screenshots`).
 
 | Print |
 |---|
-| ![Print labels](docs/screenshots/phone-print.png) |
+| ![Print labels](docs/screenshots/phone-print.png) | ![Plan](docs/screenshots/phone-plan.png) |
 
 Desktop:
 
@@ -35,6 +35,7 @@ Desktop:
 ![Scan](docs/screenshots/desktop-scan.png)
 ![Expiry](docs/screenshots/desktop-expiry.png)
 ![Search](docs/screenshots/desktop-search.png)
+![Plan](docs/screenshots/desktop-plan.png)
 ![More](docs/screenshots/desktop-more.png)
 ![Print labels](docs/screenshots/desktop-print.png)
 

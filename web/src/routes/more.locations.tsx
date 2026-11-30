@@ -47,9 +47,11 @@ function LocationsScreen() {
       { id: editing ?? '', name, parent_id: parentId ?? null, kind }, locations, boxes,
     )
     if (problem) { setError(t(problem)); return }
+    const before = locations.find((row) => row.id === editing)
+    const offPlan = before && before.parent_id !== (parentId ?? null) ? { plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 } : {}
     const message = await runWrite(() => writeEntity('location', {
-      name: name.trim(), parent_id: parentId ?? null, kind,
-      sort: editing ? (locations.find((row) => row.id === editing)?.sort ?? 0) : childrenOf(parentId ?? null).length,
+      name: name.trim(), parent_id: parentId ?? null, kind, ...offPlan,
+      sort: before ? before.sort : childrenOf(parentId ?? null).length,
     }, editing ?? undefined))
     if (message) { setError(message); return }
     setParentId(undefined)

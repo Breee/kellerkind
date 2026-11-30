@@ -10,5 +10,6 @@ AGENTS.md: research, then PoC in `pocs/NN-name/`, then build. Each PoC has a run
 | `pocs/04-photo-ingest/` | F13 | Capture, downscale to JPEG 1600 px, strip EXIF, store IndexedDB + PUT to Go, GET back. |
 | `pocs/05-webauthn-setup/` | F02, F03 | Setup-link passkey create + discoverable login on HTTPS/localhost, Go WebAuthn, SQLite. |
 | `pocs/06-off-lookup/` | F14 | Open Food Facts lookup for one EAN; timeout; cache; no HTML injection. |
+| `pocs/07-plan-grid/` | F19 | Blocks on a CSS grid: touch drag and corner resize snap to cells, no overlap, no library. |
 
 Pass criterion: README shows commands + decisive output or a screenshot path, and names the library versions. Then an ADR if more than one library was in play.

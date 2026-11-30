@@ -27,6 +27,10 @@ export interface LocationRow extends CommonRow {
   name: string
   kind: LocationKind
   sort: number
+  plan_x: number
+  plan_y: number
+  plan_w: number
+  plan_h: number
 }
 
 export interface CodeRow extends CommonRow {

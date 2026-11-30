@@ -1,0 +1,6 @@
+touch drag snaps to cells: ok
+corner resize snaps to cells: ok
+overlap refused: ok
+grid edge clamps: ok
+state survives reload: ok
+POC 07: ALL CHECKS PASSED

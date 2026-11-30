@@ -85,6 +85,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [F16-print.md](features/F16-print.md) | 4 | Print sheets of labels |
 | [F17-sync-ui.md](features/F17-sync-ui.md) | 3 | Offline banner, pending queue, conflicts |
 | [F18-deploy.md](features/F18-deploy.md) | 5 | Binary, Docker, Helm, config |
+| [F19-plan.md](features/F19-plan.md) | 5 | Plan of a room from above and of a shelf from the front, as a grid of blocks |
 | [F20-item-types.md](features/F20-item-types.md) | 4 | Item types, add sheet that fills a box in one go, remembered barcodes |
 
 ## Decisions already taken
@@ -107,6 +108,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0014](../adr/0014-csp-wasm-unsafe-eval.md) | CSP allows WebAssembly compilation for the scanner |
 | [0015](../adr/0015-memorable-codes.md) | Codes are word slugs or chosen by the user |
 | [0016](../adr/0016-item-types.md) | Item type lives on the section; barcodes are remembered from the household's own items |
+| [0017](../adr/0017-plan-is-a-grid-of-blocks.md) | The plan is a grid of blocks stored on the location |
 
 ## Open decisions
 

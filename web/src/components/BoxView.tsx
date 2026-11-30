@@ -5,6 +5,7 @@ import { useLocale, useT, type MessageKey } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
 import { locationPath } from '@/lib/paths'
+import { planSpot } from '@/lib/plan'
 import { recordRecentBox } from '@/lib/search'
 import { runWrite } from '@/lib/writes'
 import { takeUnusedCode, writeBatch, writeEntity, deleteEntity, restoreBox } from '@/replica/db'
@@ -125,6 +126,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
 
   const section = sections.find((row) => row.id === box.section_id)
   const path = locationPath(box.location_id, locations)
+  const spot = planSpot(box.location_id, locations)
   const boxItems = items.filter((item) => item.box_id === id).sort((a, b) => a.sort - b.sort)
   const labelCode = boxCode(codes, id)
   const currentCode = code ?? labelCode
@@ -272,7 +274,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         )}
       </div>
       {path.length > 0 && (
-        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="text-primary" />{path.join(' / ')}</p>
+        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="shrink-0 text-primary" />{path.join(' / ')}
+          {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="ml-1 shrink-0 font-semibold text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
       )}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
       {box.deleted_at && Date.now() - Date.parse(box.deleted_at) < 90 * 86_400_000 && (

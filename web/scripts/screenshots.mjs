@@ -81,6 +81,12 @@ try {
     await page.getByTestId('scan-start').waitFor()
     await shot('scan')
 
+    await page.goto(`${base}/plan`)
+    await page.getByTestId('plan-link').filter({ hasText: 'Keller' }).click()
+    await page.getByTestId('plan-block').filter({ hasText: 'Regal A' }).click()
+    await page.getByTestId('plan-box').first().waitFor()
+    await shot('plan')
+
     await page.goto(`${base}/more`)
     await page.getByRole('link', { name: 'Abschnitte' }).waitFor()
     if (kind === 'desktop') await shot('more')

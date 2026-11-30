@@ -193,3 +193,6 @@ func (f fieldMap) boolValue(name string) (bool, error) {
 }
 
 var validItemTypes = map[string]bool{"pantry": true, "freezer": true, "clothes": true, "things": true, "supplies": true}
+
+// PlanSize is the number of columns and rows of a plan grid (F19-03).
+const PlanSize = 12

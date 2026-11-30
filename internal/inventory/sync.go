@@ -387,7 +387,14 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if err := uniqueName(ctx, tx, EntityLocation, "name", name, parent, id); err != nil {
 			return nil, err
 		}
-		fields = map[string]any{"name": name, "parent_id": nullable(parent), "kind": kind, "sort": intVal("sort")}
+		x, y, w, h := intVal("plan_x"), intVal("plan_y"), intVal("plan_w"), intVal("plan_h")
+		if w == 0 {
+			x, y, h = 0, 0, 0
+		} else if x < 0 || y < 0 || w < 1 || h < 1 || x+w > PlanSize || y+h > PlanSize {
+			return nil, invalid("The plan block is outside the grid.")
+		}
+		fields = map[string]any{"name": name, "parent_id": nullable(parent), "kind": kind, "sort": intVal("sort"),
+			"plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h}
 
 	case EntityCode:
 		code := strings.ToUpper(strings.TrimSpace(str("code")))

@@ -71,13 +71,18 @@ function put(entity, payload) {
 
 const tools = put('section', { name: 'Werkzeug', icon: 'wrench', color: '#f59e0b', sort: 10 })
 
+const at = (plan_x, plan_y, plan_w, plan_h) => ({ plan_x, plan_y, plan_w, plan_h })
 const house = put('location', { name: 'Haus', kind: 'site', sort: 0 })
-const cellar = put('location', { name: 'Keller', kind: 'room', parent_id: house, sort: 0 })
-const shelfA = put('location', { name: 'Regal A', kind: 'furniture', parent_id: cellar, sort: 0 })
-const shelfATop = put('location', { name: 'Fach oben', kind: 'position', parent_id: shelfA, sort: 0 })
-const shelfABottom = put('location', { name: 'Fach unten', kind: 'position', parent_id: shelfA, sort: 1 })
-const shelfB = put('location', { name: 'Regal B', kind: 'furniture', parent_id: cellar, sort: 1 })
-const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1 })
+const cellar = put('location', { name: 'Keller', kind: 'room', parent_id: house, sort: 0, ...at(0, 6, 8, 6) })
+const shelfA = put('location', { name: 'Regal A', kind: 'furniture', parent_id: cellar, sort: 0, ...at(0, 0, 2, 7) })
+const shelfATop = put('location', { name: 'Fach oben', kind: 'position', parent_id: shelfA, sort: 0, ...at(0, 0, 12, 4) })
+const shelfABottom = put('location', { name: 'Fach unten', kind: 'position', parent_id: shelfA, sort: 1, ...at(0, 8, 12, 4) })
+put('location', { name: 'Fach Mitte', kind: 'position', parent_id: shelfA, sort: 2, ...at(0, 4, 12, 4) })
+const shelfB = put('location', { name: 'Regal B', kind: 'furniture', parent_id: cellar, sort: 1, ...at(3, 0, 6, 2) })
+const chest = put('location', { name: 'Tiefkühltruhe', kind: 'furniture', parent_id: cellar, sort: 2, ...at(8, 9, 4, 3) })
+put('location', { name: 'Werkbank', kind: 'furniture', parent_id: cellar, sort: 3, ...at(10, 0, 2, 6) })
+put('location', { name: 'Weinregal', kind: 'furniture', parent_id: cellar, sort: 4, ...at(0, 9, 4, 3) })
+const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1, ...at(0, 0, 12, 4) })
 const garage = put('location', { name: 'Garage', kind: 'site', sort: 1 })
 
 const freezer = rows.find((row) => row.entity === 'section' && !row.deleted_at && row.item_type === 'freezer')?.id
@@ -113,7 +118,7 @@ const boxes = [
     ],
   },
   {
-    code: 'FROST-FACH-104', name: 'Truhe, Korb links', icon: 'snowflake', section: freezer, location: cellar,
+    code: 'FROST-FACH-104', name: 'Truhe, Korb links', icon: 'snowflake', section: freezer, location: chest,
     items: [
       { name: 'Hackfleisch', quantity: 3, unit: 'pack', kind: 'meat', frozen_on: day(-100), expiry: day(20) },
       { name: 'Lachsfilet', quantity: 4, kind: 'fish', frozen_on: day(-30), expiry: day(60) },
