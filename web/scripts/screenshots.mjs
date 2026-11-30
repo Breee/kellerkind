@@ -14,6 +14,7 @@ const port = process.env.SHOTS_PORT ?? '8097'
 const base = `http://localhost:${port}`
 const password = 'screenshots-12345'
 
+execFileSync('npm', ['run', 'build'], { cwd: join(root, 'web'), stdio: 'ignore' })
 const server = spawn('go', ['run', './cmd/kellerkind', 'serve'], {
   cwd: root,
   env: {
@@ -76,14 +77,16 @@ try {
     await page.getByTestId('search-result').first().waitFor()
     await shot('search')
 
-    if (kind === 'phone') {
-      await page.goto(`${base}/scan`)
-      await shot('scan')
-    } else {
-      await page.goto(`${base}/print`)
-      await page.getByTestId('print-label').first().waitFor()
-      await shot('print')
-    }
+    await page.goto(`${base}/scan`)
+    await page.getByTestId('scan-start').waitFor()
+    await shot('scan')
+
+    await page.goto(`${base}/print`)
+    await page.getByTestId('print-source-boxes').click()
+    await page.getByTestId('print-select-all').click()
+    await page.getByTestId('print-label').first().waitFor()
+    await page.getByTestId('print-sheet').scrollIntoViewIfNeeded()
+    await shot('print')
     await context.close()
   }
   await browser.close()

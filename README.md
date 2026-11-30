@@ -22,8 +22,18 @@ Captured from the running app with demo data (`cd web && npm run screenshots`).
 |---|---|---|
 | ![Scan](docs/screenshots/phone-scan.png) | ![Expiry](docs/screenshots/phone-expiry.png) | ![Search](docs/screenshots/phone-search.png) |
 
-![Boxes on a desktop](docs/screenshots/desktop-boxes.png)
-![Box page on a desktop](docs/screenshots/desktop-box.png)
+| Print |
+|---|
+| ![Print labels](docs/screenshots/phone-print.png) |
+
+Desktop:
+
+![Boxes](docs/screenshots/desktop-boxes.png)
+![Box](docs/screenshots/desktop-box.png)
+![Add items](docs/screenshots/desktop-add.png)
+![Scan](docs/screenshots/desktop-scan.png)
+![Expiry](docs/screenshots/desktop-expiry.png)
+![Search](docs/screenshots/desktop-search.png)
 ![Print labels](docs/screenshots/desktop-print.png)
 
 ## Run locally

@@ -171,9 +171,11 @@ export function Scanner({
       <div className={`relative flex ${compact ? 'h-[220px]' : 'h-[340px]'} w-full flex-col items-center justify-center overflow-hidden rounded-[26px] border border-white/[.08] bg-[radial-gradient(ellipse_at_50%_48%,#282b2c_0%,#191b1f_42%,#111215_100%)]`}>
         <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover opacity-90" data-testid="camera" />
         <div className={`relative ${compact ? 'h-[90px] w-[250px]' : 'h-[190px] w-[230px]'} rounded-[28px] border-2 border-primary shadow-[0_0_48px_rgba(200,245,74,.09)]`} />
-        <p className={`relative ${compact ? 'mt-3' : 'mt-6'} rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground`}>
-          {status === 'idle' ? t('scan.idle') : status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t(mode === 'barcode' ? 'barcode.hint' : 'scan.hint')}
-        </p>
+        {status !== 'idle' && (
+          <p className={`relative ${compact ? 'mt-3' : 'mt-6'} rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground`}>
+            {status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t(mode === 'barcode' ? 'barcode.hint' : 'scan.hint')}
+          </p>
+        )}
         {!enabled && status !== 'denied' && (
           <button data-testid="scan-start" onClick={() => setEnabled(true)}
             className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
