@@ -13,6 +13,7 @@ import { initReplica, replicaExists } from '@/replica/db'
 import { ensureSyncLoop } from '@/replica/hooks'
 import { checkUserSwitch } from '@/replica/sync'
 import { SyncBanners } from '@/components/SyncBanners'
+import { useAutoNames } from '@/lib/autoname'
 import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav, LeftRail } from '@/components/layout/Nav'
 import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
@@ -77,8 +78,14 @@ function RootLayout() {
       </div>
       <UpdatePrompt />
       <SyncBanners />
+      <AutoNames />
     </div>
   )
+}
+
+function AutoNames() {
+  useAutoNames()
+  return null
 }
 
 function NotFound() {

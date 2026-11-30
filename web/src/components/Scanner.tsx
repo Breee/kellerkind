@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Camera, Flashlight, Keyboard } from 'lucide-react'
+import { Camera, Flashlight, Keyboard, ImageUp } from 'lucide-react'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import { useT } from '@/lib/i18n'
 import { addScan } from '@/replica/db'
@@ -34,8 +34,8 @@ export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): strin
 }
 
 export function Scanner({
-  onDetected, mode = 'qr', autoStart = false,
-}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean }) {
+  onDetected, mode = 'qr', autoStart = false, compact = false,
+}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
@@ -48,6 +48,7 @@ export function Scanner({
   const [manual, setManual] = useState('')
   const [torch, setTorch] = useState(false)
   const [hasTorch, setHasTorch] = useState(false)
+  const [fileError, setFileError] = useState(false)
 
   useEffect(() => {
     if (!enabled) return
@@ -56,7 +57,7 @@ export function Scanner({
     const stop = () => { setEnabled(false); setStatus('idle'); setTorch(false); setHasTorch(false) }
     // The camera costs battery: it stops after a minute without a code
     // and when the app goes to the background.
-    const idle = setTimeout(stop, 60_000)
+    let idle = setTimeout(stop, 60_000)
     const onHide = () => { if (document.hidden) stop() }
     document.addEventListener('visibilitychange', onHide)
     let stream: MediaStream | undefined
@@ -95,7 +96,9 @@ export function Scanner({
               if (code && (code !== last.current || now - lastAt.current > 3000)) {
                 last.current = code
                 lastAt.current = now
-                void addScan(code)
+                clearTimeout(idle)
+                idle = setTimeout(stop, 60_000)
+                if (mode === 'qr') void addScan(code)
                 detected.current(code)
               } else if (code) lastAt.current = now
             }
@@ -131,8 +134,28 @@ export function Scanner({
     event.preventDefault()
     const code = parsePayload(manual, mode)
     if (!code) { setStatus('error'); return }
-    void addScan(code)
+    if (mode === 'qr') void addScan(code)
     onDetected(code)
+  }
+
+  // F10-08: a picture of the code works where the camera does not.
+  async function readFile(file: File | undefined) {
+    if (!file) return
+    try {
+      await wasmReady
+      const hits = await readBarcodes(file, {
+        formats: mode === 'barcode' ? ['EAN13', 'EAN8', 'UPCA'] : ['QRCode'],
+        tryHarder: true, tryDenoise: true, maxNumberOfSymbols: 1,
+      })
+      const code = hits.length > 0 ? parsePayload(hits[0].text, mode) : null
+      if (!code) { setEnabled(false); setFileError(true); return }
+      setFileError(false)
+      if (mode === 'qr') void addScan(code)
+      onDetected(code)
+    } catch {
+      setEnabled(false)
+      setFileError(true)
+    }
   }
 
   const codes = useReplicaList<CodeRow>('code', false)
@@ -145,11 +168,11 @@ export function Scanner({
 
   return (
     <div>
-      <div className="relative flex h-[340px] w-full flex-col items-center justify-center overflow-hidden rounded-[26px] border border-white/[.08] bg-[radial-gradient(ellipse_at_50%_48%,#282b2c_0%,#191b1f_42%,#111215_100%)]">
+      <div className={`relative flex ${compact ? 'h-[220px]' : 'h-[340px]'} w-full flex-col items-center justify-center overflow-hidden rounded-[26px] border border-white/[.08] bg-[radial-gradient(ellipse_at_50%_48%,#282b2c_0%,#191b1f_42%,#111215_100%)]`}>
         <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover opacity-90" data-testid="camera" />
-        <div className="relative h-[190px] w-[230px] rounded-[28px] border-2 border-primary shadow-[0_0_48px_rgba(200,245,74,.09)]" />
-        <p className="relative mt-6 rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground">
-          {status === 'idle' ? t('scan.idle') : status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t('scan.hint')}
+        <div className={`relative ${compact ? 'h-[90px] w-[250px]' : 'h-[190px] w-[230px]'} rounded-[28px] border-2 border-primary shadow-[0_0_48px_rgba(200,245,74,.09)]`} />
+        <p className={`relative ${compact ? 'mt-3' : 'mt-6'} rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground`}>
+          {status === 'idle' ? t('scan.idle') : status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t(mode === 'barcode' ? 'barcode.hint' : 'scan.hint')}
         </p>
         {!enabled && status !== 'denied' && (
           <button data-testid="scan-start" onClick={() => setEnabled(true)}
@@ -176,13 +199,19 @@ export function Scanner({
           </form>
         </Card>
       )}
-      {status !== 'denied' && (
+      <label className="mt-4 flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+        <ImageUp size={15} /> {t('scan.upload')}
+        <input type="file" accept="image/*" className="sr-only" data-testid="scan-file"
+          onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = '' }} />
+      </label>
+      {fileError && <p data-testid="scan-file-error" className="mt-2 text-[11px] text-destructive">{t('scan.uploadNone')}</p>}
+      {status !== 'denied' && mode === 'qr' && (
         <button onClick={() => { setEnabled(false); setStatus('denied') }} className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
           <Keyboard size={15} /> {t('scan.manual')}
         </button>
       )}
 
-      {scans.length > 0 && (
+      {mode === 'qr' && scans.length > 0 && (
         <div className="mt-6">
           <p className="eyebrow mb-3">{t('scan.last')}</p>
           <div className="flex gap-3 overflow-x-auto pb-1">

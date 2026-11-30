@@ -254,6 +254,8 @@ test('5. admin creates a user, shows a setup link and edits the household', asyn
   aliceSetupURL = await setupInput.inputValue()
   expect(aliceSetupURL).toMatch(/\/setup\/[\w-]+$/)
   console.log(`CREATED_SETUP_URL=${aliceSetupURL}`)
+  await expect(page.getByTestId('user-sheet')).toHaveCount(0)
+  await page.getByTestId('link-sheet').getByRole('button', { name: 'Schließen' }).click()
 
   const users = await page.request.get(`${BASE}/api/users`).then((r) => r.json())
   const alice = (users.users as { username: string; active: boolean }[]).find((u) => u.username === 'alice')

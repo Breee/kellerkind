@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Trash2 } from 'lucide-react'
 import { useLocale, useT } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
@@ -12,6 +12,7 @@ import { useReplicaList, useReplicaRow } from '@/replica/hooks'
 import { generateCode, validateItem } from '@/replica/validation'
 import type { BoxRow, CodeRow, ItemRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
 import { saveEntityPhoto, usePhotoUrl, type StoredPhoto } from '@/lib/photos'
+import { namePending } from '@/lib/autoname'
 import { LookupError, lookupBarcode, validBarcode } from '@/lib/lookup'
 import { PhotoField } from '@/components/PhotoField'
 import { Scanner } from '@/components/Scanner'
@@ -92,6 +93,11 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [itemPhotoSha, setItemPhotoSha] = useState<string | null>(null)
   const [itemPhotoRemoved, setItemPhotoRemoved] = useState<string | undefined>()
   const [barcodeScan, setBarcodeScan] = useState(false)
+  const [scanFirst, setScanFirst] = useState(false)
+  const [autoName, setAutoName] = useState(() => localStorage.getItem('kk.autoName') !== '0')
+  const [scanMode, setScanMode] = useState(false)
+  const [scanLog, setScanLog] = useState<string[]>([])
+  const [deleteItem, setDeleteItem] = useState<ItemRow | null>(null)
   const [barcodeHint, setBarcodeHint] = useState('')
   const [pendingProduct, setPendingProduct] = useState<{ product_name: string } | null>(null)
   const [error, setError] = useState('')
@@ -125,6 +131,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setItemPhotoSha(item?.photo_id ?? null)
     setItemPhotoRemoved(undefined)
     setBarcodeScan(false)
+    setScanFirst(!item)
     setBarcodeHint('')
     setPendingProduct(null)
     setError('')
@@ -155,9 +162,10 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
 
   async function saveItem(event: FormEvent) {
     event.preventDefault()
+    const auto = autoName && !name.trim() && validBarcode(barcode)
     const payload = {
-      box_id: id, name: name.trim(), quantity: Number(quantity) || 0, unit,
-      expiry: expiry || null, barcode: barcode || null, product_name: null, notes,
+      box_id: id, name: auto ? barcode.trim() : name.trim(), quantity: Number(quantity) || 0, unit,
+      expiry: expiry || null, barcode: barcode.trim() || null, product_name: null, notes,
       photo_id: itemPhoto?.id ?? (itemPhotoRemoved ? null : itemPhotoSha),
       sort: itemId ? (items.find((item) => item.id === itemId)?.sort ?? boxItems.length) : boxItems.length,
     }
@@ -180,6 +188,19 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setBarcodeHint('')
     setPendingProduct(null)
     setBarcodeScan(false)
+  }
+
+  // F14-10: one scan, one item; the same barcode again raises the quantity.
+  async function scanItem(code: string) {
+    const existing = boxItems.find((item) => item.barcode === code)
+    const message = await runWrite(() => existing
+      ? writeEntity('item', { quantity: existing.quantity + 1 }, existing.id)
+      : writeEntity('item', {
+        box_id: id, name: code, quantity: 1, unit: 'pcs', expiry: null, barcode: code,
+        product_name: null, notes: '', photo_id: null, sort: boxItems.length,
+      }))
+    if (message) { setError(message); return }
+    setScanLog((log) => [code, ...log.filter((entry) => entry !== code)])
   }
 
   async function step(item: ItemRow, delta: number) {
@@ -250,7 +271,11 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       <div className="order-3 lg:col-start-1 lg:row-start-2">
       <div className="mt-7 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
-        <Button onClick={() => startItem()}><Plus size={16} />{t('items.add')}</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" data-testid="scan-mode-open" aria-label={t('items.scanMode')}
+            onClick={() => { setScanLog([]); setError(''); setScanMode(true) }}><ScanLine size={16} /><span className="hidden sm:inline">{t('items.scanMode')}</span></Button>
+          <Button onClick={() => startItem()}><Plus size={16} />{t('items.add')}</Button>
+        </div>
       </div>
       <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
         {boxItems.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('items.empty')}</p>}
@@ -266,7 +291,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                       <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
                         className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
                     )}
-                    <span className="truncate text-[13px] font-semibold">{item.name}</span>
+                    <span className="truncate text-[13px] font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
                   </span>
                   {item.expiry && (
                     <span className={`code mt-1 block text-[10px] ${level === 'expired' ? 'text-destructive' : level === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
@@ -278,6 +303,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={15} /></button>
               <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
               <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={15} /></button>
+              <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button>
             </div>
           )
         })}
@@ -333,10 +359,54 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         </Sheet>
       )}
 
+      {scanMode && (
+        <Sheet title={t('items.scanMode')} onClose={() => setScanMode(false)} testId="scan-mode">
+          <Scanner mode="barcode" autoStart compact onDetected={(code) => void scanItem(code)} />
+          <p className="mt-3 text-[11px] text-muted-foreground">{t('items.scanModeHint')}</p>
+          <FormError>{error}</FormError>
+          <div className="mt-3 divide-y divide-white/[.06]" data-testid="scan-log">
+            {scanLog.map((code) => {
+              const item = boxItems.find((row) => row.barcode === code)
+              if (!item) return null
+              return (
+                <div key={code} className="flex items-center gap-3 py-2.5 text-[13px]">
+                  <span className="min-w-0 flex-1 truncate font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
+                  <span className="code text-[10px] text-muted-foreground">{code}</span>
+                  <span className="code text-primary">{item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB')}</span>
+                </div>
+              )
+            })}
+          </div>
+          <Button className="mt-4 w-full" onClick={() => setScanMode(false)}>{t('items.scanModeDone')}</Button>
+        </Sheet>
+      )}
+
+      {deleteItem && (
+        <Sheet title={t('items.deleteConfirm')} onClose={() => setDeleteItem(null)} testId="item-delete">
+          <p className="text-[13px] font-semibold">{namePending(deleteItem) ? deleteItem.barcode : deleteItem.name}</p>
+          <div className="mt-4 flex gap-2">
+            <Button className="flex-1 bg-destructive text-white hover:bg-destructive/90" data-testid="item-delete-confirm"
+              onClick={() => { void runWrite(() => deleteEntity('item', deleteItem.id)); setDeleteItem(null) }}>{t('items.delete')}</Button>
+            <Button variant="outline" onClick={() => setDeleteItem(null)}>{t('items.cancel')}</Button>
+          </div>
+        </Sheet>
+      )}
+
       {formOpen && (
         <Sheet title={itemId ? t('items.edit') : t('items.add')} onClose={() => setFormOpen(false)} testId="item-sheet">
           <form onSubmit={(event) => void saveItem(event)}>
-            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!itemId} /></Field>
+            {scanFirst && (
+              <div className="mb-4" data-testid="item-scanner">
+                <Scanner mode="barcode" autoStart compact onDetected={(code) => { setScanFirst(false); void runLookup(code) }} />
+              </div>
+            )}
+            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
+              placeholder={autoName ? t('items.autoNamePlaceholder') : undefined} /></Field>
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+              <input type="checkbox" data-testid="auto-name" checked={autoName} className="size-4 accent-[var(--primary)]"
+                onChange={(e) => { setAutoName(e.target.checked); localStorage.setItem('kk.autoName', e.target.checked ? '1' : '0') }} />
+              {t('items.autoName')}
+            </label>
             <div className="mt-4 flex gap-2">
               <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
               <div className="flex-1">
@@ -359,11 +429,11 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
             </div>
             <div className="mt-3 grid gap-2">
               <Button type="button" variant="outline" className="flex-1" data-testid="barcode-scan-toggle"
-                onClick={() => setBarcodeScan(true)}><ScanBarcode size={15} />{t('barcode.scan')}</Button>
+                onClick={() => { setScanFirst(false); setBarcodeScan(true) }}><ScanBarcode size={15} />{t('barcode.scan')}</Button>
               <Button type="button" variant="outline" className="flex-1" data-testid="barcode-lookup"
                 onClick={() => void runLookup(barcode)}>{t('barcode.lookup')}</Button>
             </div>
-            {barcodeHint && <p data-testid="barcode-hint" className="mt-2 text-[11px] text-muted-foreground">{barcodeHint}</p>}
+            <p data-testid="barcode-hint" className="mt-2 min-h-8 text-[11px] text-muted-foreground">{barcodeHint}</p>
             {pendingProduct && (
               <div className="mt-3 rounded-2xl border border-white/[.1] p-4 text-[12px]" data-testid="barcode-confirm">
                 <p>{t('barcode.overwrite')} <span className="font-semibold">{pendingProduct.product_name}</span></p>

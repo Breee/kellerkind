@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, KeyRound, Plus, ShieldOff, Trash2, X } from 'lucide-react'
+import { Copy, KeyRound, Plus, ShieldOff, Trash2 } from 'lucide-react'
 import { api, errorMessage } from '@/lib/api'
 import { meQuery, requireAdmin } from '@/lib/auth'
 import { copyText } from '@/lib/clipboard'
@@ -15,6 +15,7 @@ import { Card, CardText, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Sheet } from '@/components/Sheet'
 
 export const Route = createFileRoute('/more/users')({
   beforeLoad: ({ context }) => requireAdmin(context.queryClient),
@@ -33,6 +34,7 @@ function UsersScreen() {
   const [creating, setCreating] = useState(false)
   const [link, setLink] = useState<{ user: string; url: string } | null>(null)
   const [notice, setNotice] = useState('')
+  const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
@@ -65,7 +67,7 @@ function UsersScreen() {
   const newLink = useMutation({
     mutationFn: (user: User) =>
       api.post<{ setup_url: string }>(`/users/${user.id}/setup-link`, {}).then((r) => ({ user: user.username, url: r.setup_url })),
-    onSuccess: setLink,
+    onSuccess: (value) => { setCopied(false); setLink(value) },
     onError: (cause) => setError(errorMessage(cause)),
   })
 
@@ -74,6 +76,7 @@ function UsersScreen() {
       api.post<{ id: string; setup_url: string }>('/users', value),
     onSuccess: (result, value) => {
       setCreating(false)
+      setCopied(false)
       setLink({ user: value.username, url: result.setup_url })
       refresh()
     },
@@ -106,7 +109,7 @@ function UsersScreen() {
             <span className="text-primary">.</span>
           </h1>
         </div>
-        <Button size="default" className="shrink-0" disabled={!online} onClick={() => setCreating(true)}>
+        <Button size="default" className="shrink-0" disabled={!online} onClick={() => { setError(''); createForm.reset(); setCreating(true) }}>
           <Plus size={16} />
           {t('users.create')}
         </Button>
@@ -114,7 +117,7 @@ function UsersScreen() {
 
       {!online && <p role="status" className="card mb-4 p-4 text-[12px] text-warning">{t('account.offline')}</p>}
       {notice && <p role="status" className="card mb-4 p-4 text-[12px]">{notice}</p>}
-      {error && <p role="alert" className="card mb-4 border-destructive/30 p-4 text-[12px] text-destructive">{error}</p>}
+      {error && !creating && <p role="alert" className="card mb-4 border-destructive/30 p-4 text-[12px] text-destructive">{error}</p>}
 
       <Card className="mb-4 divide-y divide-white/[.06] overflow-hidden">
         {users.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('users.list.empty')}</p>}
@@ -198,9 +201,9 @@ function UsersScreen() {
       </Card>
 
       {creating && (
-        <Card className="mb-4 p-4">
-          <CardTitle>{t('users.create.title')}</CardTitle>
-          <CardText className="mt-1">{t('users.create.hint')}</CardText>
+        <Sheet title={t('users.create.title')} onClose={() => setCreating(false)} testId="user-sheet">
+          <CardText>{t('users.create.hint')}</CardText>
+          {error && <p role="alert" className="mt-3 text-[12px] text-destructive">{error}</p>}
           <form
             className="mt-4 flex flex-col gap-3"
             onSubmit={(event) => {
@@ -212,7 +215,7 @@ function UsersScreen() {
               {(field) => (
                 <div className="space-y-1.5">
                   <Label htmlFor={field.name}>{t('users.username')}</Label>
-                  <Input id={field.name} value={field.state.value} autoComplete="off" maxLength={32} required onChange={(e) => field.handleChange(e.target.value)} />
+                  <Input id={field.name} value={field.state.value} autoComplete="off" maxLength={32} required autoFocus onChange={(e) => field.handleChange(e.target.value)} />
                 </div>
               )}
             </createForm.Field>
@@ -242,23 +245,15 @@ function UsersScreen() {
             </createForm.Field>
             <div className="flex gap-2">
               <Button type="submit" className="flex-1" disabled={!online || create.isPending}>{t('users.create.submit')}</Button>
-              <Button type="button" variant="outline" onClick={() => setCreating(false)}><X size={15} /></Button>
+              <Button type="button" variant="outline" onClick={() => setCreating(false)}>{t('items.cancel')}</Button>
             </div>
           </form>
-        </Card>
+        </Sheet>
       )}
 
       {link && (
-        <Card className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <CardTitle>{t('users.link.title', { name: link.user })}</CardTitle>
-              <CardText className="mt-1">{t('users.link.hint')}</CardText>
-            </div>
-            <Button variant="ghost" size="icon" aria-label={t('users.link.copy')} onClick={() => setLink(null)}>
-              <X size={16} />
-            </Button>
-          </div>
+        <Sheet title={t('users.link.title', { name: link.user })} onClose={() => setLink(null)} testId="link-sheet">
+          <CardText>{t('users.link.hint')}</CardText>
           <div className="mt-3 flex gap-2">
             <Input readOnly value={link.url} aria-label={t('users.link.title', { name: link.user })} onFocus={(event) => event.target.select()} />
             <Button
@@ -266,12 +261,13 @@ function UsersScreen() {
               size="icon"
               className="shrink-0"
               aria-label={t('users.link.copy')}
-              onClick={() => void copyText(link.url).then((ok) => ok && setNotice(t('users.link.copied')))}
+              onClick={() => void copyText(link.url).then((ok) => { if (ok) setCopied(true) })}
             >
               <Copy size={16} />
             </Button>
           </div>
-        </Card>
+          {copied && <p role="status" className="mt-2 text-[12px] text-primary">{t('users.link.copied')}</p>}
+        </Sheet>
       )}
     </section>
   )

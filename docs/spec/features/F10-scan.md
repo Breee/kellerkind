@@ -12,6 +12,7 @@ Phase: 3. Depends: F09. PoC: `02-qr-camera`. Home route.
 - F10-06 Last 3 scans as a strip (replica ids).
 - F10-07 Torch button if `ImageCapture` / torch constraint exists; hide if not.
 - F10-08 Does not upload frames. Decode on device.
+- F10-09 "Upload a picture of the code": an image file is decoded on the device the same way (QR on `/scan`, EAN in the item scanner). No code in the picture → message, nothing else happens. Barcode scans are not added to the last-scans strip.
 
 ## Offline
 

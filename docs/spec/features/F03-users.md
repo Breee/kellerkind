@@ -18,6 +18,7 @@ Admins create household members. Each gets a one-time setup link (7 days) to set
 - F03-08 Reset TOTP for a user (admin).
 - F03-09 CLI `kellerkind user create` and `user setup-link` print the URL to stdout.
 - F03-10 Empty DB + `BOOTSTRAP_ADMIN` creates that admin and logs the URL once.
+- F03-11 "Neuer Benutzer" opens a modal sheet. The setup link (new user or new link) is shown in a modal sheet with a copy button.
 
 ## Offline
 
