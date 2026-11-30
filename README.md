@@ -4,7 +4,7 @@ Offline-first storage and pantry tracker. Put a QR code on a box, scan it, see w
 
 One household, several people. Works in a cellar with no internet and syncs later.
 
-Status: specification. Do not build features until the matching PoC exists.
+Status: v0.1.0 released. Not yet tested on a real phone.
 
 - Spec: [`docs/spec/`](docs/spec/)
 - Decisions: [`docs/adr/`](docs/adr/)
@@ -12,14 +12,19 @@ Status: specification. Do not build features until the matching PoC exists.
 
 ## Screenshots
 
-Mock-data previews of the main workflows are in [`docs/screenshots/`](docs/screenshots/).
+Captured from the running app with demo data (`cd web && npm run screenshots`).
 
-- Phone overview: [`docs/screenshots/phone-boxes.png`](docs/screenshots/phone-boxes.png)
-- Desktop box overview: [`docs/screenshots/desktop-boxes.png`](docs/screenshots/desktop-boxes.png)
-- Box detail: [`docs/screenshots/desktop-box-detail.png`](docs/screenshots/desktop-box-detail.png)
-- Add item sheet: [`docs/screenshots/desktop-add-item.png`](docs/screenshots/desktop-add-item.png)
-- Scan flow: [`docs/screenshots/desktop-scan.png`](docs/screenshots/desktop-scan.png)
-- Print label: [`docs/screenshots/print-label.png`](docs/screenshots/print-label.png)
+| Boxes | Box | Add items |
+|---|---|---|
+| ![Boxes](docs/screenshots/phone-boxes.png) | ![Box](docs/screenshots/phone-box.png) | ![Add items](docs/screenshots/phone-add.png) |
+
+| Scan | Expiry | Search |
+|---|---|---|
+| ![Scan](docs/screenshots/phone-scan.png) | ![Expiry](docs/screenshots/phone-expiry.png) | ![Search](docs/screenshots/phone-search.png) |
+
+![Boxes on a desktop](docs/screenshots/desktop-boxes.png)
+![Box page on a desktop](docs/screenshots/desktop-box.png)
+![Print labels](docs/screenshots/desktop-print.png)
 
 ## Run locally
 

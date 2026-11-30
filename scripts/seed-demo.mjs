@@ -2,11 +2,7 @@
 // Fills a running Kellerkind with demo data through the public API.
 // Usage: NODE_EXTRA_CA_CERTS=local/certs/ca.crt node scripts/seed-demo.mjs <base-url> <setup-url> <password>
 // The setup link is redeemed with the given password, so the demo data belongs to that user.
-import { execFileSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
 
 const [base, setupURL, password] = process.argv.slice(2)
 if (!base || !setupURL || !password) {
@@ -25,7 +21,6 @@ function ulid() {
   for (const byte of randomBytes(16)) out += alphabet[byte % 32]
   return out
 }
-const code = () => Array.from(randomBytes(10), (b) => alphabet[b % 32]).join('')
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
 
 let cookie = ''
@@ -85,34 +80,23 @@ const shelfB = put('location', { name: 'Regal B', kind: 'furniture', parent_id: 
 const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1 })
 const garage = put('location', { name: 'Garage', kind: 'site', sort: 1 })
 
-const scratch = mkdtempSync(join(tmpdir(), 'kellerkind-seed-'))
-async function photo(label, from, to) {
-  const file = join(scratch, `${label}.jpg`)
-  execFileSync('magick', [
-    '-size', '1200x900', `gradient:${from}-${to}`,
-    '-gravity', 'center', '-pointsize', '110', '-fill', '#f4f1ea', '-annotate', '0', label,
-    '-strip', '-quality', '80', file,
-  ])
-  const bytes = readFileSync(file)
-  const sha256 = createHash('sha256').update(bytes).digest('hex')
-  await call('PUT', `/api/photos/${sha256}`, null, bytes)
-  return put('photo', { sha256, mime: 'image/jpeg', width: 1200, height: 900, bytes: bytes.length })
-}
+const freezer = rows.find((row) => row.entity === 'section' && !row.deleted_at && row.item_type === 'freezer')?.id
+  ?? put('section', { name: 'Tiefkühltruhe', icon: 'snowflake', color: '#38bdf8', sort: 11, item_type: 'freezer' })
 
 const boxes = [
   {
-    name: 'Konserven & Vorräte', section: food, location: shelfATop, notes: 'Älteste Dosen nach vorn stellen.',
-    photo: ['Vorrat', '#3b4a1a', '#12150a'],
+    code: 'DOSE-KELLER-101', name: 'Konserven & Vorräte', icon: 'apple', section: food, location: shelfATop,
+    notes: 'Älteste Dosen nach vorn stellen.',
     items: [
-      { name: 'Nutella', quantity: 2, unit: 'pcs', expiry: day(120), barcode: '3017620422003', product_name: 'Nutella' },
-      { name: 'Passierte Tomaten', quantity: 6, unit: 'pcs', expiry: day(5) },
-      { name: 'Kichererbsen', quantity: 3, unit: 'pcs', expiry: day(-12) },
-      { name: 'Kokosmilch', quantity: 4, unit: 'pcs', expiry: day(300) },
-      { name: 'Apfelmus', quantity: 0, unit: 'pcs', expiry: day(45) },
+      { name: 'Nutella', quantity: 2, expiry: day(120), barcode: '3017620422003', product_name: 'Nutella' },
+      { name: 'Passierte Tomaten', quantity: 6, expiry: day(5) },
+      { name: 'Kichererbsen', quantity: 3, expiry: day(-12) },
+      { name: 'Kokosmilch', quantity: 4, expiry: day(300) },
+      { name: 'Apfelmus', quantity: 0, expiry: day(45) },
     ],
   },
   {
-    name: 'Nudeln, Reis, Mehl', section: food, location: shelfATop,
+    code: 'NUDEL-REIS-102', name: 'Nudeln, Reis, Mehl', icon: 'package', section: food, location: shelfATop,
     items: [
       { name: 'Spaghetti', quantity: 2.5, unit: 'kg', expiry: day(400) },
       { name: 'Basmatireis', quantity: 1, unit: 'kg', expiry: day(2) },
@@ -121,67 +105,91 @@ const boxes = [
     ],
   },
   {
-    name: 'Marmelade 2026', section: food, location: shelfABottom, notes: 'Selbst gekocht, August.',
+    code: 'OBST-GLAS-103', name: 'Marmelade 2026', icon: 'fruit', section: food, location: shelfABottom,
+    notes: 'Selbst gekocht, August.',
     items: [
-      { name: 'Erdbeermarmelade', quantity: 8, unit: 'pcs', expiry: day(250) },
-      { name: 'Zwetschgenmus', quantity: 5, unit: 'pcs', expiry: day(250) },
+      { name: 'Erdbeermarmelade', quantity: 8, expiry: day(250) },
+      { name: 'Zwetschgenmus', quantity: 5, expiry: day(250) },
     ],
   },
   {
-    name: 'Winterjacken', section: clothes, location: attic, photo: ['Winter', '#27304a', '#0b0c0e'],
+    code: 'FROST-FACH-104', name: 'Truhe, Korb links', icon: 'snowflake', section: freezer, location: cellar,
     items: [
-      { name: 'Daunenjacke blau', quantity: 1 },
-      { name: 'Skihose Größe 140', quantity: 2 },
-      { name: 'Handschuhe', quantity: 4, unit: 'pack' },
-      { name: 'Mützen', quantity: 5 },
+      { name: 'Hackfleisch', quantity: 3, unit: 'pack', kind: 'meat', frozen_on: day(-100), expiry: day(20) },
+      { name: 'Lachsfilet', quantity: 4, kind: 'fish', frozen_on: day(-30), expiry: day(60) },
+      { name: 'Erbsen', quantity: 2, unit: 'pack', kind: 'vegetables', frozen_on: day(-14), expiry: day(290) },
+      { name: 'Lasagne', quantity: 2, kind: 'meal', frozen_on: day(-85), expiry: day(4) },
+      { name: 'Brötchen', quantity: 10, kind: 'bread', frozen_on: day(-7), expiry: day(83) },
     ],
   },
   {
-    name: 'Babykleidung 62–74', section: clothes, location: attic, notes: 'Für Tante Jule aufheben.',
-    items: [{ name: 'Strampler', quantity: 12 }, { name: 'Bodys', quantity: 20 }, { name: 'Schlafsack', quantity: 2 }],
-  },
-  {
-    name: 'Zelt & Schlafsäcke', section: camping, location: shelfB, photo: ['Camping', '#4a3a1a', '#12150a'],
+    code: 'WINTER-JACKE-105', name: 'Winterjacken', icon: 'shirt', section: clothes, location: attic,
     items: [
-      { name: 'Zelt 4 Personen', quantity: 1 },
-      { name: 'Schlafsack', quantity: 4 },
-      { name: 'Isomatte', quantity: 4 },
-      { name: 'Heringe', quantity: 24 },
+      { name: 'Daunenjacke blau', quantity: 1, size: 'L', person: 'Bree', season: 'winter' },
+      { name: 'Skihose', quantity: 2, size: '140', person: 'Mika', season: 'winter' },
+      { name: 'Handschuhe', quantity: 4, unit: 'pack', season: 'winter' },
+      { name: 'Mützen', quantity: 5, season: 'winter' },
     ],
   },
   {
-    name: 'Campingküche', section: camping, location: shelfB,
+    code: 'BABY-KLEIN-106', name: 'Babykleidung 62–74', icon: 'baby', section: clothes, location: attic,
+    notes: 'Für Tante Jule aufheben.',
     items: [
-      { name: 'Gaskocher', quantity: 1 },
-      { name: 'Gaskartusche', quantity: 3, expiry: day(700) },
-      { name: 'Töpfe-Set', quantity: 1 },
-      { name: 'Trekkingmahlzeit', quantity: 6, unit: 'pack', expiry: day(6) },
+      { name: 'Strampler', quantity: 12, size: '68', season: 'all' },
+      { name: 'Bodys', quantity: 20, size: '62–74', season: 'all' },
+      { name: 'Schlafsack', quantity: 2, size: '70', season: 'winter' },
     ],
   },
   {
-    name: 'Bohrer & Schrauben', section: tools, location: garage,
+    code: 'ZELT-WALD-107', name: 'Zelt & Schlafsäcke', icon: 'tent', section: camping, location: shelfB,
     items: [
-      { name: 'Akkuschrauber', quantity: 1 },
+      { name: 'Zelt 4 Personen', quantity: 1, tag: 'Zelt' },
+      { name: 'Schlafsack', quantity: 4, tag: 'Schlafen' },
+      { name: 'Isomatte', quantity: 4, tag: 'Schlafen' },
+      { name: 'Heringe', quantity: 24, tag: 'Zelt' },
+    ],
+  },
+  {
+    code: 'KOCHER-GAS-108', name: 'Campingküche', icon: 'coffee', section: camping, location: shelfB,
+    items: [
+      { name: 'Gaskocher', quantity: 1, tag: 'Kochen' },
+      { name: 'Gaskartusche', quantity: 3, tag: 'Kochen' },
+      { name: 'Töpfe-Set', quantity: 1, tag: 'Kochen' },
+    ],
+  },
+  {
+    code: 'BOHRER-HOLZ-109', name: 'Bohrer & Schrauben', icon: 'wrench', section: tools, location: garage,
+    items: [
+      { name: 'Akkuschrauber', quantity: 1, tag: 'Elektro' },
       { name: 'Holzschrauben 4×40', quantity: 200 },
       { name: 'Dübel 8 mm', quantity: 100 },
     ],
   },
-  { name: '', section: null, location: null, notes: 'Noch unsortiert – ohne Namen und ohne Ort.', items: [{ name: 'Kabel', quantity: 7 }] },
+  {
+    code: 'RAD-KETTE-110', name: 'Fahrradteile', icon: 'bike', section: tools, location: garage,
+    items: [{ name: 'Schlauch 28"', quantity: 3 }, { name: 'Kettenöl', quantity: 1 }, { name: 'Flickzeug', quantity: 2 }],
+  },
+  {
+    code: 'LICHT-STERN-111', name: 'Weihnachtsdeko', icon: 'gift', section: null, location: attic, type: 'things',
+    items: [{ name: 'Lichterkette', quantity: 4 }, { name: 'Christbaumkugeln', quantity: 36 }, { name: 'Krippe', quantity: 1 }],
+  },
+  {
+    code: 'KABEL-WIRR-112', name: '', icon: 'cable', section: null, location: null, type: 'things',
+    notes: 'Noch unsortiert – ohne Namen und ohne Ort.', items: [{ name: 'Kabel', quantity: 7 }],
+  },
 ]
 
 const printed = []
 for (const box of boxes) {
-  const photoID = box.photo ? await photo(...box.photo) : undefined
   const id = put('box', {
     name: box.name, section_id: box.section ?? '', location_id: box.location ?? '',
-    notes: box.notes ?? '', photo_id: photoID ?? '',
+    notes: box.notes ?? '', icon: box.icon, item_type: box.type ?? '',
   })
-  const label = code()
-  printed.push(`${label}  ${box.name || '(ohne Namen)'}`)
-  put('code', { code: label, box_id: id, created_at: now })
+  printed.push(`${box.code}  ${id}  ${box.name || '(ohne Namen)'}`)
+  put('code', { code: box.code, box_id: id, created_at: now })
   box.items.forEach((item, sort) => put('item', { unit: 'pcs', ...item, box_id: id, sort }))
 }
-for (let i = 0; i < 6; i++) put('code', { code: code(), created_at: now })
+for (const code of ['APFEL-BAUM-201', 'MOND-FLUSS-202', 'TURM-WOLKE-203', 'IGEL-LAUB-204']) put('code', { code, created_at: now })
 
 const answer = await call('POST', '/api/sync/push', { client_id: ulid(), mutations })
 if (answer.conflicts.length) {

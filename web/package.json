@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
