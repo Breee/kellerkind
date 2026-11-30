@@ -68,9 +68,9 @@ function RootLayout() {
   return (
     <div className="min-h-svh bg-background text-foreground">
       <LeftRail />
-      <div className="app-frame mx-auto min-h-svh w-full max-w-[430px] border-x border-white/[.04] bg-background shadow-[0_0_100px_rgba(0,0,0,.28)] md:ml-60">
+      <div className="app-frame mx-auto min-h-svh w-full max-w-[430px] border-x border-white/[.04] bg-background shadow-[0_0_100px_rgba(0,0,0,.28)] md:mx-0 md:ml-60 md:w-auto md:max-w-none md:border-0 md:shadow-none">
         <Topbar me={me} />
-        <main className="min-h-[calc(100dvh-126px)] pb-24">
+        <main className="min-h-[calc(100dvh-126px)] pb-24 md:pb-0">
           <Outlet />
         </main>
         <BottomNav />

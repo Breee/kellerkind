@@ -13,7 +13,7 @@ Installable web app. After first load on a network, the chrome and JS load from 
 - F01-03 Service worker precaches app shell (JS/CSS/fonts/icons/i18n). Inventory data is IndexedDB, not the SW cache.
 - F01-04 Reload while offline shows the last shell, not the browser dinosaur, if the SW was installed.
 - F01-05 `make up` serves the app at `/` with the Go embed (Phase 2 may use Vite dev; DONE for the feature is embed).
-- F01-06 Bottom nav on phone, left rail ≥768 px, same four items.
+- F01-06 Bottom nav on phone, left rail ≥768 px, same four items. From 768 px the content is not a phone column: reading and form screens are centred at up to 760 px, the box grid and the box page use up to 1400 px (grid 3 columns ≥768, 4 ≥1024, 5 ≥1280; box page ≥1024 px: items left, photo and label right). Filter chips wrap instead of scrolling. Print output does not depend on the screen width.
 - F01-07 Signed-out users only see login/setup. Signed-in users hitting `/login` go to `/scan`.
 
 ## Offline

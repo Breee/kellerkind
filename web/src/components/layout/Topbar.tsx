@@ -17,7 +17,7 @@ export function Topbar({ me }: { me: Me | null }) {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
       <Link to="/boxes" className="text-left">
-        <span className="block font-display text-[19px] font-extrabold tracking-[-.07em]">
+        <span className="block font-display text-[19px] font-extrabold tracking-[-.07em] md:hidden">
           Kellerkind<span className="text-primary">.</span>
         </span>
         <span className="mt-0.5 block text-[10px] uppercase tracking-[.15em] text-muted-foreground">

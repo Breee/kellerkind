@@ -98,6 +98,11 @@
 .print-wordmark { color: #000; font-size: 7pt; font-weight: 800; letter-spacing: .12em; }
 .qr-print { image-rendering: pixelated; }
 
+@media screen and (min-width: 768px) {
+  .app-frame > main > section { max-width: 760px; margin-inline: auto; padding-inline: 2rem; }
+  .app-frame > main > section.page-wide { max-width: 1400px; }
+}
+
 @page { size: A4 portrait; margin: 0; }
 @media print {
   html, body { background: #fff !important; color: #000 !important; }
@@ -123,7 +128,7 @@
 }
 .sheet::backdrop { background: rgb(0 0 0 / .65); backdrop-filter: blur(3px); }
 .sheet-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
-@media (min-width: 768px) {
+@media screen and (min-width: 768px) {
   .sheet { inset: 0; margin: auto; height: fit-content; border-bottom: 1px solid rgb(255 255 255 / .1); border-radius: 24px; }
 }
 @media print { .sheet { display: none; } }

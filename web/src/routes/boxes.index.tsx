@@ -36,18 +36,18 @@ function BoxesScreen() {
   }), [boxes, codes, section, query])
 
   return (
-    <section className="px-5 pb-28 pt-6">
+    <section className="page-wide px-5 pb-28 pt-6">
       <p className="eyebrow mb-2">{t('route.boxes.eyebrow')}</p>
       <h1 className="display-title">{t('boxes.title')}<span className="text-primary">.</span></h1>
 
-      <label className="mt-5 flex h-12 items-center gap-3 rounded-2xl border border-white/[.1] bg-card px-4">
+      <label className="mt-5 flex h-12 md:max-w-md items-center gap-3 rounded-2xl border border-white/[.1] bg-card px-4">
         <Search size={17} className="text-primary" />
         <input className="w-full bg-transparent text-[13px] outline-none" value={query}
           onChange={(event) => setQuery(event.target.value)} placeholder={t('boxes.search')} aria-label={t('boxes.search')} />
         {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')}><X size={15} /></button>}
       </label>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1" data-testid="section-chips">
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" data-testid="section-chips">
         {['all', 'unknown', ...sections.filter((row) => !row.archived_at).map((row) => row.id)].map((key) => (
           <button key={key} onClick={() => setSection(key)}
             className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-semibold ${section === key ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`}>
@@ -56,11 +56,11 @@ function BoxesScreen() {
         ))}
       </div>
 
-      <Button className="cta mt-4" onClick={() => setCreating(true)}><Plus size={17} />{t('boxes.new')}</Button>
+      <Button className="cta mt-4 md:max-w-xs" onClick={() => setCreating(true)}><Plus size={17} />{t('boxes.new')}</Button>
       {creating && <Sheet title={t('boxes.new')} onClose={() => setCreating(false)}><BoxForm onDone={() => setCreating(false)} /></Sheet>}
 
-      <div className="mt-5 grid grid-cols-2 gap-3" data-testid="box-grid">
-        {shown.length === 0 && <p className="col-span-2 text-[12px] text-muted-foreground">{t('boxes.empty')}</p>}
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="box-grid">
+        {shown.length === 0 && <p className="col-span-full text-[12px] text-muted-foreground">{t('boxes.empty')}</p>}
         {shown.map((box) => {
           const code = codes.find((row) => row.box_id === box.id && !row.deleted_at)
           const boxItems = items.filter((item) => item.box_id === box.id && !item.deleted_at)

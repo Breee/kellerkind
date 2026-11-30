@@ -109,3 +109,15 @@ test('h. signed-in users hitting /login go to /scan', async ({ page }) => {
   await page.goto('/login')
   await expect(page).toHaveURL(/\/scan$/)
 })
+
+test('desktop uses the width: box grid has four columns or more, chips wrap', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/boxes')
+  const grid = page.getByTestId('box-grid')
+  await expect(grid).toBeVisible()
+  const columns = await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  expect(columns).toBeGreaterThanOrEqual(4)
+  expect(await grid.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(900)
+  const chips = page.getByTestId('section-chips')
+  expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})

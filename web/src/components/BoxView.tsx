@@ -26,7 +26,7 @@ import { Sheet } from '@/components/Sheet'
 function PhotoHero({ photoId }: { photoId: string }) {
   const url = usePhotoUrl(photoId)
   if (!url) return null
-  return <img src={url} alt="" data-testid="photo-image" className="mt-5 h-44 w-full rounded-[20px] border border-white/10 object-cover" />
+  return <img src={url} alt="" data-testid="photo-image" className="mt-5 h-44 w-full lg:mt-0 lg:h-64 rounded-[20px] border border-white/10 object-cover" />
 }
 
 function PhotoThumb({ sha }: { sha: string }) {
@@ -218,7 +218,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const editItem = itemId ? boxItems.find((item) => item.id === itemId) : undefined
 
   return (
-    <section className="px-5 pb-32 pt-6">
+    <section className="page-wide flex flex-col px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
+      <div className="order-1 lg:col-start-1 lg:row-start-1">
       <div className="flex items-center justify-between">
         <Link to="/boxes" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('boxes.all')}</Link>
         {box.deleted_at && <Badge variant="offline">{t('boxes.deleted')}</Badge>}
@@ -241,12 +242,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="text-primary" />{path.join(' / ')}</p>
       )}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
-      {box.photo_id && <PhotoHero photoId={box.photo_id} />}
-
       {box.deleted_at && (
         <Button className="cta mt-4" onClick={() => void runWrite(() => restoreBox(id))}>{t('boxes.restore')}</Button>
       )}
+      </div>
 
+      <div className="order-3 lg:col-start-1 lg:row-start-2">
       <div className="mt-7 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
         <Button onClick={() => startItem()}><Plus size={16} />{t('items.add')}</Button>
@@ -282,7 +283,11 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         })}
       </Card>
       <FormError>{!formOpen ? error : ''}</FormError>
+      </div>
 
+      <aside className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block">
+      {box.photo_id && <div className="order-2"><PhotoHero photoId={box.photo_id} /></div>}
+      <div className="order-4">
       {currentCode && (
         <>
           <h2 className="mt-8 font-display text-lg font-bold tracking-[-.04em]">{t('boxes.label')}</h2>
@@ -319,6 +324,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       {!box.deleted_at && !confirmDelete && (
         <button className="mt-6 flex items-center gap-2 text-[12px] text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 size={14} />{t('boxes.delete')}</button>
       )}
+      </div>
+      </aside>
 
       {editing && (
         <Sheet title={t('boxes.edit')} onClose={() => setEditing(false)} testId="box-sheet">
