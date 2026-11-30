@@ -296,6 +296,8 @@ export const de = {
   'shelf.cols': 'Fächer nebeneinander',
   'shelf.rows': 'Fächer übereinander',
   'shelf.count': '{count} Fächer werden angelegt.',
+  'shelf.rearrange': '{existing} vorhandene werden eingeordnet, {count} neue angelegt.',
+  'shelf.tooMany': 'Nur {fit} passen hinein; {rest} kommen vom Plan.',
   'shelf.none': 'Ohne Fächer.',
   'shelf.title': 'Fächer',
   'shelf.name': 'Fach {number}',

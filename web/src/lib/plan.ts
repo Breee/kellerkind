@@ -92,19 +92,29 @@ export function shelfCells(cols: number, rows: number): Block[] {
 export function shelfEntries(
   shelfId: string, cols: number, rows: number, children: LocationRow[], nameOf: (number: number) => string,
 ): { entity: 'location'; id?: string; payload: Record<string, unknown> }[] {
-  const taken = children.flatMap((row) => blockOf(row) ?? [])
-  const entries: { entity: 'location'; id?: string; payload: Record<string, unknown> }[] = []
-  shelfCells(cols, rows).forEach((cell, index) => {
-    if (taken.some((block) => overlaps(cell, block))) return
-    const name = nameOf(index + 1)
-    const known = children.find((row) => row.name.toLowerCase() === name.toLowerCase())
-    if (known && blockOf(known)) return
-    taken.push(cell)
-    const plan = { plan_x: cell.x, plan_y: cell.y, plan_w: cell.w, plan_h: cell.h }
-    entries.push(known
-      ? { entity: 'location', id: known.id, payload: plan }
-      : { entity: 'location', payload: { name, parent_id: shelfId, kind: 'position', sort: children.length + entries.length, ...plan } })
+  const order = [...children].sort((a, b) => {
+    const [first, second] = [blockOf(a), blockOf(b)]
+    if (first && second) return first.y - second.y || first.x - second.x
+    return first ? -1 : second ? 1 : a.sort - b.sort
   })
+  const names = new Set(children.map((row) => row.name.toLowerCase()))
+  const entries: { entity: 'location'; id?: string; payload: Record<string, unknown> }[] = []
+  const cells = shelfCells(cols, rows)
+  let number = 0
+  cells.forEach((cell, index) => {
+    const plan = { plan_x: cell.x, plan_y: cell.y, plan_w: cell.w, plan_h: cell.h }
+    const row = order[index]
+    if (row) {
+      const now = blockOf(row)
+      if (!now || now.x !== cell.x || now.y !== cell.y || now.w !== cell.w || now.h !== cell.h) entries.push({ entity: 'location', id: row.id, payload: plan })
+      return
+    }
+    do number += 1; while (names.has(nameOf(number).toLowerCase()))
+    entries.push({ entity: 'location', payload: { name: nameOf(number), parent_id: shelfId, kind: 'position', sort: index, ...plan } })
+  })
+  for (const row of order.slice(cells.length)) {
+    if (blockOf(row)) entries.push({ entity: 'location', id: row.id, payload: { plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 } })
+  }
   return entries
 }
 

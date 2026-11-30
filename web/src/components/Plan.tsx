@@ -165,6 +165,11 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     grid.current?.scrollIntoView({ block: 'nearest' })
   }
 
+  const cellCount = fill.cols * fill.rows
+  const fillNote = children.length === 0 ? undefined
+    : children.length > cellCount ? t('shelf.tooMany', { fit: cellCount, rest: children.length - cellCount })
+      : t('shelf.rearrange', { count: cellCount - children.length, existing: children.length })
+
   async function addCompartments() {
     const message = await runWrite(() => writeBatch(shelfEntries(id, fill.cols, fill.rows, children, (number) => t('shelf.name', { number }))))
     setError(message ?? '')
@@ -283,7 +288,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
           {shelf && (
             <Card className="p-4" data-testid="shelf-fill">
               <p className="eyebrow mb-3">{t('shelf.create')}</p>
-              <ShelfSize min={1} cols={fill.cols} rows={fill.rows} onChange={(cols, rows) => setFill({ cols, rows })} />
+              <ShelfSize min={1} cols={fill.cols} rows={fill.rows} note={fillNote} onChange={(cols, rows) => setFill({ cols, rows })} />
               <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => void addCompartments()}>{t('shelf.create')}</Button>
             </Card>
           )}

@@ -298,6 +298,8 @@ export const en = {
   'shelf.cols': 'Compartments side by side',
   'shelf.rows': 'Compartments high',
   'shelf.count': '{count} compartments will be created.',
+  'shelf.rearrange': '{existing} existing ones are arranged, {count} new ones created.',
+  'shelf.tooMany': 'Only {fit} fit; {rest} are taken off the plan.',
   'shelf.none': 'No compartments.',
   'shelf.title': 'Compartments',
   'shelf.name': 'Compartment {number}',

@@ -58,8 +58,9 @@ describe('plan', () => {
     expect(shelfEntries('s', 2, 3, [], name).map((entry) => entry.payload.name)).toEqual(['Fach 1', 'Fach 2', 'Fach 3', 'Fach 4', 'Fach 5', 'Fach 6'])
     const old = [{ ...row('top', 's', [0, 0, 6, 4]), name: 'Oben' }, { ...row('f4', 's'), name: 'fach 4' }]
     const entries = shelfEntries('s', 2, 3, old, name)
-    expect(entries.map((entry) => entry.id ?? entry.payload.name)).toEqual(['Fach 2', 'Fach 3', 'f4', 'Fach 5', 'Fach 6'])
-    expect(entries[2].payload).toEqual({ plan_x: 6, plan_y: 4, plan_w: 6, plan_h: 4 })
+    expect(entries.map((entry) => entry.id ?? entry.payload.name)).toEqual(['f4', 'Fach 1', 'Fach 2', 'Fach 3', 'Fach 5'])
+    expect(entries[0].payload).toEqual({ plan_x: 6, plan_y: 0, plan_w: 6, plan_h: 4 })
+    expect(shelfEntries('s', 1, 1, [old[0], { ...old[1], plan_w: 2, plan_h: 2, plan_x: 6 }], name).map((entry) => entry.payload.plan_w)).toEqual([12, 0])
     const full = entries.map((entry, index) => ({ ...row(`n${index}`, 's', [entry.payload.plan_x, entry.payload.plan_y, entry.payload.plan_w, entry.payload.plan_h] as number[]), name: String(entry.payload.name ?? 'fach 4') }))
     expect(shelfEntries('s', 2, 3, [old[0], ...full], name)).toEqual([])
   })

@@ -57,7 +57,7 @@ export function ShelfFront({
 }
 
 // F19-12: how many compartments side by side and on top of each other, with a preview.
-export function ShelfSize({ cols, rows, onChange, min = 0 }: { cols: number; rows: number; onChange: (cols: number, rows: number) => void; min?: 0 | 1 }) {
+export function ShelfSize({ cols, rows, onChange, min = 0, note }: { cols: number; rows: number; onChange: (cols: number, rows: number) => void; min?: 0 | 1; note?: string }) {
   const t = useT()
   const set = (nextCols: number, nextRows: number) => {
     const clamp = (value: number) => Math.min(PLAN_SIZE, Math.max(min, value))
@@ -80,7 +80,7 @@ export function ShelfSize({ cols, rows, onChange, min = 0 }: { cols: number; row
       <div className="min-w-0 flex-1 space-y-2">
         {stepper(t('shelf.cols'), cols, (value) => set(value, rows), 'shelf-cols')}
         {stepper(t('shelf.rows'), rows, (value) => set(cols, value), 'shelf-rows')}
-        <p className="text-[11px] text-muted-foreground">{cols > 0 ? t('shelf.count', { count: cols * rows }) : t('shelf.none')}</p>
+        <p className="text-[11px] text-muted-foreground">{note ?? (cols > 0 ? t('shelf.count', { count: cols * rows }) : t('shelf.none'))}</p>
       </div>
       <div className={`${shelfFrame} w-24 shrink-0 rounded-lg border-[3px]`} data-testid="shelf-preview" aria-hidden>
         {shelfCells(cols, rows).map((cell, index) => (
