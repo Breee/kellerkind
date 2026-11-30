@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Minus, Pencil, Plus, ScanBarcode, Search, Undo2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useLocale, useT } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/i18n'
 import { formatExpiry } from '@/lib/expiry'
@@ -78,7 +79,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
   const hits = !looking || needle.length < 2 ? [] : items.filter((item) => normaliseSearch(item.name).includes(needle)).flatMap((item) => {
     const home = boxes.find((row) => row.id === item.box_id)
     if (!home) return []
-    return [{ id: item.id, name: item.name, quantity: item.quantity, box: home.name || boxCode(codes, home.id)?.code || '', path: locationPath(home.location_id, locations).join(' / ') }]
+    return [{ id: item.id, boxId: home.id, name: item.name, quantity: item.quantity, box: home.name || boxCode(codes, home.id)?.code || '', path: locationPath(home.location_id, locations).join(' / ') }]
   }).slice(0, 5)
   const live = useRef({ draft, boxItems, allItems, items })
   live.current = { draft, boxItems, allItems, items }
@@ -299,11 +300,14 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
                 <>
                   {hits.map((hit) => (
                     <p key={hit.id} className="py-1">
-                      {t('items.findHit', { name: hit.name, quantity: number(hit.quantity), box: hit.box })}
-                      {hit.path && <span className="text-muted-foreground"> · {hit.path}</span>}
+                      {t('items.findHit', { name: hit.name, quantity: number(hit.quantity) })}{' '}
+                      {hit.boxId === box.id
+                        ? <span className="font-semibold text-primary" data-testid="hit-here">{t('items.findHere', { box: hit.box })}</span>
+                        : <Link to="/boxes/$id" params={{ id: hit.boxId }} onClick={() => onClose([])} className="font-semibold text-primary underline underline-offset-2" data-testid="hit-link">{hit.box}</Link>}
+                      {hit.boxId !== box.id && hit.path && <span className="text-muted-foreground"> · {hit.path}</span>}
                     </p>
                   ))}
-                  <p className="mt-1 text-muted-foreground">{t('items.findHint')}</p>
+                  {hits.some((hit) => hit.boxId !== box.id) && <p className="mt-1 text-muted-foreground">{t('items.findHint')}</p>}
                 </>
               )}
             </div>
