@@ -29,6 +29,13 @@ export function moved(start: Block, dx: number, dy: number): Block {
   return { ...start, x: clamp(start.x + dx, 0, PLAN_SIZE - start.w), y: clamp(start.y + dy, 0, PLAN_SIZE - start.h) }
 }
 
+// Several blocks move as one: the step is cut so that all of them stay inside the grid (F19-24).
+export function movedGroup(blocks: Block[], dx: number, dy: number): Block[] {
+  const x = clamp(dx, -Math.min(...blocks.map((block) => block.x)), PLAN_SIZE - Math.max(...blocks.map((block) => block.x + block.w)))
+  const y = clamp(dy, -Math.min(...blocks.map((block) => block.y)), PLAN_SIZE - Math.max(...blocks.map((block) => block.y + block.h)))
+  return blocks.map((block) => ({ ...block, x: block.x + x, y: block.y + y }))
+}
+
 export function resized(start: Block, dx: number, dy: number): Block {
   return { ...start, w: clamp(start.w + dx, 1, PLAN_SIZE - start.x), h: clamp(start.h + dy, 1, PLAN_SIZE - start.y) }
 }

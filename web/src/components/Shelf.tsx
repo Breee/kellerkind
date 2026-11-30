@@ -12,9 +12,9 @@ export const shelfFrame = 'relative aspect-square overflow-hidden rounded-xl bor
 
 // What a compartment shows: its name and the boxes that are in it.
 // With `onGrab` the boxes can be picked up (F19-21).
-export function CompartmentContent({ name, boxes, codes, active, onGrab, grabbed }: {
+export function CompartmentContent({ name, boxes, codes, active, onGrab, grabbed, picked }: {
   name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean
-  onGrab?: (event: ReactPointerEvent<HTMLElement>, box: BoxRow) => void; grabbed?: string
+  onGrab?: (event: ReactPointerEvent<HTMLElement>, box: BoxRow) => void; grabbed?: string; picked?: string[]
 }) {
   const shown = boxes.slice(0, 3)
   return (
@@ -22,8 +22,8 @@ export function CompartmentContent({ name, boxes, codes, active, onGrab, grabbed
       <span className={`pointer-events-none block truncate text-[9px] font-semibold uppercase tracking-[.08em] ${active ? '' : 'text-muted-foreground'}`}>{name}</span>
       <span className="pointer-events-none mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
         {shown.map((box) => (
-          <span key={box.id} data-testid="shelf-box" onPointerDown={onGrab && ((event) => onGrab(event, box))}
-            className={`${onGrab ? 'pointer-events-auto cursor-grab touch-none' : ''} ${grabbed === box.id ? 'opacity-30' : ''} flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
+          <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={picked?.includes(box.id) || undefined} onPointerDown={onGrab && ((event) => onGrab(event, box))}
+            className={`${onGrab ? 'pointer-events-auto cursor-grab touch-none' : ''} ${grabbed === box.id ? 'opacity-30' : ''} ${picked?.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
             <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
             <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
           </span>

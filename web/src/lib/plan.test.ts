@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pile, removal, removalEntries, childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
+import { movedGroup, pile, removal, removalEntries, childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
@@ -21,6 +21,12 @@ describe('plan', () => {
     expect(moved({ x: 0, y: 4, w: 5, h: 4 }, 0, 9)).toEqual({ x: 0, y: 8, w: 5, h: 4 })
     expect(moved({ x: 0, y: 0, w: 2, h: 2 }, -3, -3)).toEqual({ x: 0, y: 0, w: 2, h: 2 })
     expect(resized({ x: 8, y: 8, w: 2, h: 2 }, 9, -9)).toEqual({ x: 8, y: 8, w: 4, h: 1 })
+  })
+
+  it('moves a group as one shape and stops it at the grid edge', () => {
+    const group = [{ x: 0, y: 0, w: 2, h: 2 }, { x: 8, y: 3, w: 2, h: 2 }]
+    expect(movedGroup(group, 5, -1)).toEqual([{ x: 2, y: 0, w: 2, h: 2 }, { x: 10, y: 3, w: 2, h: 2 }])
+    expect(movedGroup(group, -1, 9)).toEqual([{ x: 0, y: 7, w: 2, h: 2 }, { x: 8, y: 10, w: 2, h: 2 }])
   })
 
   it('places 2 × 2, or smaller when there is no room', () => {

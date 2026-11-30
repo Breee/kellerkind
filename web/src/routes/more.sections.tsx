@@ -7,6 +7,7 @@ import { useReplicaList } from '@/replica/hooks'
 import { deleteEntity, writeBatch, writeEntity } from '@/replica/db'
 import { slugify, validateDelete, validateSection } from '@/replica/validation'
 import type { BoxRow, SectionRow } from '@/replica/types'
+import { Confirm } from '@/components/Confirm'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { IconPicker } from '@/lib/icons'
@@ -131,16 +132,12 @@ function SectionsScreen() {
                 className="text-muted-foreground">
                 {section.archived_at ? <RotateCcw size={16} /> : <Archive size={16} />}
               </button>
-              {confirm === section.id ? (
-                <span className="flex gap-1">
-                  <button aria-label={t('sections.delete')} className="text-destructive"
-                    onClick={() => { void runWrite(() => deleteEntity('section', section.id)); setConfirm(null) }}><Trash2 size={16} /></button>
-                  <button aria-label={t('sections.cancel')} className="text-muted-foreground" onClick={() => setConfirm(null)}>✕</button>
-                </span>
-              ) : (
-                <button aria-label={t('sections.delete')} title={blocked ? t(blocked) : undefined}
-                  onClick={() => (blocked ? setError(t(blocked)) : setConfirm(section.id))}
-                  className="text-muted-foreground"><Trash2 size={16} /></button>
+              <button aria-label={t('sections.delete')} title={blocked ? t(blocked) : undefined}
+                onClick={() => (blocked ? setError(t(blocked)) : setConfirm(section.id))}
+                className="text-muted-foreground"><Trash2 size={16} /></button>
+              {confirm === section.id && (
+                <Confirm title={t('sections.deleteTitle', { name: section.name })} action={t('sections.delete')} onCancel={() => setConfirm(null)}
+                  onConfirm={() => { void runWrite(() => deleteEntity('section', section.id)); setConfirm(null) }} />
               )}
             </div>
           )

@@ -27,6 +27,7 @@ import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { QrImage } from '@/components/QrImage'
 import { BoxForm } from '@/components/BoxForm'
 import { Sheet } from '@/components/Sheet'
+import { Confirm } from '@/components/Confirm'
 import { AddItems } from '@/components/AddItems'
 import { FREEZER_KINDS, SEASONS, boxItemType } from '@/lib/itemtypes'
 import { Empty } from '@/components/Empty'
@@ -356,15 +357,10 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       )}
 
       {confirmDelete && !box.deleted_at && (
-        <Card className="mt-6 p-4 text-[12px]">
-          <p>{t('boxes.deleteConfirm')}</p>
-          <div className="mt-3 flex gap-2">
-            <Button variant="outline" className="flex-1" onClick={() => { void runWrite(() => deleteEntity('box', id)); setConfirmDelete(false) }}>{t('boxes.delete')}</Button>
-            <Button variant="outline" onClick={() => setConfirmDelete(false)}>{t('items.cancel')}</Button>
-          </div>
-        </Card>
+        <Confirm title={t('boxes.deleteTitle')} note={t('boxes.deleteConfirm')} action={t('boxes.delete')} onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => { void runWrite(() => deleteEntity('box', id)); setConfirmDelete(false) }} />
       )}
-      {!box.deleted_at && !confirmDelete && (
+      {!box.deleted_at && (
         <button className="mt-6 flex items-center gap-2 text-[12px] text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 size={14} />{t('boxes.delete')}</button>
       )}
       </div>

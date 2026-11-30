@@ -15,6 +15,7 @@ import { Empty } from '@/components/Empty'
 import { ShelfSize } from '@/components/Shelf'
 import { removal, removalEntries, shelfEntries } from '@/lib/plan'
 import { deleteNote } from '@/components/Plan'
+import { Confirm } from '@/components/Confirm'
 import { FURNITURE, PlaceChooser, placeFields, placeOf, type Place } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/more/locations')({
@@ -96,18 +97,13 @@ function LocationsScreen() {
           <button aria-label={t('locations.edit')} onClick={() => startEdit(row)} className="text-muted-foreground">✎</button>
           <button aria-label={t('sections.up')} onClick={() => void move(row, -1)} className="text-muted-foreground"><ChevronUp size={15} /></button>
           <button aria-label={t('sections.down')} onClick={() => void move(row, 1)} className="text-muted-foreground"><ChevronDown size={15} /></button>
-          {confirm === row.id ? (
-            <>
-              <button aria-label={t('locations.delete')} className="text-destructive"
-                onClick={() => { void runWrite(() => writeBatch(removalEntries(row.id, locations, boxes, new Date().toISOString()))).then((message) => setError(message ?? '')); setConfirm(null) }}><Trash2 size={16} /></button>
-              <button aria-label={t('sections.cancel')} onClick={() => setConfirm(null)} className="text-muted-foreground">✕</button>
-            </>
-          ) : (
-            <button aria-label={t('locations.delete')} onClick={() => { setError(''); setConfirm(row.id) }}
-              className="text-muted-foreground"><Trash2 size={16} /></button>
-          )}
+          <button aria-label={t('locations.delete')} onClick={() => { setError(''); setConfirm(row.id) }}
+            className="text-muted-foreground"><Trash2 size={16} /></button>
         </div>
-        {confirm === row.id && note && <p className="px-4 pb-3 text-[12px] text-destructive" role="alert" data-testid="location-delete-note" style={{ paddingLeft: 16 + depth * 18 }}>{note}</p>}
+        {confirm === row.id && (
+          <Confirm title={t('locations.deleteTitle', { name: row.name })} note={note || undefined} action={t('locations.delete')} onCancel={() => setConfirm(null)}
+            onConfirm={() => { void runWrite(() => writeBatch(removalEntries(row.id, locations, boxes, new Date().toISOString()))).then((message) => setError(message ?? '')); setConfirm(null) }} />
+        )}
         {childrenOf(row.id).map((child) => renderNode(child, depth + 1))}
       </div>
     )
