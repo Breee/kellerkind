@@ -148,8 +148,9 @@ The SHA-256 printed by `scripts/copy-wasm.mjs` equals the package's exported
 
 1. **A fake camera is not a real phone in a real cellar.** The fixture is a perfect, flat,
    head-on 640×480 QR with deterministic noise and blur. Real low light brings autofocus hunting,
-   motion blur, lens flare, exposure lag and reflections. **A real-phone check remains open for a
-   human** on iOS Safari, Android Chrome and Firefox, including a genuinely dim cellar.
+   motion blur, lens flare, exposure lag and reflections. **Real-phone check (2026-11-30):
+   the owner scanned a printed label with a real phone in the app and it opened the box.** Not
+   recorded: which browsers, and a genuinely dim cellar.
 2. **Only Chromium was automated.** WebKit/Gecko support is inferred from the library being pure
    WASM and from the documented `BarcodeDetector` gap; it was not exercised here. Firefox on iOS
    uses WebKit, so it shares Safari's `BarcodeDetector` limitation.
