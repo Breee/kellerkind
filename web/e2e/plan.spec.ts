@@ -176,6 +176,8 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
 
+  await expect(page.getByTestId('where-room')).toHaveCount(0)
+  await expect(page.getByTestId('where-shelf').locator('[aria-pressed="true"]')).toContainText('Fach 4')
   await page.getByTestId('box-plan').click()
   await expect(page.getByTestId('plan-view')).toHaveText('Von vorn')
   await expect(block(page, 'Fach 4')).toHaveAttribute('data-block', '6,4,6,4')
@@ -185,9 +187,9 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
 
   await page.getByRole('button', { name: 'Box bearbeiten' }).click()
   await page.getByTestId('location-picker').click()
-  await expect(page.getByTestId('shelf-cell').filter({ hasText: 'Fach 4' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('shelf-cell').filter({ hasText: 'Fach 4' }).getByTestId('shelf-box')).toHaveText('Fachkiste')
-  await page.getByTestId('shelf-cell').filter({ hasText: 'Fach 1' }).click()
+  await expect(page.getByTestId('shelf-pick').getByTestId('shelf-cell').filter({ hasText: 'Fach 4' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('shelf-pick').getByTestId('shelf-cell').filter({ hasText: 'Fach 4' }).getByTestId('shelf-box')).toHaveText('Fachkiste')
+  await page.getByTestId('shelf-pick').getByTestId('shelf-cell').filter({ hasText: 'Fach 1' }).click()
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByText('Fachkeller / Fachregal / Fach 1')).toBeVisible()
 })

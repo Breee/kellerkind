@@ -6,6 +6,7 @@ import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
 import { locationPath } from '@/lib/paths'
 import { planSpot, withShelfLayout } from '@/lib/plan'
+import { Whereabouts } from '@/components/Whereabouts'
 import { recordRecentBox } from '@/lib/search'
 import { runWrite } from '@/lib/writes'
 import { takeUnusedCode, writeBatch, writeEntity, deleteEntity, restoreBox } from '@/replica/db'
@@ -328,6 +329,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
 
       <aside className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block">
       {box.photo_id && <div className="order-2"><PhotoHero photoId={box.photo_id} /></div>}
+      <div className="order-2"><Whereabouts locationId={box.location_id} locations={locations} boxes={boxes.filter((row) => !row.deleted_at)} codes={codes} /></div>
       <div className="order-4">
       {currentCode && (
         <>
