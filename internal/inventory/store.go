@@ -16,9 +16,9 @@ type querier interface {
 
 var entityColumns = map[string][]string{
 	EntitySection:  {"name", "slug", "icon", "color", "sort", "archived_at", "item_type"},
-	EntityLocation: {"parent_id", "name", "kind", "sort", "plan_x", "plan_y", "plan_w", "plan_h"},
+	EntityLocation: {"parent_id", "name", "kind", "sort", "plan_x", "plan_y", "plan_w", "plan_h", "icon"},
 	EntityCode:     {"code", "box_id", "batch_id", "retired_at", "created_at"},
-	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id", "icon", "item_type"},
+	EntityBox:      {"name", "section_id", "location_id", "notes", "photo_id", "icon", "item_type", "placed_at"},
 	EntityItem:     {"box_id", "name", "quantity", "unit", "expiry", "barcode", "product_name", "notes", "photo_id", "sort", "size", "person", "season", "frozen_on", "kind", "opened", "tag"},
 	EntityPhoto:    {"sha256", "mime", "width", "height", "bytes", "local_only"},
 }

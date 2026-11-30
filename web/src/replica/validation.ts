@@ -6,7 +6,7 @@ import type { BoxRow, ItemRow, LocationRow, SectionRow } from './types'
 
 const ULID_RE = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/
-const KINDS = ['site', 'room', 'furniture', 'position']
+const KINDS = ['site', 'room', 'furniture', 'stack', 'position']
 export const UNITS = ['pcs', 'g', 'kg', 'ml', 'l', 'pack']
 export const LIMITS = { section: 50, location: 500, box: 10000, item: 100000, pending: 10000 }
 
@@ -95,9 +95,11 @@ export function validateLocation(
   const error = nameCheck(input.name)
   if (error) return error
   if (!KINDS.includes(input.kind)) return 'validation.kind'
+  if (input.kind === 'stack' && all.some((row) => !row.deleted_at && row.parent_id === input.id)) return 'validation.stackChild'
   if (input.parent_id) {
     const parent = all.find((row) => row.id === input.parent_id && !row.deleted_at)
     if (!parent) return 'validation.parentMissing'
+    if (parent.kind === 'stack') return 'validation.stackChild'
     if (input.parent_id === input.id) return 'validation.cycle'
     let cursor: string | null = parent.parent_id
     const seen = new Set([input.id, parent.id])

@@ -14,12 +14,13 @@ import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { Empty } from '@/components/Empty'
 import { ShelfSize } from '@/components/Shelf'
 import { shelfEntries } from '@/lib/plan'
+import { FURNITURE, PlaceChooser, placeFields, placeOf, type Place } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/more/locations')({
   component: LocationsScreen,
 })
 
-const kinds: LocationKind[] = ['site', 'room', 'furniture', 'position']
+const kinds: LocationKind[] = ['site', 'room', 'furniture', 'stack', 'position']
 
 function LocationsScreen() {
   const t = useT()
@@ -29,6 +30,7 @@ function LocationsScreen() {
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [kind, setKind] = useState<LocationKind>('room')
+  const [place, setPlace] = useState<Place>('shelf')
   const [size, setSize] = useState({ cols: 0, rows: 0 })
   const [confirm, setConfirm] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -41,6 +43,7 @@ function LocationsScreen() {
     setParentId(row ? row.parent_id : (childOf ?? null))
     setName(row?.name ?? '')
     setKind(row?.kind ?? 'room')
+    setPlace((row && placeOf(row)) || 'shelf')
     setSize({ cols: 0, rows: 0 })
     setError('')
   }
@@ -59,7 +62,7 @@ function LocationsScreen() {
     const offPlan = before && before.parent_id !== (parentId ?? null) ? { plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 } : {}
     const message = await runWrite(async () => {
       const id = await writeEntity('location', {
-        name: name.trim(), parent_id: parentId ?? null, kind, ...offPlan,
+        name: name.trim(), parent_id: parentId ?? null, kind, icon: kind === 'furniture' ? placeFields(place).icon : '', ...offPlan,
         sort: before ? before.sort : childrenOf(parentId ?? null).length,
       }, editing ?? undefined)
       if (sized && size.cols > 0) await writeBatch(shelfEntries(id, size.cols, size.rows, [], (number) => t('shelf.name', { number })))
@@ -87,7 +90,7 @@ function LocationsScreen() {
         <div className="flex min-h-14 items-center gap-2 px-4" data-testid="location-row" style={{ paddingLeft: 16 + depth * 18 }}>
           <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{row.name}</span>
           <span className="code text-[9px] text-muted-foreground">{t(`locations.kind.${row.kind}` as MessageKey)}</span>
-          <button aria-label={t('locations.addChild')} onClick={() => startEdit(undefined, row.id)} className="text-primary"><Plus size={16} /></button>
+          {row.kind !== 'stack' && <button aria-label={t('locations.addChild')} onClick={() => startEdit(undefined, row.id)} className="text-primary"><Plus size={16} /></button>}
           <button aria-label={t('locations.edit')} onClick={() => startEdit(row)} className="text-muted-foreground">✎</button>
           <button aria-label={t('sections.up')} onClick={() => void move(row, -1)} className="text-muted-foreground"><ChevronUp size={15} /></button>
           <button aria-label={t('sections.down')} onClick={() => void move(row, 1)} className="text-muted-foreground"><ChevronDown size={15} /></button>
@@ -135,6 +138,7 @@ function LocationsScreen() {
                 ))}
               </div>
             </div>
+            {kind === 'furniture' && <div className="mt-3"><PlaceChooser value={place === 'stack' ? 'shelf' : place} onChange={setPlace} options={FURNITURE} /></div>}
             {sized && (
               <div className="mt-4">
                 <span className="eyebrow mb-2 block">{t('shelf.title')}</span>
@@ -145,7 +149,7 @@ function LocationsScreen() {
               <span className="eyebrow mb-2 block">{t('locations.parent')}</span>
               <select className={inputClass} value={parentId ?? ''} onChange={(e) => setParentId(e.target.value || null)}>
                 <option value="">{t('locations.root')}</option>
-                {locations.filter((row) => !row.deleted_at).map((row) => (
+                {locations.filter((row) => !row.deleted_at && row.kind !== 'stack').map((row) => (
                   <option key={row.id} value={row.id}>{row.name}</option>
                 ))}
               </select>

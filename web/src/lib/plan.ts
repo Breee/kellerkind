@@ -43,7 +43,13 @@ export function placeAt(x: number, y: number, id: string, siblings: LocationRow[
 }
 
 export function hasPlan(row: LocationRow): boolean {
-  return row.kind !== 'position'
+  return row.kind !== 'position' && row.kind !== 'stack'
+}
+
+// F19-19: the boxes of a stack, top first. The box put there last is on top.
+export function pile<T extends { id: string; location_id: string | null; placed_at: string; deleted_at: string | null }>(stackId: string, boxes: T[]): T[] {
+  return boxes.filter((box) => !box.deleted_at && box.location_id === stackId)
+    .sort((a, b) => (b.placed_at ?? '').localeCompare(a.placed_at ?? '') || b.id.localeCompare(a.id))
 }
 
 export function childKind(kind: LocationKind): LocationKind {
@@ -88,34 +94,50 @@ export function shelfCells(cols: number, rows: number): Block[] {
   return cells
 }
 
-// The writes that give a shelf its compartments. Existing children keep their place; a cell that is taken is skipped.
+type ShelfEntry = { entity: 'location' | 'box'; id?: string; op?: 'delete'; payload: Record<string, unknown> }
+
+// F19-13: the writes that make a shelf exactly cols × rows compartments named in order. Existing compartments keep
+// their boxes and take the first cells; compartments that no longer fit are deleted and their boxes go to the shelf itself.
 export function shelfEntries(
   shelfId: string, cols: number, rows: number, children: LocationRow[], nameOf: (number: number) => string,
-): { entity: 'location'; id?: string; payload: Record<string, unknown> }[] {
+  boxes: { id: string; location_id: string | null; deleted_at: string | null }[] = [], now = '',
+): ShelfEntry[] {
   const order = [...children].sort((a, b) => {
     const [first, second] = [blockOf(a), blockOf(b)]
     if (first && second) return first.y - second.y || first.x - second.x
     return first ? -1 : second ? 1 : a.sort - b.sort
   })
-  const names = new Set(children.map((row) => row.name.toLowerCase()))
-  const entries: { entity: 'location'; id?: string; payload: Record<string, unknown> }[] = []
   const cells = shelfCells(cols, rows)
-  let number = 0
-  cells.forEach((cell, index) => {
-    const plan = { plan_x: cell.x, plan_y: cell.y, plan_w: cell.w, plan_h: cell.h }
-    const row = order[index]
-    if (row) {
-      const now = blockOf(row)
-      if (!now || now.x !== cell.x || now.y !== cell.y || now.w !== cell.w || now.h !== cell.h) entries.push({ entity: 'location', id: row.id, payload: plan })
-      return
-    }
-    do number += 1; while (names.has(nameOf(number).toLowerCase()))
-    entries.push({ entity: 'location', payload: { name: nameOf(number), parent_id: shelfId, kind: 'position', sort: index, ...plan } })
-  })
+  const entries: ShelfEntry[] = []
   for (const row of order.slice(cells.length)) {
-    if (blockOf(row)) entries.push({ entity: 'location', id: row.id, payload: { plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 } })
+    for (const box of boxes) {
+      if (box.location_id === row.id && !box.deleted_at) entries.push({ entity: 'box', id: box.id, payload: { location_id: shelfId, placed_at: now } })
+    }
+    entries.push({ entity: 'location', id: row.id, op: 'delete', payload: {} })
   }
+  const kept = order.slice(0, cells.length)
+  // Names are unique per shelf: a compartment whose name another one is about to take steps aside first.
+  kept.forEach((row, index) => {
+    const taken = kept.findIndex((_, at) => at !== index && nameOf(at + 1).toLowerCase() === row.name.toLowerCase())
+    if (taken !== -1 && taken < index) entries.push({ entity: 'location', id: row.id, payload: { name: `${row.name} ${row.id.slice(-6)}` } })
+  })
+  cells.forEach((cell, index) => {
+    const fields = { name: nameOf(index + 1), sort: index, plan_x: cell.x, plan_y: cell.y, plan_w: cell.w, plan_h: cell.h }
+    const row = kept[index]
+    if (!row) { entries.push({ entity: 'location', payload: { ...fields, parent_id: shelfId, kind: 'position' } }); return }
+    const now = blockOf(row)
+    const same = now && now.x === cell.x && now.y === cell.y && now.w === cell.w && now.h === cell.h && row.name === fields.name && row.sort === index
+    if (!same) entries.push({ entity: 'location', id: row.id, payload: fields })
+  })
   return entries
+}
+
+// The size of a shelf as its compartments show it; null if they are not an even grid.
+export function shelfSize(children: LocationRow[]): { cols: number; rows: number } | null {
+  const blocks = children.map(blockOf).filter((block): block is Block => block !== null)
+  const cols = new Set(blocks.map((block) => block.x)).size
+  const rows = new Set(blocks.map((block) => block.y)).size
+  return blocks.length > 0 && cols * rows === blocks.length ? { cols, rows } : null
 }
 
 // F19-17: compartments of a shelf that has none of them on its plan are stacked top to bottom, in their order.

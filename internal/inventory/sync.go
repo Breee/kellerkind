@@ -33,8 +33,10 @@ var validUnits = map[string]bool{
 }
 
 var validKinds = map[string]bool{
-	"site": true, "room": true, "furniture": true, "position": true,
+	"site": true, "room": true, "furniture": true, "stack": true, "position": true,
 }
+
+var validFurnitureIcons = map[string]bool{"cabinet": true, "freezer": true}
 
 // Handler serves the inventory API.
 type Handler struct {
@@ -373,6 +375,14 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 			if live == 0 {
 				return nil, conflict("Parent location does not exist.")
 			}
+			var stacks int
+			if err := tx.QueryRowContext(ctx,
+				"SELECT COUNT(*) FROM locations WHERE id = ? AND kind = 'stack'", parent).Scan(&stacks); err != nil {
+				return nil, err
+			}
+			if stacks > 0 {
+				return nil, invalid("A stack has no sub-locations.")
+			}
 		}
 		kind := str("kind")
 		if kind == "" {
@@ -380,6 +390,16 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		}
 		if !validKinds[kind] {
 			return nil, invalid("Unknown location kind.")
+		}
+		if kind == "stack" {
+			var children int
+			if err := tx.QueryRowContext(ctx,
+				"SELECT COUNT(*) FROM locations WHERE parent_id = ? AND deleted_at IS NULL", id).Scan(&children); err != nil {
+				return nil, err
+			}
+			if children > 0 {
+				return nil, invalid("A stack has no sub-locations.")
+			}
 		}
 		if err := checkTree(ctx, tx, id, parent); err != nil {
 			return nil, err
@@ -393,8 +413,12 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		} else if x < 0 || y < 0 || w < 1 || h < 1 || x+w > PlanSize || y+h > PlanSize {
 			return nil, invalid("The plan block is outside the grid.")
 		}
+		icon := str("icon")
+		if icon != "" && (kind != "furniture" || !validFurnitureIcons[icon]) {
+			return nil, invalid("Unknown furniture icon.")
+		}
 		fields = map[string]any{"name": name, "parent_id": nullable(parent), "kind": kind, "sort": intVal("sort"),
-			"plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h}
+			"plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h, "icon": icon}
 
 	case EntityCode:
 		code := strings.ToUpper(strings.TrimSpace(str("code")))
@@ -460,8 +484,14 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if itemType != "" && !validItemTypes[itemType] {
 			return nil, invalid("Unknown item type.")
 		}
+		placedAt := str("placed_at")
+		if placedAt != "" {
+			if _, err := time.Parse(time.RFC3339, placedAt); err != nil {
+				return nil, invalid("placed_at must be a timestamp.")
+			}
+		}
 		fields = map[string]any{"name": name, "section_id": nullable(section), "location_id": nullable(location),
-			"notes": notes, "photo_id": nullable(photo), "icon": icon, "item_type": itemType}
+			"notes": notes, "photo_id": nullable(photo), "icon": icon, "item_type": itemType, "placed_at": placedAt}
 
 	case EntityItem:
 		box := strings.TrimSpace(str("box_id"))

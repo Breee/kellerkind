@@ -651,6 +651,41 @@ func TestLocationPlanBlockStaysInsideTheGrid(t *testing.T) {
 	}
 }
 
+func TestStackHasNoSubLocationsAndBoxesKeepPlacedAt(t *testing.T) {
+	th := newHarness(t)
+	stack, shelf := newID(), newID()
+	if out, reason := th.apply(t, mutation(EntityLocation, stack, "upsert", stamp(0), map[string]any{"name": "Stapel", "kind": "stack"})); !out.applied {
+		t.Fatalf("stack rejected: %q", reason)
+	}
+	if out, reason := th.apply(t, mutation(EntityLocation, newID(), "upsert", stamp(0), map[string]any{"name": "Fach", "parent_id": stack})); out.applied || reason != "invalid" {
+		t.Fatalf("child of a stack accepted: %+v %q", out, reason)
+	}
+	th.apply(t, mutation(EntityLocation, shelf, "upsert", stamp(0), map[string]any{"name": "Regal", "kind": "furniture"}))
+	th.apply(t, mutation(EntityLocation, newID(), "upsert", stamp(0), map[string]any{"name": "Fach", "parent_id": shelf, "kind": "position"}))
+	if out, reason := th.apply(t, mutation(EntityLocation, shelf, "upsert", stamp(time.Second), map[string]any{"name": "Regal", "kind": "stack"})); out.applied || reason != "invalid" {
+		t.Fatalf("shelf with a compartment became a stack: %+v %q", out, reason)
+	}
+	if out, reason := th.apply(t, mutation(EntityLocation, newID(), "upsert", stamp(0), map[string]any{"name": "Truhe", "kind": "furniture", "icon": "freezer"})); !out.applied {
+		t.Fatalf("freezer rejected: %q", reason)
+	}
+	for _, bad := range []map[string]any{{"name": "A", "kind": "furniture", "icon": "sofa"}, {"name": "B", "kind": "room", "icon": "freezer"}} {
+		if out, reason := th.apply(t, mutation(EntityLocation, newID(), "upsert", stamp(0), bad)); out.applied || reason != "invalid" {
+			t.Fatalf("icon accepted: %+v %q", out, reason)
+		}
+	}
+	box := newID()
+	if out, reason := th.apply(t, mutation(EntityBox, box, "upsert", stamp(0), map[string]any{"location_id": stack, "placed_at": "yesterday"})); out.applied || reason != "invalid" {
+		t.Fatalf("bad placed_at accepted: %+v %q", out, reason)
+	}
+	if out, reason := th.apply(t, mutation(EntityBox, box, "upsert", stamp(0), map[string]any{"location_id": stack, "placed_at": "2026-11-30T10:00:00.000Z"})); !out.applied {
+		t.Fatalf("box rejected: %q", reason)
+	}
+	var placed string
+	if err := th.db.QueryRow("SELECT placed_at FROM boxes WHERE id = ?", box).Scan(&placed); err != nil || placed != "2026-11-30T10:00:00.000Z" {
+		t.Fatalf("placed_at %q %v", placed, err)
+	}
+}
+
 func TestLocationParentMustBeLive(t *testing.T) {
 	th := newHarness(t)
 	parent := newID()

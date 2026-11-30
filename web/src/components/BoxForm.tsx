@@ -55,6 +55,7 @@ export function BoxForm({
         await writeBatch([
           { entity: 'box', id: box.id, payload: {
             ...box, name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes, icon,
+            ...((locationId || null) !== box.location_id ? { placed_at: locationId ? now : '' } : {}),
           } },
           ...(changed ? [
             ...(currentCode ? [{ entity: 'code' as const, id: currentCode.id, payload: { ...currentCode, retired_at: now } }] : []),
@@ -70,7 +71,7 @@ export function BoxForm({
           ? { entity: 'code' as const, id: (activeCode ?? stock)!.id, payload: { code, box_id: newBoxId, retired_at: null } }
           : { entity: 'code' as const, payload: { code, box_id: newBoxId, created_at: now } }
         await writeBatch([codeEntry, { entity: 'box', id: newBoxId, payload: {
-          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes, icon,
+          name: name.trim(), section_id: sectionId || null, location_id: locationId || null, notes, icon, placed_at: locationId ? now : '',
         } }])
         if (newPhoto) await saveEntityPhoto('box', newBoxId, newPhoto)
       }
@@ -100,7 +101,7 @@ export function BoxForm({
             <LocationPicker value={locationId || null} locations={locations}
               onChange={(id) => setLocationId(id ?? '')} />
           </Field>
-          <Whereabouts locationId={locationId || null} locations={withShelfLayout(locations)} />
+          <Whereabouts locationId={locationId || null} locations={withShelfLayout(locations)} boxes={boxes} boxId={box?.id} />
         </div>
         <div className="mt-4">
           <Field label={t('boxes.notes')}>

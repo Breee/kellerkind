@@ -26,3 +26,7 @@ The user wants a plan of the cellar, from above and from the front, to find a bo
 - A thing can be on the plan only if it is a location. A door or a window cannot be drawn.
 - Sizes are rough. The plan shows order and neighbourhood, not metres.
 - Last write wins per location, so a block moved on two devices ends up where the later edit put it.
+
+## Later
+
+- The compartments of a shelf are not edited as free blocks. A shelf is an even grid set by its size (F19-12, F19-13); the blocks are still stored the same way.

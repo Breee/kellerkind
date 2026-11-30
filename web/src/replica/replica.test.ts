@@ -102,6 +102,9 @@ describe('client-side validation mirrors the server', () => {
     const deep = { id: '01CCCCCCCCCCCCCCCCCCCCCCCCC', parent_id: child.id, name: 'Links', kind: 'position', sort: 0 } as LocationRow
     const bottom = { id: '01DDDDDDDDDDDDDDDDDDDDDDDDD', parent_id: deep.id, name: 'Bottom', kind: 'position', sort: 0 } as LocationRow
     expect(validateLocation({ id: '01FFFFFFFFFFFFFFFFFFFFFFFFG', name: 'Too deep', parent_id: bottom.id, kind: 'position' }, [...all, deep, bottom], [])).toBe('validation.depth')
+    const stack = { id: '01GGGGGGGGGGGGGGGGGGGGGGGGG', parent_id: root.id, name: 'Stapel', kind: 'stack', sort: 0 } as LocationRow
+    expect(validateLocation({ id: '01HHHHHHHHHHHHHHHHHHHHHHHHH', name: 'Drauf', parent_id: stack.id, kind: 'position' }, [...all, stack], [])).toBe('validation.stackChild')
+    expect(validateLocation({ id: child.id, name: 'Regal', parent_id: root.id, kind: 'stack' }, [...all, deep], [])).toBe('validation.stackChild')
   })
 
   it('applies delete and item rules', () => {

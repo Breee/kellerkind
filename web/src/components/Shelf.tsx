@@ -1,3 +1,4 @@
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { EntityIcon } from '@/lib/icons'
@@ -10,15 +11,19 @@ const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 export const shelfFrame = 'relative aspect-square overflow-hidden rounded-xl border-[5px] border-[#30343b] bg-[#0d0e10]'
 
 // What a compartment shows: its name and the boxes that are in it.
-export function CompartmentContent({ name, boxes, codes, active }: { name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean }) {
+// With `onGrab` the boxes can be picked up (F19-21).
+export function CompartmentContent({ name, boxes, codes, active, onGrab, grabbed }: {
+  name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean
+  onGrab?: (event: ReactPointerEvent<HTMLElement>, box: BoxRow) => void; grabbed?: string
+}) {
   const shown = boxes.slice(0, 3)
   return (
     <>
       <span className={`pointer-events-none block truncate text-[9px] font-semibold uppercase tracking-[.08em] ${active ? '' : 'text-muted-foreground'}`}>{name}</span>
       <span className="pointer-events-none mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
         {shown.map((box) => (
-          <span key={box.id} data-testid="shelf-box"
-            className={`flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
+          <span key={box.id} data-testid="shelf-box" onPointerDown={onGrab && ((event) => onGrab(event, box))}
+            className={`${onGrab ? 'pointer-events-auto cursor-grab touch-none' : ''} ${grabbed === box.id ? 'opacity-30' : ''} flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
             <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
             <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
           </span>

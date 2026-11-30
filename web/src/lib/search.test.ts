@@ -6,7 +6,7 @@ const base = {
   updated_at: '', updated_by: '', server_seq: 0, deleted_at: null,
 }
 const box = (id: string, name: string, location_id: string | null = null): BoxRow => ({
-  ...base, id, name, section_id: null, location_id, notes: '', photo_id: null, icon: '', item_type: '',
+  ...base, id, name, section_id: null, location_id, notes: '', photo_id: null, icon: '', item_type: '', placed_at: '',
 })
 const item = (id: string, name: string, box_id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   ...base, id, name, box_id, quantity: 1, unit: 'pcs', expiry: null, barcode: null,
@@ -17,7 +17,7 @@ const code = (id: string, value: string, box_id: string): CodeRow => ({
   ...base, id, code: value, box_id, batch_id: null, retired_at: null, created_at: '',
 })
 const location = (id: string, name: string, parent_id: string | null): LocationRow => ({
-  ...base, id, name, parent_id, kind: 'room', sort: 0, plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0,
+  ...base, id, name, parent_id, kind: 'room', sort: 0, icon: '', plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0,
 })
 
 describe('search normalisation and grouping', () => {

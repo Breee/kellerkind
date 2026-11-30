@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n'
-import { PLAN_SIZE, blockOf } from '@/lib/plan'
-import type { LocationRow } from '@/replica/types'
+import { PLAN_SIZE, blockOf, pile } from '@/lib/plan'
+import type { BoxRow, LocationRow } from '@/replica/types'
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
@@ -22,8 +22,29 @@ function Minimap({ rows, marked, shelf, testId, caption }: { rows: LocationRow[]
   )
 }
 
+// F19-19: the pile from the side, top first; a box that is new to the stack goes on top.
+function Pile({ stack, boxes, boxId }: { stack: LocationRow; boxes: BoxRow[]; boxId?: string }) {
+  const t = useT()
+  const stored = pile(stack.id, boxes).map((box) => box.id)
+  const ids = boxId && stored.includes(boxId) ? stored : [boxId ?? '', ...stored]
+  const nth = ids.indexOf(boxId ?? '') + 1
+  return (
+    <figure className="w-24 min-w-0" data-testid="where-stack">
+      <div className="flex aspect-square flex-col justify-end gap-[3px] overflow-hidden rounded-lg border border-white/[.12] bg-[#0d0e10] p-2">
+        {ids.map((id, index) => (
+          <span key={id || 'new'} data-testid="where-slab" aria-current={index === nth - 1 || undefined}
+            className={`max-h-4 min-h-0 flex-1 rounded-[3px] ${index === nth - 1 ? 'bg-primary' : 'bg-[#2a2e35]'}`} />
+        ))}
+      </div>
+      <figcaption className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+        {nth === 1 ? t('stack.top', { name: stack.name }) : t('stack.nth', { name: stack.name, n: nth })}
+      </figcaption>
+    </figure>
+  )
+}
+
 // F19-18: two minimaps on the box page: the room from above with the shelf marked, the shelf from the front with the compartment marked.
-export function Whereabouts({ locationId, locations }: { locationId: string | null; locations: LocationRow[] }) {
+export function Whereabouts({ locationId, locations, boxes = [], boxId }: { locationId: string | null; locations: LocationRow[]; boxes?: BoxRow[]; boxId?: string }) {
   const t = useT()
   const live = (id: string | null) => locations.find((row) => row.id === id && !row.deleted_at)
   const blocksIn = (id: string) => locations.filter((row) => !row.deleted_at && row.parent_id === id && blockOf(row))
@@ -33,10 +54,12 @@ export function Whereabouts({ locationId, locations }: { locationId: string | nu
   const shelf = parent?.kind === 'furniture' && blockOf(here) ? parent : undefined
   const marked = shelf ?? here
   const room = blockOf(marked) ? live(marked.parent_id) : undefined
-  if (!room && !shelf) return null
+  const stack = here.kind === 'stack' ? here : undefined
+  if (!room && !shelf && !stack) return null
   return (
     <div className="mt-4 flex gap-4" data-testid="whereabouts">
       {room && <Minimap testId="where-room" rows={blocksIn(room.id)} marked={marked.id} shelf={false} caption={`${room.name} · ${marked.name}`} />}
+      {stack && <Pile stack={stack} boxes={boxes} boxId={boxId} />}
       {shelf && <Minimap testId="where-shelf" rows={blocksIn(shelf.id)} marked={here.id} shelf caption={`${t('plan.front')} · ${here.name}`} />}
     </div>
   )

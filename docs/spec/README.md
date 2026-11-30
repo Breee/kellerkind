@@ -109,6 +109,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0015](../adr/0015-memorable-codes.md) | Codes are word slugs or chosen by the user |
 | [0016](../adr/0016-item-types.md) | Item type lives on the section; barcodes are remembered from the household's own items |
 | [0017](../adr/0017-plan-is-a-grid-of-blocks.md) | The plan is a grid of blocks stored on the location |
+| [0018](../adr/0018-stack-order-from-placed-at.md) | A stack orders its boxes by when they were placed |
 
 ## Open decisions
 

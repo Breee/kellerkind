@@ -20,7 +20,7 @@ export interface SectionRow extends CommonRow {
   item_type: string
 }
 
-export type LocationKind = 'site' | 'room' | 'furniture' | 'position'
+export type LocationKind = 'site' | 'room' | 'furniture' | 'stack' | 'position'
 
 export interface LocationRow extends CommonRow {
   parent_id: string | null
@@ -31,6 +31,7 @@ export interface LocationRow extends CommonRow {
   plan_y: number
   plan_w: number
   plan_h: number
+  icon: string
 }
 
 export interface CodeRow extends CommonRow {
@@ -49,6 +50,7 @@ export interface BoxRow extends CommonRow {
   photo_id: string | null
   icon: string
   item_type: string
+  placed_at: string
 }
 
 export interface ItemRow extends CommonRow {

@@ -58,7 +58,8 @@ Tree.
 |---|---|
 | `parent_id` | null = root, else a **live** (non-deleted) location, no cycles |
 | `name` | 1–40, unique among siblings |
-| `kind` | `site` \| `room` \| `furniture` \| `position` |
+| `kind` | `site` \| `room` \| `furniture` \| `stack` \| `position`; a `stack` cannot be a parent |
+| `icon` | empty (shelf), `cabinet` or `freezer`; only for `furniture`; what the block is drawn as on the room plan |
 | `sort` | integer |
 | `plan_x`, `plan_y` | integers 0–11: column and row of the block on the plan of the parent (F19) |
 | `plan_w`, `plan_h` | integers 0–12. `plan_w` 0 = not on the plan, then all four are 0. Else `plan_x + plan_w ≤ 12` and `plan_y + plan_h ≤ 12` |
@@ -93,6 +94,7 @@ Alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. QR content: `{BASE_URL}/b/{code}`.
 | `name` | 1–80, default empty until first edit; empty displays the code |
 | `section_id` | null allowed |
 | `location_id` | null allowed |
+| `placed_at` | empty or RFC 3339 UTC; set by the device when `location_id` changes; orders the boxes of a stack (ADR 0018) |
 | `notes` | 0–2000 |
 | `icon` | lucide icon name, 0–64 chars, empty = default glyph |
 | `item_type` | empty or an item type; only used while the box has no section |

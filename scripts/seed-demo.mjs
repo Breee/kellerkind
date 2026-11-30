@@ -75,14 +75,14 @@ const at = (plan_x, plan_y, plan_w, plan_h) => ({ plan_x, plan_y, plan_w, plan_h
 const house = put('location', { name: 'Haus', kind: 'site', sort: 0 })
 const cellar = put('location', { name: 'Keller', kind: 'room', parent_id: house, sort: 0, ...at(0, 6, 8, 6) })
 const shelfA = put('location', { name: 'Regal A', kind: 'furniture', parent_id: cellar, sort: 0, ...at(0, 0, 2, 7) })
-const shelfATop = put('location', { name: 'Fach oben', kind: 'position', parent_id: shelfA, sort: 0, ...at(0, 0, 12, 4) })
-const shelfABottom = put('location', { name: 'Fach unten', kind: 'position', parent_id: shelfA, sort: 1, ...at(0, 8, 12, 4) })
-put('location', { name: 'Fach Mitte', kind: 'position', parent_id: shelfA, sort: 2, ...at(0, 4, 12, 4) })
+const [shelfATop, , shelfABottom] = [1, 2, 3].map((n, i) => put('location', { name: `Fach ${n}`, kind: 'position', parent_id: shelfA, sort: i, ...at(0, i * 4, 12, 4) }))
 const shelfB = put('location', { name: 'Regal B', kind: 'furniture', parent_id: cellar, sort: 1, ...at(3, 0, 6, 2) })
-const chest = put('location', { name: 'Tiefkühltruhe', kind: 'furniture', parent_id: cellar, sort: 2, ...at(8, 9, 4, 3) })
-put('location', { name: 'Werkbank', kind: 'furniture', parent_id: cellar, sort: 3, ...at(10, 0, 2, 6) })
+const [shelfBLeft, shelfBRight] = [1, 2, 3, 4].map((n, i) => put('location', { name: `Fach ${n}`, kind: 'position', parent_id: shelfB, sort: i, ...at((i % 2) * 6, Math.floor(i / 2) * 6, 6, 6) }))
+const chest = put('location', { name: 'Tiefkühltruhe', kind: 'furniture', icon: 'freezer', parent_id: cellar, sort: 2, ...at(8, 9, 4, 3) })
+put('location', { name: 'Werkzeugschrank', kind: 'furniture', icon: 'cabinet', parent_id: cellar, sort: 3, ...at(10, 0, 2, 6) })
 put('location', { name: 'Weinregal', kind: 'furniture', parent_id: cellar, sort: 4, ...at(0, 9, 4, 3) })
 const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1, ...at(0, 0, 12, 4) })
+const pile = put('location', { name: 'Kistenstapel', kind: 'stack', parent_id: attic, sort: 0, ...at(1, 1, 3, 3) })
 const garage = put('location', { name: 'Garage', kind: 'site', sort: 1 })
 
 const freezer = rows.find((row) => row.entity === 'section' && !row.deleted_at && row.item_type === 'freezer')?.id
@@ -128,7 +128,7 @@ const boxes = [
     ],
   },
   {
-    code: 'WINTER-JACKE-105', name: 'Winterjacken', icon: 'shirt', section: clothes, location: attic,
+    code: 'WINTER-JACKE-105', name: 'Winterjacken', icon: 'shirt', section: clothes, location: pile,
     items: [
       { name: 'Daunenjacke blau', quantity: 1, size: 'L', person: 'Bree', season: 'winter' },
       { name: 'Skihose', quantity: 2, size: '140', person: 'Mika', season: 'winter' },
@@ -137,7 +137,7 @@ const boxes = [
     ],
   },
   {
-    code: 'BABY-KLEIN-106', name: 'Babykleidung 62–74', icon: 'baby', section: clothes, location: attic,
+    code: 'BABY-KLEIN-106', name: 'Babykleidung 62–74', icon: 'baby', section: clothes, location: pile,
     notes: 'Für Tante Jule aufheben.',
     items: [
       { name: 'Strampler', quantity: 12, size: '68', season: 'all' },
@@ -146,7 +146,7 @@ const boxes = [
     ],
   },
   {
-    code: 'ZELT-WALD-107', name: 'Zelt & Schlafsäcke', icon: 'tent', section: camping, location: shelfB,
+    code: 'ZELT-WALD-107', name: 'Zelt & Schlafsäcke', icon: 'tent', section: camping, location: shelfBLeft,
     items: [
       { name: 'Zelt 4 Personen', quantity: 1, tag: 'Zelt' },
       { name: 'Schlafsack', quantity: 4, tag: 'Schlafen' },
@@ -155,7 +155,7 @@ const boxes = [
     ],
   },
   {
-    code: 'KOCHER-GAS-108', name: 'Campingküche', icon: 'coffee', section: camping, location: shelfB,
+    code: 'KOCHER-GAS-108', name: 'Campingküche', icon: 'coffee', section: camping, location: shelfBRight,
     items: [
       { name: 'Gaskocher', quantity: 1, tag: 'Kochen' },
       { name: 'Gaskartusche', quantity: 3, tag: 'Kochen' },
@@ -175,7 +175,7 @@ const boxes = [
     items: [{ name: 'Schlauch 28"', quantity: 3 }, { name: 'Kettenöl', quantity: 1 }, { name: 'Flickzeug', quantity: 2 }],
   },
   {
-    code: 'LICHT-STERN-111', name: 'Weihnachtsdeko', icon: 'gift', section: null, location: attic, type: 'things',
+    code: 'LICHT-STERN-111', name: 'Weihnachtsdeko', icon: 'gift', section: null, location: pile, type: 'things',
     items: [{ name: 'Lichterkette', quantity: 4 }, { name: 'Christbaumkugeln', quantity: 36 }, { name: 'Krippe', quantity: 1 }],
   },
   {
@@ -186,9 +186,10 @@ const boxes = [
 
 const printed = []
 for (const box of boxes) {
+  const placed = box.location ? new Date(Date.now() - (boxes.length - boxes.indexOf(box)) * 60000).toISOString() : ''
   const id = put('box', {
     name: box.name, section_id: box.section ?? '', location_id: box.location ?? '',
-    notes: box.notes ?? '', icon: box.icon, item_type: box.type ?? '',
+    notes: box.notes ?? '', icon: box.icon, item_type: box.type ?? '', placed_at: placed,
   })
   printed.push(`${box.code}  ${id}  ${box.name || '(ohne Namen)'}`)
   put('code', { code: box.code, box_id: id, created_at: now })
