@@ -12,12 +12,12 @@ function Minimap({ rows, marked, shelf, testId, caption }: { rows: LocationRow[]
           const block = blockOf(row)!
           return (
             <span key={row.id} data-testid="where-block" aria-current={row.id === marked || undefined}
-              className={`absolute ${shelf ? 'border border-[#30343b]' : 'rounded-[3px] border border-[#0d0e10]'} ${row.id === marked ? 'bg-primary' : 'bg-[#2a2e35]'}`}
+              className={`absolute ${shelf ? 'border border-[#0d0e10]' : 'rounded-[3px] border border-[#0d0e10]'} ${row.id === marked ? 'bg-primary' : 'bg-[#2a2e35]'}`}
               style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }} />
           )
         })}
       </div>
-      <figcaption className="mt-1.5 truncate text-[11px] text-muted-foreground">{caption}</figcaption>
+      <figcaption className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{caption}</figcaption>
     </figure>
   )
 }
