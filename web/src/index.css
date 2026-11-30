@@ -74,29 +74,43 @@
   .code { @apply font-mono text-[10px] tracking-wide; }
 }
 
-/* F16 — print CSS. No PDF library: the browser owns A4 pagination. */
+/* F16 — print CSS. No PDF library. Labels are sized in mm; the screen
+   preview is the same markup zoomed down. */
 .print-sheet { background: #fff; color: #000; }
-.print-grid { display: grid; width: 100%; }
+.print-page {
+  box-sizing: border-box; background: #fff; color: #000; overflow: hidden;
+  display: grid; align-content: start; justify-content: center;
+}
 .print-label {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border: 1px solid #000; background: #fff; break-inside: avoid;
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .6mm; overflow: hidden; background: #fff; outline: .2mm dashed #b5b5b5; outline-offset: -.1mm;
+}
+.print-label img.qr-print, .print-blank-qr { width: var(--qr); height: var(--qr); }
+.print-blank-qr {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: .3mm dashed #999; color: #666; font-size: 2.4mm; text-align: center; line-height: 1.3;
+}
+.print-code { color: #000; font-size: 2.9mm; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+.print-caption {
+  color: #000; font-size: 2.5mm; line-height: 1.1; font-weight: 700; max-width: 100%;
+  padding: 0 1.5mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .print-wordmark { color: #000; font-size: 7pt; font-weight: 800; letter-spacing: .12em; }
-.print-code { color: #000; font-size: 9pt; }
 .qr-print { image-rendering: pixelated; }
 
 @page { size: A4 portrait; margin: 0; }
 @media print {
   html, body { background: #fff !important; color: #000 !important; }
   header, nav, .print-controls { display: none !important; }
-  .print-sheet { width: 210mm; max-width: none; margin: 0 !important; padding: 8mm !important; background: #fff !important; }
-  .print-grid { display: grid !important; width: 100% !important; gap: 0 !important; }
-  .print-label {
-    height: 33mm; border: 1px solid #000 !important; background: #fff !important;
-    break-inside: avoid; page-break-inside: avoid;
-  }
-  .print-label img.qr-print { width: 26mm !important; height: 26mm !important; padding: 0 !important; background: #fff !important; }
-  .print-label .print-code { font-size: 8pt !important; }
+  .app-frame { max-width: none !important; min-height: 0 !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; }
+  .app-frame > main { min-height: 0 !important; padding: 0 !important; }
+  body > div, #root > div { min-height: 0 !important; }
+  .print-root { padding: 0 !important; }
+  .print-preview { zoom: 1 !important; margin: 0 !important; gap: 0 !important; }
+  .print-page { break-after: page; box-shadow: none !important; }
+  .print-page:last-child { break-after: auto; }
+  .print-sheet { width: 210mm; max-width: none; margin: 0 !important; background: #fff !important; }
   [data-testid="single-label"] { width: 100mm; margin: 0 !important; padding: 10mm !important; }
   [data-testid="single-label"] img.qr-print { width: 60mm !important; height: 60mm !important; }
+  [data-testid="single-label"] .print-code { font-size: 9pt; }
 }

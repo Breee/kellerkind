@@ -25,7 +25,7 @@ export function QrImage({
 
   return (
     <div className="flex flex-col items-center">
-      <div className={mono ? 'bg-white p-[2mm]' : 'rounded-[20px] bg-background p-3'}>
+      <div className={mono ? 'bg-white p-[2mm] leading-[0]' : 'rounded-[20px] bg-background p-3'}>
         {src ? <img src={src} width={size} height={size} alt={t('codes.qrCaption', { code })} className={mono ? 'qr-print' : ''} /> : null}
       </div>
       <span className={mono ? 'print-code code' : 'code mt-2 text-primary'}>{code}</span>

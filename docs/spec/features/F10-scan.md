@@ -4,9 +4,9 @@ Phase: 3. Depends: F09. PoC: `02-qr-camera`. Home route.
 
 ## Requirements
 
-- F10-01 `/scan` is live camera, lime viewfinder, shutter optional (continuous decode preferred).
+- F10-01 `/scan` shows the lime viewfinder with a "start camera" button. The camera runs only after the tap, decodes continuously, and stops after a hit, after 60 s without a code, and when the app goes to the background (battery). The stream is not restarted while it runs.
 - F10-02 Accept payload `{BASE_URL}/b/{code}` or the bare code (10 Crockford).
-- F10-03 Known box → navigate to box. Unused → create-box sheet (name, section, location) then box page.
+- F10-03 Every decoded code leaves the scanner and opens its own screen `/b/{code}`: known box → box; unused → create-box screen (name, section, location) then box page; unknown → F10-04. Each has a link back to scan.
 - F10-04 Unknown + online → not our label. Unknown + offline → "Ohne Netz, Code nicht auf diesem Gerät".
 - F10-05 Camera denied: explanation + text field for the code.
 - F10-06 Last 3 scans as a strip (replica ids).

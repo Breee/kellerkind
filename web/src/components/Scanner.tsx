@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Flashlight, Keyboard } from 'lucide-react'
+import { Camera, Flashlight, Keyboard } from 'lucide-react'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import { useT } from '@/lib/i18n'
 import { addScan } from '@/replica/db'
@@ -34,19 +34,31 @@ export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): strin
 }
 
 export function Scanner({
-  onDetected, mode = 'qr',
-}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode' }) {
+  onDetected, mode = 'qr', autoStart = false,
+}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
   const last = useRef<string | null>(null)
-  const [status, setStatus] = useState<'starting' | 'running' | 'denied' | 'error'>('starting')
+  const lastAt = useRef(0)
+  const detected = useRef(onDetected)
+  detected.current = onDetected
+  const [status, setStatus] = useState<'idle' | 'starting' | 'running' | 'denied' | 'error'>(autoStart ? 'starting' : 'idle')
+  const [enabled, setEnabled] = useState(autoStart)
   const [manual, setManual] = useState('')
   const [torch, setTorch] = useState(false)
   const [hasTorch, setHasTorch] = useState(false)
 
   useEffect(() => {
+    if (!enabled) return
     let active = true
+    setStatus('starting')
+    const stop = () => { setEnabled(false); setStatus('idle'); setTorch(false); setHasTorch(false) }
+    // The camera costs battery: it stops after a minute without a code
+    // and when the app goes to the background.
+    const idle = setTimeout(stop, 60_000)
+    const onHide = () => { if (document.hidden) stop() }
+    document.addEventListener('visibilitychange', onHide)
     let stream: MediaStream | undefined
     let timer: ReturnType<typeof setInterval> | undefined
     const canvas = document.createElement('canvas')
@@ -63,12 +75,15 @@ export function Scanner({
         const track = stream.getVideoTracks()[0]
         const capabilities = track.getCapabilities?.() as { torch?: boolean } | undefined
         setHasTorch(Boolean(capabilities?.torch))
+        let busy = false
         timer = setInterval(async () => {
           const element = video.current
+          if (busy) return
           if (!ctx || !element || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !element.videoWidth) return
           canvas.width = element.videoWidth
           canvas.height = element.videoHeight
           ctx.drawImage(element, 0, 0, canvas.width, canvas.height)
+          busy = true
           try {
             const hits = await readBarcodes(ctx.getImageData(0, 0, canvas.width, canvas.height), {
               formats: mode === 'barcode' ? ['EAN13', 'EAN8', 'UPCA'] : ['QRCode'],
@@ -76,14 +91,18 @@ export function Scanner({
             })
             if (hits.length > 0) {
               const code = parsePayload(hits[0].text, mode)
-              if (code && code !== last.current) {
+              const now = Date.now()
+              if (code && (code !== last.current || now - lastAt.current > 3000)) {
                 last.current = code
+                lastAt.current = now
                 void addScan(code)
-                onDetected(code)
-              }
+                detected.current(code)
+              } else if (code) lastAt.current = now
             }
           } catch {
             // A single bad frame is not an error; keep decoding.
+          } finally {
+            busy = false
           }
         }, 100)
       } catch (cause) {
@@ -94,10 +113,12 @@ export function Scanner({
     void start()
     return () => {
       active = false
+      clearTimeout(idle)
+      document.removeEventListener('visibilitychange', onHide)
       if (timer) clearInterval(timer)
       stream?.getTracks().forEach((track) => track.stop())
     }
-  }, [onDetected, mode])
+  }, [mode, enabled])
 
   async function toggleTorch() {
     const track = video.current?.srcObject instanceof MediaStream ? video.current.srcObject.getVideoTracks()[0] : undefined
@@ -128,8 +149,16 @@ export function Scanner({
         <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover opacity-90" data-testid="camera" />
         <div className="relative h-[190px] w-[230px] rounded-[28px] border-2 border-primary shadow-[0_0_48px_rgba(200,245,74,.09)]" />
         <p className="relative mt-6 rounded-full bg-black/50 px-3 py-1 text-[11px] text-foreground">
-          {status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t('scan.hint')}
+          {status === 'idle' ? t('scan.idle') : status === 'starting' ? t('scan.starting') : status === 'denied' ? t('scan.denied') : status === 'error' ? t('scan.decodeError') : t('scan.hint')}
         </p>
+        {!enabled && status !== 'denied' && (
+          <button data-testid="scan-start" onClick={() => setEnabled(true)}
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
+            <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground"><Camera size={28} /></span>
+            <span className="text-[14px] font-semibold">{t('scan.start')}</span>
+            <span className="text-[11px] text-muted-foreground">{t('scan.idle')}</span>
+          </button>
+        )}
         {hasTorch && (
           <button data-testid="torch" aria-label={t('scan.torch')} onClick={() => void toggleTorch()}
             className="absolute right-4 top-4 z-10 flex size-11 items-center justify-center rounded-full bg-black/60 text-primary">
@@ -148,7 +177,7 @@ export function Scanner({
         </Card>
       )}
       {status !== 'denied' && (
-        <button onClick={() => setStatus('denied')} className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
+        <button onClick={() => { setEnabled(false); setStatus('denied') }} className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
           <Keyboard size={15} /> {t('scan.manual')}
         </button>
       )}

@@ -11,7 +11,7 @@ export function SyncBanners() {
   const pending = usePendingCount()
 
   return (
-    <div className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 flex-col gap-2 md:bottom-6">
+    <div className="print:hidden fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 flex-col gap-2 md:bottom-6">
       {status.switchUser && (
         <div data-testid="sync-switch" className="card border-warning/30 p-4 text-[12px]">
           <p>{t('sync.switch')}</p>

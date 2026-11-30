@@ -8,7 +8,7 @@ Every box has one current 10-char Crockford code. QR payload is `{BASE_URL}/b/{c
 
 ## Requirements
 
-- F09-01 `POST /api/codes/batch` `{count:1–104}` creates unused codes (admin or member). 104 = 4×26 on A4; default 24.
+- F09-01 `POST /api/codes/batch` `{count:1–104}` creates unused codes (admin or member). There is no separate "request codes" screen: the print page (F16-04) calls it.
 - F09-02 First scan of unused code (F10) creates a box bound to it.
 - F09-03 Creating a box without a code takes one unused stock code, or generates one if stock is empty.
 - F09-04 A code cannot move to another box. Replace label: new code, old `retired_at`; both open the box; UI on retired: "Altes Etikett, ersetzt".

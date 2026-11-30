@@ -37,22 +37,23 @@ export function BoxView({ id, code }: { id?: string; code?: string }) {
 
   if (code && !matchedCode) {
     return (
-      <section className="px-5 pb-28 pt-10">
-        <Card className="p-5">
+      <section className="px-5 pb-28 pt-6">
+        <Link to="/scan" className="mb-5 inline-flex items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
+        <Card className="p-5" data-testid="unknown-code" role="alert">
           <CardTitle>{online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
-          <CardText className="mt-2">{code}</CardText>
+          <CardText className="code mt-2">{code}</CardText>
         </Card>
       </section>
     )
   }
   if (!boxId) {
     return (
-      <section className="px-5 pb-28 pt-6">
-        <Card className="p-5">
-          <CardTitle>{t('scan.createBox')}</CardTitle>
-          <CardText className="mt-2">{t('scan.unused')}</CardText>
-        </Card>
-        <div className="mt-4"><BoxForm codeId={matchedCode?.id} /></div>
+      <section className="px-5 pb-28 pt-6" data-testid="create-box-sheet">
+        <Link to="/scan" className="mb-5 inline-flex items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
+        <h1 className="display-title">{t('scan.createBox')}<span className="text-primary">.</span></h1>
+        <p className="mt-2 text-[13px] text-muted-foreground">{t('scan.unused')}</p>
+        <p className="code mt-3 inline-block rounded-full border border-white/[.12] px-3 py-1.5 text-primary">{matchedCode?.code}</p>
+        <div className="mt-5"><BoxForm codeId={matchedCode?.id} /></div>
       </section>
     )
   }
@@ -338,7 +339,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               </div>
               {barcodeScan && (
                 <div className="mt-3" data-testid="barcode-scanner">
-                  <Scanner mode="barcode" onDetected={(code) => { setBarcodeScan(false); void runLookup(code) }} />
+                  <Scanner mode="barcode" autoStart onDetected={(code) => { setBarcodeScan(false); void runLookup(code) }} />
                 </div>
               )}
               {barcodeHint && <p data-testid="barcode-hint" className="mt-2 text-[11px] text-muted-foreground">{barcodeHint}</p>}

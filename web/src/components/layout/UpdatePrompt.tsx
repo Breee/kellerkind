@@ -11,7 +11,7 @@ export function UpdatePrompt() {
   return (
     <div
       data-testid="update-prompt"
-      className="fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 items-center justify-between gap-3 rounded-[20px] border border-primary/30 bg-card p-4 shadow-2xl"
+      className="print:hidden fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 items-center justify-between gap-3 rounded-[20px] border border-primary/30 bg-card p-4 shadow-2xl"
     >
       <p className="text-[13px] font-semibold">{t('update.title')}</p>
       <Button

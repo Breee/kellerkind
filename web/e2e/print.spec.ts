@@ -20,29 +20,80 @@ async function createBox(page: Page): Promise<{ id: string; code: string }> {
   return { id, code }
 }
 
-test('sheet previews 24 then 40 distinct codes with A4 print styles', async ({ page }) => {
-  await page.goto('/print')
-  await expect(page.locator('[data-testid="print-label"]')).toHaveCount(24, { timeout: 30_000 })
-  const first = await page.locator('[data-testid="print-label"]').evaluateAll((nodes) =>
-    nodes.map((node) => (node as HTMLElement).dataset.code))
-  expect(new Set(first).size).toBe(24)
-  expect(first.every((code) => /^[0-9A-Z]{10}$/.test(code ?? ''))).toBe(true)
+const MM = 96 / 25.4
 
-  await page.locator('[data-testid="print-layout-40"]').click()
-  await expect(page.locator('[data-testid="print-label"]')).toHaveCount(40, { timeout: 30_000 })
+test('labels keep their size, text stays inside, options change pages', async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => { document.body.dataset.printed = 'yes' } })
+  await page.goto('/print')
+  const labels = page.locator('[data-testid="print-label"]')
+  await expect(labels).toHaveCount(30)
+  await expect(page.locator('[data-testid="print-summary"]')).toContainText('30 Etiketten · 1 Seite')
+
+  await page.locator('[data-testid="print-amount"]').fill('40')
+  await expect(labels).toHaveCount(40)
+  await expect(page.locator('[data-testid="print-page"]')).toHaveCount(2)
+
+  // Codes are made on print, not before.
+  await page.locator('[data-testid="print-button"]').click()
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes', { timeout: 30_000 })
+  const codes = await labels.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.code))
+  expect(new Set(codes).size).toBe(40)
+  expect(codes.every((code) => /^[0-9A-Z]{10}$/.test(code ?? ''))).toBe(true)
+
   await page.emulateMedia({ media: 'print' })
-  const grid = page.locator('.print-grid')
-  await expect(grid).toHaveCSS('display', 'grid')
-  const columns = await grid.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length)
-  expect(columns).toBe(5)
-  const labelBox = await page.locator('[data-testid="print-label"]').first().boundingBox()
-  expect(labelBox!.height).toBeGreaterThan(100)
-  const qrBox = await page.locator('[data-testid="print-label"] img.qr-print').first().boundingBox()
-  expect(qrBox!.width).toBeGreaterThan(90) // ≥26 mm at 96 dpi
+  const measure = () => page.evaluate(() => {
+    const label = document.querySelector<HTMLElement>('[data-testid="print-label"]')!
+    const box = label.getBoundingClientRect()
+    const qr = label.querySelector('img')!.getBoundingClientRect()
+    const overflow = [...document.querySelectorAll<HTMLElement>('[data-testid="print-label"]')].some((node) => {
+      const outer = node.getBoundingClientRect()
+      return [...node.querySelectorAll('img, span')].some((child) => {
+        const inner = child.getBoundingClientRect()
+        return inner.left < outer.left - .5 || inner.right > outer.right + .5 || inner.top < outer.top - .5 || inner.bottom > outer.bottom + .5
+      })
+    })
+    const top = document.querySelector('[data-testid="print-page"]')!.getBoundingClientRect()
+    return { width: box.width, height: box.height, qr: qr.width, overflow, page: top.width, perRow:
+      [...document.querySelectorAll('[data-testid="print-page"]:first-child [data-testid="print-label"]')]
+        .filter((node) => Math.abs(node.getBoundingClientRect().top - box.top) < 1).length }
+  })
+  const five = await measure()
+  expect(five.perRow).toBe(5)
+  expect(five.width).toBeCloseTo(38 * MM, 0)
+  expect(five.qr).toBeCloseTo(30 * MM, 0)
+  expect(five.page).toBeCloseTo(210 * MM, 0)
+  expect(five.overflow).toBe(false)
+
+  await page.emulateMedia({ media: 'screen' })
+  await page.locator('[data-testid="print-per-row-2"]').click()
+  await page.emulateMedia({ media: 'print' })
+  const two = await measure()
+  expect(two.perRow).toBe(2)
+  expect(two.width).toBeCloseTo(five.width, 1)
+  expect(two.height).toBeCloseTo(five.height, 1)
+  expect(two.qr).toBeCloseTo(five.qr, 1)
+
+  for (const size of ['s', 'l']) {
+    await page.emulateMedia({ media: 'screen' })
+    await page.locator(`[data-testid="print-size-${size}"]`).click()
+    await page.emulateMedia({ media: 'print' })
+    expect((await measure()).overflow).toBe(false)
+  }
   await expect(page.locator('header')).toBeHidden()
   await expect(page.locator('[data-testid="print-controls"]')).toBeHidden()
-  expect((await page.pdf()).length).toBeGreaterThan(1000)
+  expect((await page.pdf({ preferCSSPageSize: true })).length).toBeGreaterThan(1000)
   await page.emulateMedia({ media: 'screen' })
+})
+
+test('box labels carry the box name', async ({ page }) => {
+  const { code } = await createBox(page)
+  await page.goto('/print')
+  await page.locator('[data-testid="print-source-boxes"]').click()
+  await expect(page.locator('[data-testid="print-button"]')).toBeDisabled()
+  await page.locator('[data-testid="print-select-all"]').click()
+  const label = page.locator(`[data-testid="print-label"][data-code="${code}"]`)
+  await expect(label).toContainText('Druckbox')
+  await expect(label).toContainText(code)
 })
 
 test('single label prints the box QR at ≥40 mm', async ({ page }) => {
