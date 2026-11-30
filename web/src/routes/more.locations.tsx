@@ -4,8 +4,8 @@ import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { useReplicaList } from '@/replica/hooks'
-import { deleteEntity, writeBatch, writeEntity } from '@/replica/db'
-import { locationDepth, validateDelete, validateLocation } from '@/replica/validation'
+import { writeBatch, writeEntity } from '@/replica/db'
+import { locationDepth, validateLocation } from '@/replica/validation'
 import type { BoxRow, LocationKind, LocationRow } from '@/replica/types'
 import type { MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { Empty } from '@/components/Empty'
 import { ShelfSize } from '@/components/Shelf'
-import { shelfEntries } from '@/lib/plan'
+import { removal, removalEntries, shelfEntries } from '@/lib/plan'
+import { deleteNote } from '@/components/Plan'
 import { FURNITURE, PlaceChooser, placeFields, placeOf, type Place } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/more/locations')({
@@ -84,7 +85,8 @@ function LocationsScreen() {
   }
 
   const renderNode = (row: LocationRow, depth: number) => {
-    const blocked = validateDelete('location', row.id, locations, boxes)
+    const doomed = removal(row.id, locations, boxes)
+    const note = deleteNote(t, doomed.places, doomed.boxes.length, locations.find((other) => other.id === row.parent_id)?.name)
     return (
       <div key={row.id} className="border-t border-white/[.06] first:border-0">
         <div className="flex min-h-14 items-center gap-2 px-4" data-testid="location-row" style={{ paddingLeft: 16 + depth * 18 }}>
@@ -97,15 +99,15 @@ function LocationsScreen() {
           {confirm === row.id ? (
             <>
               <button aria-label={t('locations.delete')} className="text-destructive"
-                onClick={() => { void runWrite(() => deleteEntity('location', row.id)); setConfirm(null) }}><Trash2 size={16} /></button>
+                onClick={() => { void runWrite(() => writeBatch(removalEntries(row.id, locations, boxes, new Date().toISOString()))).then((message) => setError(message ?? '')); setConfirm(null) }}><Trash2 size={16} /></button>
               <button aria-label={t('sections.cancel')} onClick={() => setConfirm(null)} className="text-muted-foreground">✕</button>
             </>
           ) : (
-            <button aria-label={t('locations.delete')} title={blocked ? t(blocked) : undefined}
-              onClick={() => (blocked ? setError(t(blocked)) : setConfirm(row.id))}
+            <button aria-label={t('locations.delete')} onClick={() => { setError(''); setConfirm(row.id) }}
               className="text-muted-foreground"><Trash2 size={16} /></button>
           )}
         </div>
+        {confirm === row.id && note && <p className="px-4 pb-3 text-[12px] text-destructive" role="alert" data-testid="location-delete-note" style={{ paddingLeft: 16 + depth * 18 }}>{note}</p>}
         {childrenOf(row.id).map((child) => renderNode(child, depth + 1))}
       </div>
     )

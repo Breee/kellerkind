@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ChevronRight, Package, Pencil, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Package, Pencil, Trash2, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  PLAN_SIZE, blockOf, childKind, fits, hasPlan, moved, overlaps, pile, placeAt, resized, shelfEntries, shelfSize, withDescendants, type Block,
+  PLAN_SIZE, blockOf, childKind, fits, hasPlan, moved, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
   withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
@@ -21,6 +21,13 @@ import { Sheet } from '@/components/Sheet'
 import { PLACES, PlaceIcon, placeFields, placeOf, type Place } from '@/components/PlaceKind'
 import { EntityIcon } from '@/lib/icons'
 import type { MessageKey } from '@/lib/i18n'
+
+export function deleteNote(t: ReturnType<typeof useT>, places: number, boxes: number, target?: string) {
+  return [
+    places > 0 ? t('locations.deleteInside', { count: places }) : '',
+    boxes > 0 ? (target ? t('locations.deleteBoxes', { count: boxes, target }) : t('locations.deleteBoxesNowhere', { count: boxes })) : '',
+  ].filter(Boolean).join(' ')
+}
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
@@ -44,6 +51,16 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const [fill, setFill] = useState<{ cols: number; rows: number } | null>(null)
   // What the finger carries: a new shelf, stack … from the palette, or a box between compartments.
   const [carry, setCarry] = useState<{ place?: Place; box?: BoxRow; x: number; y: number } | null>(null)
+  const [asked, setAsked] = useState<string | null>(null)
+  const undo = useRef<{ id: string; block: Block | null }[]>([])
+  const keys = useRef<((event: KeyboardEvent) => void) | null>(null)
+  keys.current = null
+
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => keys.current?.(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
 
   // A dropped block is shown where it was put until the replica list has caught up.
   useEffect(() => {
@@ -67,6 +84,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const placed = children.filter((row) => blockOf(row))
   const loose = children.filter((row) => !blockOf(row))
   const selected = placed.find((row) => row.id === at)
+  const asking = !!selected && asked === selected.id
   const boxesIn = (row: LocationRow) => {
     const ids = withDescendants(row.id, locations)
     return row.kind === 'stack' ? pile(row.id, boxes) : boxes.filter((box) => box.location_id !== null && ids.has(box.location_id))
@@ -79,7 +97,8 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const unsorted = shelf ? boxes.filter((box) => box.location_id === id) : []
   const current = (row: LocationRow) => (drag?.id === row.id ? drag.block : blockOf(row))
 
-  async function store(row: LocationRow, block: Block | null) {
+  async function store(row: LocationRow, block: Block | null, remember = true) {
+    if (remember) undo.current.push({ id: row.id, block: current(row) })
     setDrag(block ? { id: row.id, block } : null)
     const message = await runWrite(() => writeEntity('location', {
       plan_x: block?.x ?? 0, plan_y: block?.y ?? 0, plan_w: block?.w ?? 0, plan_h: block?.h ?? 0,
@@ -146,7 +165,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     setError(message ?? '')
     if (message) return
     select(created)
-    if (fields.kind === 'furniture' && locationDepth(room!, locations) < 3) setInside({ id: created })
   }
 
   async function moveBox(box: BoxRow, x: number, y: number) {
@@ -217,6 +235,45 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     setError(await runWrite(() => writeEntity('location', { name: value.trim() }, row.id)) ?? '')
   }
 
+  async function destroy(row: LocationRow) {
+    const message = await runWrite(() => writeBatch(removalEntries(row.id, stored, boxes, new Date().toISOString())))
+    setError(message ?? '')
+    setAsked(null)
+    if (!message) select()
+  }
+  const doomed = selected ? removal(selected.id, stored, boxes) : null
+  const askOrDestroy = (row: LocationRow) => {
+    if (asking || (doomed!.places === 0 && doomed!.boxes.length === 0)) void destroy(row)
+    else setAsked(row.id)
+  }
+
+  // F19-23: the keyboard works on the selected block of a plan from above.
+  if (editing && !shelf && !inside) keys.current = (event) => {
+    const target = event.target as HTMLElement
+    if (target.closest('input, textarea, select, [contenteditable]')) return
+    if (event.key === 'Escape') {
+      if (asking) setAsked(null)
+      else if (adding || placing) { setAdding(null); setPlacing(null) }
+      else select()
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      const last = undo.current.pop()
+      const row = last && children.find((child) => child.id === last.id)
+      if (row && (!last.block || fits(last.block, row.id, children))) { event.preventDefault(); void store(row, last.block, false) }
+      return
+    }
+    if (!selected || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); askOrDestroy(selected); return }
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+    const start = current(selected)
+    if (!step || !start) return
+    event.preventDefault()
+    const block = event.shiftKey ? resized(start, step[0], step[1]) : moved(start, step[0], step[1])
+    const changed = block.x !== start.x || block.y !== start.y || block.w !== start.w || block.h !== start.h
+    if (changed && fits(block, selected.id, children)) void store(selected, block)
+  }
+
   // F19-12: a shelf is an even grid of compartments, named in order.
   const shelfNow = shelfSize(children)
   const want = fill ?? shelfNow ?? { cols: 2, rows: 3 }
@@ -257,7 +314,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       <div ref={grid} data-testid="plan-grid" onClick={tapGrid}
         className={`mt-5 lg:max-w-[560px] ${editing && !shelf ? 'touch-none' : ''} ${shelf
           ? `${shelfFrame} w-full`
-          : `relative aspect-square w-full overflow-hidden rounded-2xl border bg-card ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
+          : `relative aspect-square w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
         style={shelf ? undefined : {
           backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
           backgroundSize: `${percent(1)} ${percent(1)}`,
@@ -274,19 +331,24 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               onKeyDown={(event) => { if (event.key === 'Enter') select(row.id) }}
               className={`${editing && !shelf ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shelf
                 ? `${compartmentClass(active, count > 0)} ${clash ? '!border-destructive' : ''}`
-                : `absolute flex select-none flex-col justify-between overflow-hidden rounded-lg border p-1 text-left text-[10px] font-semibold leading-tight md:p-1.5 md:text-[11px] ${
-                  active ? 'border-primary bg-primary text-primary-foreground'
-                    : clash ? 'border-destructive bg-secondary' : count > 0 ? 'border-primary/70 bg-secondary' : 'border-white/[.16] bg-secondary'}`}`}
-              style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h), padding: block.w === 1 || block.h === 1 ? 3 : undefined }}>
+                : `absolute flex select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border px-1 text-center text-[10px] font-semibold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-primary md:text-[11px] ${
+                  active ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20'
+                    : clash ? 'border-destructive bg-[#1d2025]' : count > 0 ? 'border-primary/60 bg-[#1d2025]' : 'border-white/[.14] bg-[#1d2025]'}`}`}
+              style={shelf
+                ? { left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }
+                : { left: `calc(${percent(block.x)} + 2px)`, top: `calc(${percent(block.y)} + 2px)`, width: `calc(${percent(block.w)} - 4px)`, height: `calc(${percent(block.h)} - 4px)` }}>
               {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active}
                 onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} />}
-              {!shelf && <span className="pointer-events-none line-clamp-2 break-words">{row.name}</span>}
-              {!shelf && (count > 0 || placeOf(row)) && (
-                <span className={`pointer-events-none flex items-center gap-1 text-[10px] ${active ? '' : count > 0 ? 'text-primary' : 'text-muted-foreground'}`}>
-                  {placeOf(row) ? <PlaceIcon place={placeOf(row)!} size={12} /> : <Package size={11} />}{count > 0 && count}
+              {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
+              {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words">{row.name}</span>}
+              {!shelf && count > 0 && (
+                <span data-testid="plan-count" className={`pointer-events-none absolute right-1 top-1 rounded-full px-1.5 text-[9px] leading-4 ${active ? 'bg-black/20' : 'bg-primary text-primary-foreground'}`}>{count}</span>
+              )}
+              {editing && !shelf && (
+                <span data-handle="" data-testid="plan-handle" className="absolute bottom-0 right-0 size-6 cursor-nwse-resize">
+                  <span className="pointer-events-none absolute bottom-1 right-1 size-2 rounded-br-[5px] border-b-2 border-r-2 border-current opacity-50" />
                 </span>
               )}
-              {editing && !shelf && <span data-handle="" data-testid="plan-handle" className={`absolute bottom-0 right-0 size-6 cursor-nwse-resize rounded-tl-lg ${active ? 'bg-black/25' : 'bg-primary/40'}`} />}
             </div>
           )
         })}
@@ -346,11 +408,19 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               <input key={selected.id + selected.name} className={inputClass} defaultValue={selected.name} maxLength={40} aria-label={t('plan.rename')} data-testid="plan-rename"
                 onBlur={(event) => void rename(selected, event.target.value)}
                 onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" data-testid="plan-delete" onClick={() => askOrDestroy(selected)}
+                  className="flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('locations.delete')}</button>
                 <button type="button" onClick={() => { void store(selected, null); select() }}
                   className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
-                {open(selected, 'plan-open-edit')}
+                <span className="ml-auto">{open(selected, 'plan-open-edit')}</span>
               </div>
+              {asking && doomed && (
+                <p className="mt-3 text-[12px] text-destructive" role="alert" data-testid="plan-delete-ask">
+                  {deleteNote(t, doomed.places, doomed.boxes.length, room.name)} {t('locations.deleteAgain')}
+                </p>
+              )}
+              <p className="mt-3 hidden text-[11px] text-muted-foreground md:block">{t('plan.keys')}</p>
             </Card>
           )}
           {loose.length > 0 && (

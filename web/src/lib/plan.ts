@@ -1,4 +1,4 @@
-import type { LocationKind, LocationRow } from '@/replica/types'
+import type { BoxRow, LocationKind, LocationRow } from '@/replica/types'
 
 // F19: a plan is a 12 × 12 grid, child locations are blocks on it.
 export const PLAN_SIZE = 12
@@ -160,4 +160,24 @@ export function withShelfLayout(locations: LocationRow[]): LocationRow[] {
 
 export function isShelfMap(row: LocationRow, locations: LocationRow[]): boolean {
   return row.kind === 'furniture' && locations.some((child) => !child.deleted_at && child.parent_id === row.id && blockOf(child) !== null)
+}
+
+// F07-03: deleting a place deletes what is below it; the boxes move up to its parent.
+export function removal(id: string, locations: LocationRow[], boxes: BoxRow[]) {
+  const ids = withDescendants(id, locations)
+  return { places: ids.size - 1, boxes: boxes.filter((box) => !box.deleted_at && box.location_id !== null && ids.has(box.location_id)) }
+}
+
+export function removalEntries(id: string, locations: LocationRow[], boxes: BoxRow[], now: string) {
+  const ids = withDescendants(id, locations)
+  const parent = locations.find((row) => row.id === id)?.parent_id ?? null
+  const depth = (row: LocationRow): number => {
+    const above = row.parent_id ? locations.find((other) => other.id === row.parent_id) : undefined
+    return above ? depth(above) + 1 : 1
+  }
+  return [
+    ...removal(id, locations, boxes).boxes.map((box) => ({ entity: 'box' as const, id: box.id, payload: { location_id: parent, placed_at: parent ? now : '' } })),
+    ...locations.filter((row) => ids.has(row.id)).sort((a, b) => depth(b) - depth(a))
+      .map((row) => ({ entity: 'location' as const, id: row.id, op: 'delete' as const, payload: {} })),
+  ]
 }

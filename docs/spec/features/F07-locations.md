@@ -6,7 +6,7 @@ Phase: 3. [data-model.md](../data-model.md) KK-DM-03. ADR [0009](../../adr/0009-
 
 - F07-01 Tree of locations, kinds `site|room|furniture|stack|position`, max depth 4, unique name among siblings. A stack (boxes on top of each other, F19-19) has no sub-locations.
 - F07-02 `/more/locations` editor: add child, rename, reorder siblings, delete.
-- F07-03 Delete rejected if children or live boxes.
+- F07-03 Deleting a place also deletes the places inside it. Its boxes, and the boxes of the places inside it, move to the parent place (no parent: no place). Before it deletes, the app says how many places go and where how many boxes move, and asks to confirm. The server still rejects a delete of a place that has live children or boxes; the device sends the moves and deletes in the order that satisfies it.
 - F07-04 Box form: path picker (sheet on phone). Null = "Unknown". A shelf with compartments is shown from the front in the sheet (F19-14).
 - F07-05 Display path `Keller / Regal 2 / Links`.
 - F07-06 No cycle on parent change.
@@ -29,7 +29,7 @@ Search result "Hafermilch → Karton 12 → Keller / Regal 2 / Links" is enough 
 
 - [x] Depth 5 rejected
 - [x] Cycle rejected
-- [x] Delete with box rejected
+- [x] Delete removes the places inside and moves the boxes to the parent (unit + e2e)
 - [x] Path shown on box page
 
 ## Implementation note

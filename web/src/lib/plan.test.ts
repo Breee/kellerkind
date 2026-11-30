@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pile, childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
+import { pile, removal, removalEntries, childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
@@ -94,5 +94,19 @@ describe('plan', () => {
     const box = (id: string, placed_at: string, location_id = 'st', deleted_at: string | null = null) => ({ id, location_id, placed_at, deleted_at }) as BoxRow
     const boxes = [box('a', ''), box('b', '2026-01-02T00:00:00Z'), box('c', '2026-01-03T00:00:00Z'), box('d', ''), box('e', '2026-01-04T00:00:00Z', 'other'), box('f', '2026-01-05T00:00:00Z', 'st', 'x')]
     expect(pile('st', boxes).map((row) => row.id)).toEqual(['c', 'b', 'd', 'a'])
+  })
+
+  it('deleting a place moves its boxes to the parent and deletes the places inside, deepest first', () => {
+    const rows = [row('room', null), row('shelf', 'room'), row('top', 'shelf'), row('other', 'room')]
+    const box = (id: string, location: string) => ({ id, location_id: location, deleted_at: null }) as BoxRow
+    const boxes = [box('b1', 'top'), box('b2', 'shelf'), box('b3', 'other')]
+    const doomed = removal('shelf', rows, boxes)
+    expect([doomed.places, doomed.boxes.map((item) => item.id)]).toEqual([1, ['b1', 'b2']])
+    const entries = removalEntries('shelf', rows, boxes, 'now')
+    expect(entries.map((entry) => [entry.entity, entry.id, 'op' in entry ? entry.op : 'upsert'])).toEqual([
+      ['box', 'b1', 'upsert'], ['box', 'b2', 'upsert'], ['location', 'top', 'delete'], ['location', 'shelf', 'delete'],
+    ])
+    expect(entries[0].payload).toEqual({ location_id: 'room', placed_at: 'now' })
+    expect(removalEntries('room', rows, boxes, 'now')[0].payload).toEqual({ location_id: null, placed_at: '' })
   })
 })
