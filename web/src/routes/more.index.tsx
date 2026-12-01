@@ -1,7 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { CalendarClock, Languages, MapPin, Printer, UserRound, Users } from 'lucide-react'
 import { useT, type MessageKey } from '@/lib/i18n'
-import { InstallHint } from '@/components/InstallHint'
 import { Card } from '@/components/ui/card'
 import { groupExpiry } from '@/lib/expiry'
 import { useReplicaList } from '@/replica/hooks'
@@ -54,11 +53,6 @@ function MoreScreen() {
           </Link>
         ))}
       </Card>
-      <div className="mt-5">
-      </div>
-      <div className="mt-5">
-        <InstallHint />
-      </div>
     </section>
   )
 }

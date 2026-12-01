@@ -14,10 +14,6 @@ export function watchInstallOffer(): void {
   })
 }
 
-export function installOffer(): InstallPromptEvent | null {
-  return offer
-}
-
 export async function takeInstallOffer(): Promise<void> {
   const current = offer
   offer = null
