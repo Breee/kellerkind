@@ -54,7 +54,7 @@ function emptyDraft(type: ItemType | null): Draft {
 const filled = (draft: Draft) => Boolean(draft.name.trim() || draft.barcode.trim() || draft.photo)
 
 const chip = (active: boolean) =>
-  `min-h-9 rounded-full border px-3 text-[12px] font-semibold ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`
+  `min-h-11 rounded-full border px-3 text-[12px] font-semibold ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`
 
 export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType | null; onClose: (added: string[]) => void }) {
   const t = useT()
@@ -244,7 +244,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
         <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="group" aria-label={t('items.addMode')}>
           {([['scan', false, ScanBarcode], ['manual', true, Pencil]] as const).map(([mode, value, Icon]) => (
             <button key={mode} type="button" data-testid={`add-mode-${mode}`} aria-pressed={manual === value}
-              className={`flex min-h-10 items-center justify-center gap-2 rounded-full text-[12px] font-semibold ${manual === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-full text-[12px] font-semibold ${manual === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
               onClick={() => {
                 setManual(value)
                 localStorage.setItem('kk.addMode', mode)
@@ -398,7 +398,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
             </div>
           )}
 
-          <button type="button" data-testid="draft-more" aria-expanded={more} className="mt-4 text-[12px] font-semibold text-primary" onClick={() => setMore(!more)}>
+          <button type="button" data-testid="draft-more" aria-expanded={more} className="mt-4 min-h-11 min-w-11 text-[12px] font-semibold text-primary" onClick={() => setMore(!more)}>
             {t(more ? 'items.less' : 'items.more')}
           </button>
           {more && (

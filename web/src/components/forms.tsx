@@ -11,7 +11,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputClass =
-  'h-12 w-full rounded-2xl border border-white/[.1] bg-secondary px-4 text-[13px] text-foreground outline-none focus:border-primary placeholder:text-muted-foreground'
+  'min-h-[44px] h-12 w-full rounded-2xl border border-white/[.1] bg-secondary px-4 text-[13px] text-foreground outline-none focus:border-primary placeholder:text-muted-foreground'
 
 export function FormActions({
   save, cancel, onCancel, busy,

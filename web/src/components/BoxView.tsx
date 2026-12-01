@@ -54,7 +54,7 @@ export function BoxView({ id, code }: { id?: string; code?: string }) {
   if (code && !matchedCode) {
     return (
       <section className="px-5 pb-28 pt-6">
-        <Link to="/scan" className="mb-5 inline-flex items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
+        <Link to="/scan" className="mb-5 inline-flex min-h-11 items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
         <Card className="p-5" data-testid="unknown-code" role="alert">
           <CardTitle>{online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
           <CardText className="code mt-2">{code}</CardText>
@@ -65,7 +65,7 @@ export function BoxView({ id, code }: { id?: string; code?: string }) {
   if (!boxId) {
     return (
       <section className="px-5 pb-28 pt-6" data-testid="create-box-sheet">
-        <Link to="/scan" className="mb-5 inline-flex items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
+        <Link to="/scan" className="mb-5 inline-flex min-h-11 items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
         <h1 className="display-title">{t('scan.createBox')}<span className="text-primary">.</span></h1>
         <p className="mt-2 text-[13px] text-muted-foreground">{t('scan.unused')}</p>
         <p className="code mt-3 inline-block rounded-full border border-white/[.12] px-3 py-1.5 text-primary">{matchedCode?.code}</p>
@@ -121,7 +121,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   if (!box) {
     return (
       <section className="px-5 pb-28 pt-10">
-        <Link to="/boxes" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('boxes.all')}</Link>
+        <Link to="/boxes" className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('boxes.all')}</Link>
         <Card className="mt-5 p-5"><CardTitle>{t('boxes.unknown')}</CardTitle></Card>
       </section>
     )
@@ -258,7 +258,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     <section className="page-wide flex flex-col px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
       <div className="order-1 lg:col-start-1 lg:row-start-1">
       <div className="flex items-center justify-between">
-        <Link to="/boxes" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('boxes.all')}</Link>
+        <Link to="/boxes" className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('boxes.all')}</Link>
         {box.deleted_at && <Badge variant="offline">{t('boxes.deleted')}</Badge>}
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -271,14 +271,14 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         <h1 className="display-title min-w-0 break-words">{box.name || currentCode?.code || t('boxes.code')}<span className="text-primary">.</span></h1>
         {!box.deleted_at && (
           <button aria-label={t('boxes.edit')} onClick={() => setEditing(true)}
-            className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground">
-            <Pencil size={16} />
+            className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground">
+            <Pencil size={17} />
           </button>
         )}
       </div>
       {path.length > 0 && (<>
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="shrink-0 text-primary" />{path.join(' / ')}
-          {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="ml-1 shrink-0 font-semibold text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
+          {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="relative ml-1 shrink-0 font-semibold after:absolute after:-inset-3.5 after:content-[''] text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
           <Whereabouts locationId={box.location_id} locations={locations} boxes={boxes} boxId={box.id} />
       </>)}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
@@ -300,7 +300,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           const level = expiryLevel(item.expiry)
           return (
             <div key={item.id} className={`flex items-center gap-3 p-3.5 ${added.includes(item.id) ? 'bg-primary/[.07]' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
-              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
                 {item.photo_id && <PhotoThumb sha={item.photo_id} />}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
@@ -318,10 +318,10 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                   )}
                 </span>
               </button>
-              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={15} /></button>
+              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
               <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
-              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-9 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={15} /></button>
-              <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button>
+              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={16} /></button>
+              <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={16} /></button>
             </div>
           )
         })}
@@ -338,7 +338,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           <Card className="mt-3 flex items-center gap-4 p-4">
             <div className="shrink-0"><QrImage code={(labelCode ?? currentCode).code} url={`${location.origin}/b/${(labelCode ?? currentCode).code}`} size={96} /></div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Link to="/boxes/$id/print" params={{ id }} className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
+              <Link to="/boxes/$id/print" params={{ id }} className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
                 <Printer size={15} />{t('action.print')}
               </Link>
               <Button variant="outline" onClick={() => setConfirmCode(true)}><RefreshCw size={14} />{t('codes.replace')}</Button>
@@ -361,7 +361,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           onConfirm={() => { void runWrite(() => deleteEntity('box', id)); setConfirmDelete(false) }} />
       )}
       {!box.deleted_at && (
-        <button className="mt-6 flex items-center gap-2 text-[12px] text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 size={14} />{t('boxes.delete')}</button>
+        <button className="mt-6 flex min-h-11 items-center gap-2 text-[12px] text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 size={14} />{t('boxes.delete')}</button>
       )}
       </div>
       </aside>

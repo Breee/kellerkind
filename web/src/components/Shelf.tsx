@@ -74,9 +74,9 @@ export function ShelfSize({ cols, rows, onChange, min = 0, note }: { cols: numbe
     <div className="flex items-center justify-between gap-3">
       <span className="text-[12px]">{label}</span>
       <div className="flex items-center gap-2">
-        <button type="button" aria-label={`${label} −`} onClick={() => change(value - 1)} className="flex size-10 items-center justify-center rounded-full border border-white/[.12]"><Minus size={15} /></button>
+        <button type="button" aria-label={`${label} −`} onClick={() => change(value - 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.12]"><Minus size={16} /></button>
         <span className="w-6 text-center text-[15px] font-bold" data-testid={id}>{value}</span>
-        <button type="button" aria-label={`${label} +`} onClick={() => change(value + 1)} className="flex size-10 items-center justify-center rounded-full border border-white/[.12]"><Plus size={15} /></button>
+        <button type="button" aria-label={`${label} +`} onClick={() => change(value + 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.12]"><Plus size={16} /></button>
       </div>
     </div>
   )

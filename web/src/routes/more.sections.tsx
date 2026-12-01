@@ -92,7 +92,7 @@ function SectionsScreen() {
                 {colors.map((value) => (
                   <button key={value} type="button" aria-label={value} aria-pressed={color === value}
                     onClick={() => setColor(value)}
-                    className={`size-9 rounded-full border-2 ${color === value ? 'border-foreground' : 'border-transparent'}`}
+                    className={`size-11 rounded-full border-2 ${color === value ? 'border-foreground' : 'border-transparent'}`}
                     style={{ background: value }} />
                 ))}
               </div>
@@ -122,19 +122,19 @@ function SectionsScreen() {
                 <span className="ml-2 text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>
                 {section.archived_at && <span className="ml-2 text-[10px] uppercase">{t('sections.archived')}</span>}
               </span>
-              <button aria-label={t('sections.up')} onClick={() => void move(section, -1)} className="text-muted-foreground"><ChevronUp size={16} /></button>
-              <button aria-label={t('sections.down')} onClick={() => void move(section, 1)} className="text-muted-foreground"><ChevronDown size={16} /></button>
-              <button aria-label={t('sections.edit')} onClick={() => startEdit(section)} className="text-primary"><Pencil size={16} /></button>
+              <button aria-label={t('sections.up')} onClick={() => void move(section, -1)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground"><ChevronUp size={16} /></button>
+              <button aria-label={t('sections.down')} onClick={() => void move(section, 1)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground"><ChevronDown size={16} /></button>
+              <button aria-label={t('sections.edit')} onClick={() => startEdit(section)} className="flex size-11 items-center justify-center rounded-full text-primary"><Pencil size={16} /></button>
               <button aria-label={t(section.archived_at ? 'sections.unarchive' : 'sections.archive')}
                 onClick={() => void runWrite(() => writeEntity('section', {
                   ...section, archived_at: section.archived_at ? null : new Date().toISOString(),
                 }, section.id))}
-                className="text-muted-foreground">
+                className="flex size-11 items-center justify-center rounded-full text-muted-foreground">
                 {section.archived_at ? <RotateCcw size={16} /> : <Archive size={16} />}
               </button>
               <button aria-label={t('sections.delete')} title={blocked ? t(blocked) : undefined}
                 onClick={() => (blocked ? setError(t(blocked)) : setConfirm(section.id))}
-                className="text-muted-foreground"><Trash2 size={16} /></button>
+                className="flex size-11 items-center justify-center rounded-full text-muted-foreground"><Trash2 size={16} /></button>
               {confirm === section.id && (
                 <Confirm title={t('sections.deleteTitle', { name: section.name })} action={t('sections.delete')} onCancel={() => setConfirm(null)}
                   onConfirm={() => { void runWrite(() => deleteEntity('section', section.id)); setConfirm(null) }} />

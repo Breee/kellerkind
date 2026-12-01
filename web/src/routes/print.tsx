@@ -20,7 +20,7 @@ export const Route = createFileRoute('/print')({
 type Label = { key: string; code?: string; caption: string }
 
 const chip = (active: boolean) =>
-  `rounded-full px-3.5 py-2 text-[11px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`
+  `flex min-h-11 min-w-11 items-center justify-center rounded-full px-3.5 py-2 text-[11px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`
 
 function PrintScreen() {
   const t = useT()
@@ -104,7 +104,7 @@ function PrintScreen() {
     <section className="print-root px-5 pb-28 pt-6">
       <style>{`@page { size: ${sheet.widthMm}mm ${sheet.heightMm}mm; margin: 0; }`}</style>
       <div className="print-controls">
-        <Link to="/more" className="mb-5 flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.more.heading')}</Link>
+        <Link to="/more" className="mb-5 flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.more.heading')}</Link>
         <p className="eyebrow mb-2">{t('route.print.eyebrow')}</p>
         <h1 className="display-title">{t('route.print.title')}<span className="text-primary">.</span></h1>
         <p className="mt-2 text-sm text-muted-foreground">{t('print.hint')}</p>
@@ -164,7 +164,7 @@ function PrintScreen() {
         <p className="eyebrow mb-2 mt-5">{t('print.perRow')}</p>
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: maxColumns(paper, size) }, (_, index) => index + 1).map((value) => (
-            <button key={value} data-testid={`print-per-row-${value}`} aria-pressed={columns === value} className={`${chip(columns === value)} min-w-10`} onClick={() => setPerRow(value)}>{value}</button>
+            <button key={value} data-testid={`print-per-row-${value}`} aria-pressed={columns === value} className={chip(columns === value)} onClick={() => setPerRow(value)}>{value}</button>
           ))}
         </div>
 

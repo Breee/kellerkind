@@ -1,0 +1,91 @@
+import { expect, test, type Page } from '@playwright/test'
+import { addItem, addPlace, addRoom, openAdd } from './helpers'
+
+const MIN = 44
+
+// KK-UI-01: every control has a hit area of at least 44 x 44 px on a phone.
+// Blocks and box chips on a plan are as big as their cells and are left out.
+async function small(page: Page): Promise<string[]> {
+  return page.evaluate((min) => {
+    const skip = '[data-testid="plan-block"], [data-testid="plan-block"] *, [data-testid="shelf-box"], [data-testid="shelf-cell"], [data-testid="plan-handle"]'
+    const found: string[] = []
+    for (const element of document.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="button"]')) {
+      if (element.matches(skip) || element.closest('[inert]')) continue
+      const dialog = document.querySelector('dialog[open]')
+      if (dialog && !dialog.contains(element)) continue
+      const style = getComputedStyle(element)
+      if (style.visibility === 'hidden' || style.display === 'none' || style.pointerEvents === 'none') continue
+      let box = element.getBoundingClientRect()
+      if (box.width === 0 || box.height === 0) continue
+      if (element instanceof HTMLInputElement && ['checkbox', 'radio', 'file'].includes(element.type)) {
+        const label = element.closest('label')
+        if (label) box = label.getBoundingClientRect()
+      }
+      const after = getComputedStyle(element, '::after')
+      const grow = after.content !== 'none' && after.position === 'absolute' ? Math.max(0, -parseFloat(after.inset || after.top || '0')) : 0
+      if (box.width + 2 * grow < min - 0.5 || box.height + 2 * grow < min - 0.5) {
+        found.push(`${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') || element.textContent || element.getAttribute('name') || '').trim().slice(0, 40)}" ${Math.round(box.width)}x${Math.round(box.height)}`)
+      }
+    }
+    return found
+  }, MIN)
+}
+
+test('every control on the main phone screens is at least 44 px', async ({ page }) => {
+  const report: Record<string, string[]> = {}
+  const check = async (name: string) => {
+    const found = await small(page)
+    if (found.length) report[name] = found
+  }
+
+  await addRoom(page, 'Tippkeller')
+  await addPlace(page, 'shelf', 'Tippregal', 0, 0)
+  await check('room plan, edit')
+  await page.getByTestId('plan-open-edit').click()
+  await expect(page.getByTestId('shelf-sheet')).toBeVisible()
+  await check('shelf sheet, edit')
+  await page.getByTestId('shelf-sheet').getByTestId('shelf-apply').click()
+  await page.getByTestId('shelf-sheet').getByRole('button', { name: 'Schließen' }).click()
+  await page.getByTestId('plan-edit').click()
+  await page.getByTestId('plan-block').first().click()
+  await check('room plan')
+  await page.goto('/plan')
+  await expect(page.getByTestId('plan-link').first()).toBeVisible()
+  await check('places')
+
+  await page.goto('/boxes')
+  await page.getByRole('button', { name: 'Neue Box' }).click()
+  await page.getByLabel('Name (optional)').fill('Tippkiste')
+  await check('box form')
+  await page.getByTestId('location-picker').click()
+  await expect(page.getByTestId('location-option').first()).toBeVisible()
+  await check('location sheet')
+  await page.getByTestId('location-option').filter({ hasText: 'Tippregal' }).click()
+  await expect(page.getByTestId('shelf-pick')).toBeVisible()
+  await check('location sheet, shelf')
+  await page.getByTestId('shelf-cell').first().click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+  await addItem(page, 'Tippartikel', undefined, { type: 'pantry' })
+  await check('box page')
+  await openAdd(page, { type: 'pantry' })
+  await check('add sheet')
+  await page.getByTestId('add-done').click()
+
+  for (const [name, path, ready] of [
+    ['boxes', '/boxes', 'box-grid'], ['scan', '/scan', 'scan-start'], ['search', '/search', ''], ['expiry', '/expiry', ''],
+    ['print', '/print', ''], ['more', '/more', ''], ['sections', '/more/sections', ''], ['users', '/more/users', ''], ['account', '/more/account', ''],
+  ] as const) {
+    await page.goto(path)
+    if (ready) await expect(page.getByTestId(ready)).toBeVisible()
+    else await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (name === 'search') await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('Tipp')
+    await page.waitForTimeout(300)
+    await check(name)
+  }
+  await page.goto('/b/NICHT-DA-999')
+  await page.waitForTimeout(800)
+  await check('unknown code')
+
+  expect(report, JSON.stringify(report, null, 1)).toEqual({})
+})

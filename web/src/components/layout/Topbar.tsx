@@ -17,7 +17,7 @@ export function Topbar({ me }: { me: Me | null }) {
 
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
-      <Link to="/boxes" className="text-left">
+      <Link to="/boxes" className="inline-flex min-h-11 flex-col justify-center text-left">
         <img src={logo} alt="Kellerkind" className="h-[22px] w-auto md:hidden" />
         <span className="mt-0.5 block text-[10px] uppercase tracking-[.15em] text-muted-foreground">
           {instance?.household_name || me?.householdName || t('app.household')}

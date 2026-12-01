@@ -148,7 +148,7 @@ function UsersScreen() {
             <div className="mt-3 flex flex-wrap gap-2">
               <select
                 aria-label={t('users.role')}
-                className="min-h-10 rounded-xl border border-white/[.09] bg-secondary px-3 text-[12px] outline-none"
+                className="min-h-11 rounded-xl border border-white/[.09] bg-secondary px-3 text-[12px] outline-none"
                 value={user.role}
                 disabled={!online || user.id === me?.id}
                 onChange={(event) => setRole.mutate({ id: user.id, role: event.target.value as Role })}

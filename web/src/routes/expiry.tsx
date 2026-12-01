@@ -58,7 +58,7 @@ function ExpiryScreen() {
 
   return (
     <section className="px-5 pb-28 pt-6">
-      <Link to="/more" className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
+      <Link to="/more" className="mb-5 flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
         <ArrowLeft size={15} /> {t('route.more.heading')}
       </Link>
       <p className="eyebrow mb-2">{t('route.expiry.eyebrow')}</p>

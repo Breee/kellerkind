@@ -16,7 +16,7 @@ ADR [0007](../adr/0007-react-tanstack-shadcn.md). Features [F01](features/F01-pw
 | Font display | `Syne` (or `Geist` if Syne is awkward in UI) 600–800 |
 | Font body | `Geist` / `Inter` variable |
 | Radius | 20 px cards, 999 px pills / big buttons |
-| Tap target | min 48 px |
+| Tap target | min 44 px |
 
 Dark is default. Light theme is not v1.
 
@@ -84,7 +84,7 @@ Paste as one prompt. Ask v0 for **screens only** (no backend). Then copy the loo
 ```
 Design a production-quality mobile-first PWA UI called Kellerkind: a household storage tracker. People stick QR codes on boxes in a cellar and scan them to see what is inside.
 
-Aesthetic: very modern, not rustic, not cute pantry. Dark editorial tech. Background #0B0C0E, surfaces #14161A / #1C1F26, text #F4F1EA, muted #9A958B, accent acid lime #C8F54A, danger #FF5C5C, warning #FFB020. Display type Syne extra-bold, body Geist or Inter. Huge type, lots of air, 20px radii, pill CTAs, 48px tap targets. No indigo, no Inter-only SaaS look, no brown wood, no clip-art boxes. Subtle grain optional. Motion short and precise.
+Aesthetic: very modern, not rustic, not cute pantry. Dark editorial tech. Background #0B0C0E, surfaces #14161A / #1C1F26, text #F4F1EA, muted #9A958B, accent acid lime #C8F54A, danger #FF5C5C, warning #FFB020. Display type Syne extra-bold, body Geist or Inter. Huge type, lots of air, 20px radii, pill CTAs, 44px tap targets minimum. No indigo, no Inter-only SaaS look, no brown wood, no clip-art boxes. Subtle grain optional. Motion short and precise.
 
 App chrome: bottom nav Scan / Boxes / Search / More. Top bar: wordmark "Kellerkind", tiny household name, offline pill, pending-sync count.
 

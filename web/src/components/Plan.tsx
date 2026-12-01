@@ -84,7 +84,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   if (!room || !hasPlan(room)) {
     return (
       <section className="px-5 pb-28 pt-6">
-        <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>
+        <Link to="/plan" className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>
         <Card className="mt-5 p-5 text-[13px]">{t('plan.unknown')}</Card>
       </section>
     )
@@ -371,7 +371,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   // A shelf opens in a sheet on top of the room plan; other plans are their own page.
   const open = (row: LocationRow, testId: string) => {
     if (!hasPlan(row)) return null
-    const className = 'flex shrink-0 items-center gap-1 text-[12px] font-semibold text-primary'
+    const className = 'flex min-h-11 shrink-0 items-center gap-1 text-[12px] font-semibold text-primary'
     const label = <>{t(row.kind === 'furniture' ? 'plan.openFront' : 'plan.openAbove')}<ChevronRight size={14} /></>
     return row.kind === 'furniture'
       ? <button type="button" data-testid={testId} className={className} onClick={() => setInside({ id: row.id })}>{label}</button>
@@ -381,8 +381,8 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   return (
     <section ref={root} className={embedded ? '' : 'mx-auto max-w-[760px] px-5 pb-28 pt-6'}>
       {!embedded && (shelf && room.parent_id
-        ? <Link to="/plan/$id" params={{ id: room.parent_id }} search={{ at: room.id }} className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {locations.find((row) => row.id === room.parent_id)?.name}</Link>
-        : <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>)}
+        ? <Link to="/plan/$id" params={{ id: room.parent_id }} search={{ at: room.id }} className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {locations.find((row) => row.id === room.parent_id)?.name}</Link>
+        : <Link to="/plan" className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>)}
       <div className={`flex items-end justify-between gap-3 ${embedded ? '' : 'mt-4'}`}>
         <div className="min-w-0">
           <p className={`eyebrow ${embedded ? '' : 'mb-2'}`} data-testid="plan-view">{t(room.kind === 'furniture' ? 'plan.front' : 'plan.above')}</p>
@@ -542,7 +542,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
                 {loose.map((row) => (
                   <button key={row.id} type="button" data-testid="plan-chip" aria-pressed={placing === row.id}
                     onClick={() => { setPlacing(placing === row.id ? null : row.id); setAdding(null); setError('') }}
-                    className={`rounded-full px-3.5 py-2.5 text-[12px] font-semibold ${placing === row.id ? 'bg-primary text-primary-foreground' : 'border border-white/[.12]'}`}>{row.name}</button>
+                    className={`flex min-h-11 items-center justify-center rounded-full px-3.5 py-2.5 text-[12px] font-semibold ${placing === row.id ? 'bg-primary text-primary-foreground' : 'border border-white/[.12]'}`}>{row.name}</button>
                 ))}
               </div>
               {placing && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}

@@ -45,15 +45,15 @@ function BoxesScreen() {
 
       <label className="mt-5 flex h-12 md:max-w-md items-center gap-3 rounded-2xl border border-white/[.1] bg-card px-4">
         <Search size={17} className="text-primary" />
-        <input className="w-full bg-transparent text-[13px] outline-none" value={query}
+        <input className="h-full w-full bg-transparent text-[13px] outline-none" value={query}
           onChange={(event) => setQuery(event.target.value)} placeholder={t('boxes.search')} aria-label={t('boxes.search')} />
-        {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')}><X size={15} /></button>}
+        {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><X size={15} /></button>}
       </label>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" data-testid="section-chips">
         {['all', 'unknown', ...sections.filter((row) => !row.archived_at).map((row) => row.id)].map((key) => (
           <button key={key} onClick={() => setSection(key)}
-            className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-semibold ${section === key ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`}>
+            className={`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-semibold ${section === key ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`}>
             {key === 'all' ? t('boxes.all') : key === 'unknown' ? t('boxes.unknownLocation') : sections.find((row) => row.id === key)?.name}
           </button>
         ))}

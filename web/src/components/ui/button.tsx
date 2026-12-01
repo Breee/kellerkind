@@ -12,9 +12,9 @@ const buttonVariants = cva(
         ghost: 'text-muted-foreground hover:bg-white/[.06] hover:text-foreground',
       },
       size: {
-        default: 'min-h-10 px-5',
+        default: 'min-h-11 px-5',
         cta: 'min-h-14 px-6',
-        icon: 'size-10',
+        icon: 'size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

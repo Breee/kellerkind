@@ -60,18 +60,18 @@ export function LocationPicker({
             onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('locations.title')}</h2>
-              <button type="button" aria-label={t('sections.cancel')} onClick={() => setOpen(false)}><X size={18} /></button>
+              <button type="button" aria-label={t('sections.cancel')} onClick={() => setOpen(false)} className="flex size-11 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground"><X size={18} /></button>
             </div>
             {shelf ? (
               <div data-testid="shelf-pick">
-                <button type="button" onClick={() => setShelfId(null)} className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('shelf.all')}</button>
+                <button type="button" onClick={() => setShelfId(null)} className="mb-3 flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('shelf.all')}</button>
                 <p className="eyebrow mb-1">{t('plan.front')}</p>
                 <p className="mb-3 text-[15px] font-bold">{shelf.name}</p>
                 <ShelfFront shelf={shelf} locations={locations} boxes={boxes} codes={codes} selected={value} onSelect={pick} />
                 <p className="mt-2 text-[11px] text-muted-foreground">{t('shelf.pick')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" data-testid="shelf-whole" aria-pressed={value === shelf.id} onClick={() => pick(shelf.id)}
-                    className="rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{t('shelf.whole')}</button>
+                    className="min-h-11 rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{t('shelf.whole')}</button>
                   {childrenOf(shelf.id).filter((row) => !blockOf(row)).map((row) => (
                     <button key={row.id} type="button" data-testid="location-option" aria-pressed={value === row.id} onClick={() => pick(row.id)}
                       className="rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{row.name}</button>

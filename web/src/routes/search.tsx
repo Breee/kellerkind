@@ -34,7 +34,7 @@ function SearchScreen() {
   const row = (result: SearchResult) => (
     <Link key={`${result.kind}-${result.id}`} to="/boxes/$id" params={{ id: result.kind === 'item' ? result.boxId : result.id }}
       className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="search-result">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/[.05] text-primary">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/[.05] text-primary">
         {result.kind === 'item' ? <Package size={16} /> : <EntityIcon name={boxes.find((box) => box.id === result.id)?.icon} size={16} />}
       </span>
       <span className="min-w-0 flex-1">
@@ -56,10 +56,10 @@ function SearchScreen() {
 
       <label className="mt-5 flex h-14 items-center gap-3 rounded-2xl border border-white/[.1] bg-card px-4">
         <Search size={18} className="text-primary" />
-        <input autoFocus className="w-full bg-transparent text-sm outline-none" value={query}
+        <input autoFocus className="h-full w-full bg-transparent text-sm outline-none" value={query}
           onChange={(event) => setQuery(event.target.value)} placeholder={t('search.placeholder')}
           aria-label={t('search.placeholder')} data-testid="search-input" />
-        {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')}><X size={16} /></button>}
+        {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><X size={18} /></button>}
       </label>
 
       <p className="mb-3 mt-7 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">

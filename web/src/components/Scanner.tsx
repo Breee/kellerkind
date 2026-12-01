@@ -180,7 +180,7 @@ export function Scanner({
         )}
         {!enabled && status !== 'denied' && (
           <button data-testid="scan-start" onClick={() => setEnabled(true)}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
+            className="absolute inset-0 z-10 flex min-h-[44px] flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
             <img src={mode === 'barcode' ? scanLabel : scanMark} alt="" className="size-14" />
             <span className="text-[14px] font-semibold">{t('scan.start')}</span>
             <span className="text-[11px] text-muted-foreground">{t('scan.idle')}</span>
@@ -203,14 +203,14 @@ export function Scanner({
           </form>
         </Card>
       )}
-      <label className="mt-4 flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+      <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
         <ImageUp size={15} /> {t('scan.upload')}
         <input type="file" accept="image/*" className="sr-only" data-testid="scan-file"
           onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = '' }} />
       </label>
       {fileError && <p data-testid="scan-file-error" className="mt-2 text-[11px] text-destructive">{t('scan.uploadNone')}</p>}
       {status !== 'denied' && mode === 'qr' && (
-        <button onClick={() => { setEnabled(false); setStatus('denied') }} className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
+        <button onClick={() => { setEnabled(false); setStatus('denied') }} className="mt-4 flex min-h-11 items-center gap-2 text-[11px] text-muted-foreground">
           <Keyboard size={15} /> {t('scan.manual')}
         </button>
       )}

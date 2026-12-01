@@ -20,7 +20,7 @@ function BoxPrintScreen() {
 
   return (
     <section className="px-5 pb-28 pt-6">
-      <Link to="/boxes/$id" params={{ id }} className="mb-5 flex items-center gap-2 text-xs text-muted-foreground print-controls">
+      <Link to="/boxes/$id" params={{ id }} className="mb-5 flex min-h-11 items-center gap-2 text-xs text-muted-foreground print-controls">
         <ArrowLeft size={15} /> {box?.name ?? t('boxes.all')}
       </Link>
       <p className="eyebrow mb-2 print-controls">{t('route.boxPrint.eyebrow')}</p>
