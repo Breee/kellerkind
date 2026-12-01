@@ -3,19 +3,29 @@ import { CalendarClock, House, Languages, MapPin, Printer, UserRound, Users } fr
 import { useT, type MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
 import { groupExpiry } from '@/lib/expiry'
+import { useQuery } from '@tanstack/react-query'
 import { useReplicaList } from '@/replica/hooks'
+import { isAdmin, meQuery } from '@/lib/auth'
 import type { ItemRow } from '@/replica/types'
 
 type LinkTarget = '/expiry' | '/print' | '/more/account' | '/plan' | '/more/sections' | '/more/users' | '/more/household'
 
-const links: { to: LinkTarget; label: MessageKey; icon: typeof UserRound }[] = [
+interface MoreLink {
+  to: LinkTarget
+  label: MessageKey
+  icon: typeof UserRound
+  /** Admin-only screen (user admin / household). Hidden from non-admins. #64 */
+  admin?: boolean
+}
+
+const allLinks: MoreLink[] = [
   { to: '/expiry', label: 'route.expiry.title', icon: CalendarClock },
   { to: '/print', label: 'route.print.title', icon: Printer },
   { to: '/more/account', label: 'route.account.title', icon: UserRound },
   { to: '/plan', label: 'route.locations.title', icon: MapPin },
   { to: '/more/sections', label: 'route.sections.title', icon: Languages },
-  { to: '/more/users', label: 'route.users.title', icon: Users },
-  { to: '/more/household', label: 'users.household.title', icon: House },
+  { to: '/more/users', label: 'route.users.title', icon: Users, admin: true },
+  { to: '/more/household', label: 'users.household.title', icon: House, admin: true },
 ]
 
 export const Route = createFileRoute('/more/')({
@@ -26,6 +36,9 @@ function MoreScreen() {
   const t = useT()
   const items = useReplicaList<ItemRow>('item')
   const expiryCount = groupExpiry(items).count
+  const { data: me } = useQuery(meQuery)
+  const admin = isAdmin(me)
+  const links = allLinks.filter((link) => !link.admin || admin)
   return (
     <section className="px-5 pb-28 pt-6">
       <div className="mb-6">

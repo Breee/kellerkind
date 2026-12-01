@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const me = {
+const me: { authenticated: boolean; id: string; displayName: string; role: string; locale: string; householdName: string } = {
   authenticated: true,
   id: 'u1',
   displayName: 'Test User',
@@ -13,6 +13,7 @@ let offline = false
 
 test.beforeEach(async ({ page }) => {
   offline = false
+  me.role = 'member'
   await page.route('**/api/me', async (route) => {
     if (offline) await route.abort('internetdisconnected')
     else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(me) })
@@ -71,6 +72,27 @@ test('d. language switch changes visible chrome strings', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'More' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Scan' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('e. admin-only entries are hidden from a member and shown to an admin', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/more')
+  await expect(page.getByRole('link', { name: 'Konto & Sicherheit' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Benutzer' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Haushalt' })).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1024, height: 800 })
+  const rail = page.locator('[data-testid="left-rail"]')
+  await expect(rail.getByRole('link', { name: 'Benutzer' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'Haushalt' })).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: 'Kategorien' })).toBeVisible()
+
+  me.role = 'admin'
+  await page.reload()
+  await expect(page.locator('main').getByRole('link', { name: 'Benutzer' })).toBeVisible()
+  await expect(page.locator('main').getByRole('link', { name: 'Haushalt' })).toBeVisible()
+  await expect(page.locator('[data-testid="left-rail"]').getByRole('link', { name: 'Benutzer' })).toBeVisible()
+  await expect(page.locator('[data-testid="left-rail"]').getByRole('link', { name: 'Haushalt' })).toBeVisible()
 })
 
 test('e. unknown path shows 404 with a link to Scan', async ({ page }) => {

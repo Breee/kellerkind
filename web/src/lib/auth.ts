@@ -86,9 +86,15 @@ export async function logout(queryClient: QueryClient): Promise<void> {
   queryClient.setQueryData(meQuery.queryKey, { authenticated: false } satisfies Me)
 }
 
+// #64: admin-only screens (Benutzer, Haushalt) are hidden for non-admins.
+export function isAdmin(me: Me | null | undefined): boolean {
+  if (!me) return false
+  return me.role === 'admin' || me.permissions?.includes('user.manage') === true
+}
+
 export async function requireAdmin(queryClient: QueryClient): Promise<Me> {
   const me = await queryClient.ensureQueryData(meQuery)
   if (!me.authenticated) throw redirect({ to: '/login' })
-  if (me.role !== 'admin' && !me.permissions?.includes('user.manage')) throw redirect({ to: '/scan' })
+  if (!isAdmin(me)) throw redirect({ to: '/scan' })
   return me
 }

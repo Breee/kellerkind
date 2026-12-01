@@ -6,7 +6,7 @@ import {
   redirect,
   useMatchRoute,
 } from '@tanstack/react-router'
-import { cacheMe, getIdentity, loadCachedMe } from '@/lib/auth'
+import { cacheMe, getIdentity, isAdmin, loadCachedMe } from '@/lib/auth'
 import { api } from '@/lib/api'
 import { initLocale, useT } from '@/lib/i18n'
 import { initReplica, replicaExists } from '@/replica/db'
@@ -68,7 +68,7 @@ function RootLayout() {
 
   return (
     <div className="min-h-svh bg-background text-foreground">
-      <LeftRail />
+      <LeftRail isAdmin={isAdmin(me)} />
       <div className="app-frame mx-auto min-h-svh w-full max-w-[430px] border-x border-white/[.04] bg-background shadow-[0_0_100px_rgba(0,0,0,.28)] md:mx-0 md:ml-60 md:w-auto md:max-w-none md:border-0 md:shadow-none">
         <Topbar me={me} />
         <main className="min-h-[calc(100dvh-126px)] pb-24 md:pb-0">
@@ -77,7 +77,7 @@ function RootLayout() {
         <BottomNav />
       </div>
       <UpdatePrompt />
-      <SyncBanners />
+      {me?.id && <SyncBanners meId={me.id} />}
       <AutoNames />
     </div>
   )

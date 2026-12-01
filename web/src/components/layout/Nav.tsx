@@ -51,9 +51,10 @@ export function BottomNav() {
   )
 }
 
-export function LeftRail() {
+export function LeftRail({ isAdmin }: { isAdmin?: boolean }) {
   const t = useT()
   const match = useMatchRoute()
+  const items = railItems.filter((item) => !item.admin || isAdmin)
   return (
     <nav
       data-testid="left-rail"
@@ -63,7 +64,7 @@ export function LeftRail() {
       <Link to="/scan" className="mb-6 px-3">
         <img src={logo} alt="Kellerkind" className="h-6 w-auto" />
       </Link>
-      {railItems.map(({ label, to }) => {
+      {items.map(({ label, to }) => {
         const Icon = icons[label]
         return (
           <Link

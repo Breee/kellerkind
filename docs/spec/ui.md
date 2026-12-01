@@ -37,6 +37,8 @@ Bottom bar, four items:
 
 `/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Etiketten drucken (`/print`), Kategorien (`/more/sections`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Haushalt (`/more/household`). The phone bottom bar keeps its four items. Plus denser tables.
 
+Admin-only screens (Benutzer, Haushalt) are listed in "Mehr" and in the desktop rail only for admins; a non-admin never sees them.
+
 ## KK-UI-08 — Widths and breakpoints
 
 - Below 768 px: phone column, bottom nav.
