@@ -15,16 +15,20 @@ export function Topbar({ me }: { me: Me | null }) {
   const online = useOnline()
   const pending = usePendingCount()
   const { data: instance } = useQuery(instanceQuery)
+  const household = (instance?.household_name || me?.householdName || '').trim()
+  const named = household !== '' && household.toLowerCase() !== 'kellerkind'
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/[.07] bg-background/95 px-5 py-3.5 backdrop-blur-xl">
-      <Link to="/boxes" className="inline-flex min-h-11 min-w-0 flex-col justify-center text-left">
+    <header data-testid="topbar" className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-white/[.07] bg-background/95 px-5 backdrop-blur-xl">
+      <Link to="/boxes" className={`inline-flex min-h-11 min-w-0 flex-col justify-center text-left ${named ? '' : 'md:hidden'}`}>
         <img src={logo} alt="Kellerkind" className="h-[22px] w-auto md:hidden" />
-        <span className="mt-0.5 block max-w-full truncate text-[10px] uppercase tracking-[.15em] text-muted-foreground">
-          {instance?.household_name || me?.householdName || t('app.household')}
-        </span>
+        {named && (
+          <span data-testid="topbar-household" className="mt-0.5 block max-w-full truncate text-[10px] uppercase tracking-[.15em] text-muted-foreground">
+            {household}
+          </span>
+        )}
       </Link>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <InstallButton />
         {online ? (
           <span className="size-2 rounded-full bg-primary" aria-label={t('app.online')} />

@@ -9,7 +9,6 @@ export const en = {
   'nav.plan': 'Plan',
   'nav.expiry': 'Expiry dates',
   'nav.aria': 'Main navigation',
-  'app.household': 'Your household',
   'app.online': 'Online',
   'app.offline': 'Offline',
   'app.pending': '{count} pending',

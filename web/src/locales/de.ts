@@ -7,7 +7,6 @@ export const de = {
   'nav.plan': 'Plan',
   'nav.expiry': 'Verfallsdaten',
   'nav.aria': 'Hauptnavigation',
-  'app.household': 'Dein Zuhause',
   'app.online': 'Online',
   'app.offline': 'Offline',
   'app.pending': '{count} ausstehend',
