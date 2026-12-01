@@ -5,7 +5,7 @@ import { useSyncStatus, usePendingCount } from '@/replica/hooks'
 import { acceptUserSwitch, dismissConflict, dismissSwitch } from '@/replica/sync'
 import { Button } from '@/components/ui/button'
 
-export function SyncBanners() {
+export function SyncBanners({ meId }: { meId: string }) {
   const t = useT()
   const status = useSyncStatus()
   const pending = usePendingCount()
@@ -16,7 +16,7 @@ export function SyncBanners() {
         <div data-testid="sync-switch" className="card border-warning/30 p-4 text-[12px]">
           <p>{t('sync.switch')}</p>
           <div className="mt-3 flex gap-2">
-            <Button className="flex-1" onClick={() => void acceptUserSwitch(status.switchUser!)}>
+            <Button className="flex-1" onClick={() => void acceptUserSwitch(meId)}>
               {t('sync.switch.confirm')}
             </Button>
             <Button variant="outline" onClick={dismissSwitch}>{t('sync.switch.cancel')}</Button>

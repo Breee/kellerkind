@@ -11,7 +11,7 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 - F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name).
 - F17-06 409 app_version: sticky banner, stop retry until reload after update.
 - F17-07 IndexedDB quota: refuse photos first, then writes; banner.
-- F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot.
+- F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot. The confirm writes the current user's id, not the previous account's.
 
 ## Offline
 
