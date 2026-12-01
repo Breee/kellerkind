@@ -35,12 +35,13 @@ Bottom bar, four items:
 | Search | `/search` | search |
 | More | `/more` | menu |
 
-`/scan` is the home after login. Desktop: left rail, same four, plus denser tables.
+`/scan` is the home after login. Desktop: left rail, the same four, plus Plan (`/plan`) and Verfallsdaten (`/expiry`), which the bottom bar does not carry; plus denser tables.
 
 ## KK-UI-08 — Widths and breakpoints
 
 - Below 768 px: phone column, bottom nav.
 - From 768 px: left rail. Reading and form screens (scan, search, expiry, more, print settings, login) are centred at up to 760 px. The box grid and the box page use up to 1400 px.
+- The plan page uses the wide column. From 1024 px a room plan stands on the left and the palette, the places that are not on the plan and the key hints on the right (280 px); in edit mode the page does not scroll at 1440 × 900.
 - Box grid columns: 2 on phone, 3 from 768 px, 4 from 1024 px, 5 from 1280 px.
 - Box page from 1024 px: items left, photo and label right.
 - Filter chips wrap; they never scroll sideways.
