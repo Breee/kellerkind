@@ -35,7 +35,7 @@ Bottom bar, four items:
 | Search | `/search` | search |
 | More | `/more` | menu |
 
-`/scan` is the home after login. Desktop: left rail, the same four, plus Plan (`/plan`) and Verfallsdaten (`/expiry`), which the bottom bar does not carry; plus denser tables.
+`/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Etiketten drucken (`/print`), Kategorien (`/more/sections`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Haushalt (`/more/household`). The phone bottom bar keeps its four items. Plus denser tables.
 
 ## KK-UI-08 — Widths and breakpoints
 

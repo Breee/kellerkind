@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from '@tanstack/react-router'
-import { CalendarClock, Camera, Grid2X2, Map, Menu, Search } from 'lucide-react'
+import { CalendarClock, Camera, Grid2X2, House, Languages, Map, Menu, Printer, Search, UserRound, Users } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { navItems, railItems, type NavItem, type RailItem } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,11 @@ const icons: Record<NavItem['label'] | RailItem['label'], typeof Camera> = {
   'nav.more': Menu,
   'nav.plan': Map,
   'nav.expiry': CalendarClock,
+  'route.print.title': Printer,
+  'route.sections.title': Languages,
+  'route.account.title': UserRound,
+  'route.users.title': Users,
+  'users.household.title': House,
 }
 
 const activeClass = 'text-primary'
@@ -55,17 +60,17 @@ export function LeftRail() {
       aria-label={t('nav.aria')}
       className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-white/[.07] bg-[#101114] px-4 py-6 md:flex"
     >
-      <Link to="/scan" className="mb-8 px-3">
+      <Link to="/scan" className="mb-6 px-3">
         <img src={logo} alt="Kellerkind" className="h-6 w-auto" />
       </Link>
-      {[...navItems, ...railItems].map(({ label, to }) => {
+      {railItems.map(({ label, to }) => {
         const Icon = icons[label]
         return (
           <Link
             key={to}
             to={to}
             className={cn(
-              'flex min-h-12 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors',
+              'flex min-h-11 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors',
               match({ to, fuzzy: true }) ? cn('bg-primary/[.08]', activeClass) : idleClass,
             )}
           >

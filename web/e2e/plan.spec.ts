@@ -553,8 +553,13 @@ test.describe('wide screens', () => {
   test('the rail links plan and expiry dates; the plan stands beside its palette without page scroll', async ({ page }) => {
     await addRoom(page, 'Breitkeller')
     const rail = page.getByTestId('left-rail')
-    await expect(rail.getByRole('link', { name: 'Plan' })).toBeVisible()
-    await expect(rail.getByRole('link', { name: 'Verfallsdaten' })).toBeVisible()
+    // KK-UI-02: the rail lists every screen and has no "Mehr".
+    await expect(rail.getByRole('link').filter({ hasNotText: /^$/ })).toHaveText(
+      ['Scannen', 'Boxen', 'Suche', 'Plan', 'Verfallsdaten', 'Etiketten drucken', 'Kategorien', 'Konto & Sicherheit', 'Benutzer', 'Haushalt'])
+    await rail.getByRole('link', { name: 'Haushalt' }).click()
+    await expect(page).toHaveURL(/\/more\/household$/)
+    await expect(page.getByTestId('bottom-nav')).toBeHidden()
+    await page.goBack()
     const grid = page.getByTestId('plan-grid')
     const palette = page.getByTestId('plan-palette')
     await expect(palette).toBeVisible()
