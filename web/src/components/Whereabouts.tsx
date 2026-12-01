@@ -1,5 +1,5 @@
 import { useT } from '@/lib/i18n'
-import { PLAN_SIZE, blockOf, pile } from '@/lib/plan'
+import { PLAN_SIZE, blockOf, hasPlan, pile } from '@/lib/plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
@@ -53,7 +53,8 @@ export function Whereabouts({ locationId, locations, boxes = [], boxId }: { loca
   const parent = live(here.parent_id)
   const shelf = parent?.kind === 'furniture' && blockOf(here) ? parent : undefined
   const marked = shelf ?? here
-  const room = blockOf(marked) ? live(marked.parent_id) : undefined
+  const above = blockOf(marked) ? live(marked.parent_id) : undefined
+  const room = above && hasPlan(above) ? above : undefined
   const stack = here.kind === 'stack' ? here : undefined
   if (!room && !shelf && !stack) return null
   return (

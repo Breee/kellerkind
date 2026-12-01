@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Link } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ChevronRight, Package, Pencil, Trash2, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  PLAN_SIZE, blockOf, childKind, fits, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
+  PLAN_SIZE, blockOf, fits, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
   withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
@@ -48,7 +48,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const [inside, setInside] = useState<{ id: string; at?: string } | null>(null)
   const [placing, setPlacing] = useState<string | null>(null)
   const [drag, setDrag] = useState<Record<string, Block> | null>(null)
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [adding, setAdding] = useState<Place | null>(null)
   const [fill, setFill] = useState<{ cols: number; rows: number } | null>(null)
@@ -80,11 +79,13 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     if (caught) setDrag(null)
   }, [locations, drag])
 
+  const navigate = useNavigate()
+  const [askRoom, setAskRoom] = useState(false)
   const room = locations.find((row) => row.id === id && !row.deleted_at)
   if (!room || !hasPlan(room)) {
     return (
       <section className="px-5 pb-28 pt-6">
-        <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.plan.title')}</Link>
+        <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>
         <Card className="mt-5 p-5 text-[13px]">{t('plan.unknown')}</Card>
       </section>
     )
@@ -103,6 +104,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const shelf = room.kind === 'furniture'
   // A shelf on the lowest level cannot have compartments below it.
   const chooses = room.kind === 'room'
+  const otherRooms = chooses ? locations.filter((row) => !row.deleted_at && row.kind === 'room' && row.id !== id).sort((a, b) => a.name.localeCompare(b.name)) : []
   const unsorted = shelf ? boxes.filter((box) => box.location_id === id) : []
   const current = (row: LocationRow) => drag?.[row.id] ?? blockOf(row)
   const picked = shelf ? [] : group.length > 1 ? placed.filter((row) => group.includes(row.id)).map((row) => row.id) : selected ? [selected.id] : []
@@ -285,20 +287,18 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     void store(row, block).then(() => select(row.id))
   }
 
-  async function addChild(event: FormEvent) {
-    event.preventDefault()
-    const kind = childKind(room!.kind)
-    const problem = validateLocation({ id: '', name, parent_id: id, kind }, locations, boxes)
+  // F19-26: a place moved to another room arrives there off the plan.
+  async function moveTo(row: LocationRow, target: string) {
+    const problem = validateLocation({ id: row.id, name: row.name, parent_id: target, kind: row.kind }, locations, boxes)
     if (problem) { setError(t(problem)); return }
-    let created = ''
-    const message = await runWrite(async () => {
-      created = await writeEntity('location', { name: name.trim(), parent_id: id, kind, sort: children.length })
-    })
-    if (message) { setError(message); return }
-    setError('')
-    setName('')
-    setPlacing(created)
-    grid.current?.scrollIntoView({ block: 'nearest' })
+    select()
+    setError(await runWrite(() => writeEntity('location', { parent_id: target, plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0 }, row.id)) ?? '')
+  }
+
+  async function destroyRoom() {
+    const message = await runWrite(() => writeBatch(removalEntries(id, stored, boxes, new Date().toISOString())))
+    if (message) { setAskRoom(false); setError(message); return }
+    void navigate({ to: '/plan' })
   }
 
   async function rename(row: LocationRow, value: string) {
@@ -370,9 +370,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
 
   return (
     <section ref={root} className={embedded ? '' : 'mx-auto max-w-[760px] px-5 pb-28 pt-6'}>
-      {!embedded && (room.parent_id
+      {!embedded && (shelf && room.parent_id
         ? <Link to="/plan/$id" params={{ id: room.parent_id }} search={{ at: room.id }} className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {locations.find((row) => row.id === room.parent_id)?.name}</Link>
-        : <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.plan.title')}</Link>)}
+        : <Link to="/plan" className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>)}
       <div className={`flex items-end justify-between gap-3 ${embedded ? '' : 'mt-4'}`}>
         <div className="min-w-0">
           <p className={`eyebrow ${embedded ? '' : 'mb-2'}`} data-testid="plan-view">{t(room.kind === 'furniture' ? 'plan.front' : 'plan.above')}</p>
@@ -496,6 +496,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               </div>
             </Card>
           )}
+          {chooses && children.length === 0 && <p className="text-[13px] font-semibold text-primary" data-testid="plan-step-shelf">{t('plan.stepShelf')}</p>}
           {selected && (
             <Card className="p-4" data-testid="plan-tools">
               <input key={selected.id + selected.name} className={inputClass} defaultValue={selected.name} maxLength={40} aria-label={t('plan.rename')} data-testid="plan-rename"
@@ -508,6 +509,18 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
                   className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
                 <span className="ml-auto">{open(selected, 'plan-open-edit')}</span>
               </div>
+              {selected.kind === 'furniture' && !stored.some((row) => !row.deleted_at && row.parent_id === selected.id) && (
+                <p className="mt-3 text-[12px] text-primary" data-testid="plan-step-size">{t('plan.stepSize')}</p>
+              )}
+              {otherRooms.length > 0 && (
+                <label className="mt-3 flex items-center gap-2 text-[12px] text-muted-foreground">
+                  {t('plan.moveTo')}
+                  <select className={`${inputClass} min-w-0 flex-1`} value="" data-testid="plan-move" onChange={(event) => { if (event.target.value) void moveTo(selected, event.target.value) }}>
+                    <option value="">—</option>
+                    {otherRooms.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                  </select>
+                </label>
+              )}
             </Card>
           )}
           {loose.length > 0 && (
@@ -523,12 +536,15 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               {placing && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
             </div>
           )}
-          {!chooses && (
-            <form onSubmit={(event) => void addChild(event)} className="flex gap-2">
-              <input className={inputClass} value={name} maxLength={40} aria-label={t('plan.newName')} placeholder={t('plan.newName')}
-                onChange={(event) => setName(event.target.value)} />
-              <Button type="submit" disabled={!name.trim()}>{t('plan.add')}</Button>
-            </form>
+          {chooses && !embedded && (
+            <Card className="p-4" data-testid="plan-room">
+              <p className="eyebrow mb-2">{t('plan.room')}</p>
+              <input key={room.name} className={inputClass} defaultValue={room.name} maxLength={80} aria-label={t('plan.roomRename')} data-testid="room-rename"
+                onBlur={(event) => void rename(room, event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+              <button type="button" data-testid="room-delete" onClick={() => setAskRoom(true)}
+                className="mt-3 flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('plan.deleteRoom')}</button>
+            </Card>
           )}
         </div>
       )}
@@ -570,6 +586,10 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
         <Confirm title={ask.length > 1 ? t('plan.deleteMany', { count: ask.length }) : t('locations.deleteTitle', { name: children.find((row) => row.id === ask[0])?.name ?? '' })}
           note={deleteNote(t, doomed.reduce((sum, item) => sum + item.places, 0), doomed.reduce((sum, item) => sum + item.boxes.length, 0), room.name) || undefined}
           action={t('locations.delete')} onConfirm={() => void destroy(ask)} onCancel={() => setAsk(null)} />
+      )}
+      {askRoom && (
+        <Confirm title={t('locations.deleteTitle', { name: room.name })} note={deleteNote(t, removal(id, stored, boxes).places, removal(id, stored, boxes).boxes.length, locations.find((row) => row.id === room.parent_id)?.name) || undefined}
+          action={t('locations.delete')} onConfirm={() => void destroyRoom()} onCancel={() => setAskRoom(false)} />
       )}
       {inside && (
         <Sheet title={locations.find((row) => row.id === inside.id)?.name ?? ''} testId="shelf-sheet" onClose={() => setInside(null)}>

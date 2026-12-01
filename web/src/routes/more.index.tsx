@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, Languages, Map, MapPin, Printer, UserRound, Users } from 'lucide-react'
+import { CalendarClock, Languages, MapPin, Printer, UserRound, Users } from 'lucide-react'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { InstallHint } from '@/components/InstallHint'
 import { Card } from '@/components/ui/card'
@@ -7,14 +7,13 @@ import { groupExpiry } from '@/lib/expiry'
 import { useReplicaList } from '@/replica/hooks'
 import type { ItemRow } from '@/replica/types'
 
-type LinkTarget = '/expiry' | '/print' | '/more/account' | '/more/locations' | '/plan' | '/more/sections' | '/more/users'
+type LinkTarget = '/expiry' | '/print' | '/more/account' | '/plan' | '/more/sections' | '/more/users'
 
 const links: { to: LinkTarget; label: MessageKey; icon: typeof UserRound }[] = [
   { to: '/expiry', label: 'route.expiry.title', icon: CalendarClock },
   { to: '/print', label: 'route.print.title', icon: Printer },
   { to: '/more/account', label: 'route.account.title', icon: UserRound },
-  { to: '/more/locations', label: 'route.locations.title', icon: MapPin },
-  { to: '/plan', label: 'route.plan.title', icon: Map },
+  { to: '/plan', label: 'route.locations.title', icon: MapPin },
   { to: '/more/sections', label: 'route.sections.title', icon: Languages },
   { to: '/more/users', label: 'route.users.title', icon: Users },
 ]

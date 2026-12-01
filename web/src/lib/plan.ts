@@ -1,4 +1,4 @@
-import type { BoxRow, LocationKind, LocationRow } from '@/replica/types'
+import type { BoxRow, LocationRow } from '@/replica/types'
 
 // F19: a plan is a 12 × 12 grid, child locations are blocks on it.
 export const PLAN_SIZE = 12
@@ -50,17 +50,13 @@ export function placeAt(x: number, y: number, id: string, siblings: LocationRow[
 }
 
 export function hasPlan(row: LocationRow): boolean {
-  return row.kind !== 'position' && row.kind !== 'stack'
+  return row.kind === 'room' || row.kind === 'furniture'
 }
 
 // F19-19: the boxes of a stack, top first. The box put there last is on top.
 export function pile<T extends { id: string; location_id: string | null; placed_at: string; deleted_at: string | null }>(stackId: string, boxes: T[]): T[] {
   return boxes.filter((box) => !box.deleted_at && box.location_id === stackId)
     .sort((a, b) => (b.placed_at ?? '').localeCompare(a.placed_at ?? '') || b.id.localeCompare(a.id))
-}
-
-export function childKind(kind: LocationKind): LocationKind {
-  return kind === 'site' ? 'room' : kind === 'room' ? 'furniture' : 'position'
 }
 
 export function withDescendants(id: string, locations: LocationRow[]): Set<string> {
@@ -83,7 +79,8 @@ export function planSpot(id: string | null, locations: LocationRow[]): { plan: s
     seen.add(cursor)
     const row = locations.find((location) => location.id === cursor && !location.deleted_at)
     if (!row) return null
-    if (row.parent_id && blockOf(row)) return { plan: row.parent_id, block: row.id }
+    const parent = locations.find((location) => location.id === row.parent_id && !location.deleted_at)
+    if (parent && hasPlan(parent) && blockOf(row)) return { plan: parent.id, block: row.id }
     cursor = row.parent_id
   }
   return null

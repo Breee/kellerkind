@@ -37,3 +37,25 @@ export async function openEdit(page: Page, name: string): Promise<Locator> {
   await expect(sheet.getByTestId('barcode-input')).toBeVisible()
   return sheet
 }
+
+// Adds a room on the places screen; it opens on its plan in edit mode.
+export async function addRoom(page: Page, name: string): Promise<void> {
+  await page.goto('/plan')
+  const form = page.getByTestId('room-add').first()
+  await form.getByRole('textbox').fill(name)
+  await form.getByRole('button', { name: 'Raum hinzufügen' }).click()
+  await expect(page).toHaveURL(/\/plan\/[0-9A-Z]{26}/)
+  await expect(page.getByTestId('plan-palette')).toBeVisible()
+}
+
+// On a room plan in edit mode: taps a kind in the palette, then a cell, and names the new place.
+export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer' | 'stack', name: string, column: number, row: number): Promise<void> {
+  await page.getByTestId(`palette-${kind}`).click()
+  const grid = page.getByTestId('plan-grid')
+  await grid.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const box = (await grid.boundingBox())!
+  await page.mouse.click(box.x + (column + 0.5) * box.width / 12, box.y + (row + 0.5) * box.width / 12)
+  await page.getByTestId('plan-rename').fill(name)
+  await page.getByTestId('plan-rename').press('Enter')
+  await expect(page.getByTestId('plan-block').filter({ hasText: name })).toBeVisible()
+}

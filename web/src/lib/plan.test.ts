@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { movedGroup, pile, removal, removalEntries, childKind, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
+import { movedGroup, pile, removal, removalEntries, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
@@ -41,10 +41,8 @@ describe('plan', () => {
     expect(planSpot(null, all)).toBeNull()
   })
 
-  it('collects descendants and derives the child kind', () => {
+  it('collects descendants', () => {
     expect([...withDescendants('a', all)].sort()).toEqual(['a', 'board'])
-    expect(childKind('site')).toBe('room')
-    expect(childKind('furniture')).toBe('position')
   })
 
   it('lays a shelf out as compartments that fill the grid', () => {

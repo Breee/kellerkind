@@ -6,17 +6,19 @@ A plan shows where things stand. It is a grid, and the things are blocks on it. 
 
 ## Requirements
 
-- F19-01 Every site, room and piece of furniture has one plan. The plan shows its direct children as blocks; without children it is empty and children can be added on it.
-- F19-02 The view follows the kind of the location: a site or a room is seen from above ("from above"), a piece of furniture is seen from the front ("from the front"). A position has no plan.
+- F19-01 Every room and piece of furniture has one plan. The plan shows its direct children as blocks; without children it is empty and children can be added on it. A site (building) has no plan; it groups its rooms.
+- F19-02 The view follows the kind of the location: a room is seen from above ("from above"), a piece of furniture is seen from the front ("from the front"). A position has no plan.
 - F19-03 The grid has 12 columns and 12 rows. A block has a column, a row, a width and a height in whole cells, and at least 1 × 1. A block stays inside the grid.
 - F19-04 A block shows the name of the location and the number of live boxes in it, including the boxes of the locations below it.
-- F19-05 `/plan` lists the locations that have a plan, as a tree. `/plan/$id` shows one plan. "More" links to `/plan`.
+- F19-05 `/plan` is the one screen for places ("Orte"; "More" links to it, there is no other editor). It lists every building with its rooms; a room opens its plan `/plan/$id`. Under each building "Add room" asks only a name; "Add another building" asks only a name. A building is renamed and deleted (F07-03) at its heading. Nobody chooses a kind or a parent: a building holds rooms, a room holds what is put on its plan, a shelf holds its compartments.
+- F19-25 Without any place the screen shows three steps: name the room, put in a shelf, say how big it is. The first room gets a building named "Zuhause" / "Home" by itself and opens in edit mode. An empty room plan in edit mode says to put in a shelf; a selected shelf without compartments says to open it and set its size.
+- F19-26 Edit mode of a room plan shows the room itself: rename and delete (F07-03, then back to `/plan`). A selected block can be moved to another room of the household (only offered when there is another room); it arrives there off the plan, as a chip.
 - F19-06 Tap a block: it is selected, and the boxes in it are listed under the grid as links. If the block has a plan of its own, a link opens that plan (room → shelf).
 - F19-07 Edit mode of a plan from above (a button on the plan):
   - Drag a block with the finger to move it. Drag its corner handle to change its size. Both snap to cells. There are no other move or size controls.
   - Blocks do not overlap. A move or a size that would overlap or leave the grid is not applied.
   - The selected block can be renamed, taken off the plan and deleted (F07-03). Children that are not on the plan are listed as chips: tap a chip, then a free cell, and the block is placed there, 2 × 2, or smaller if there is not enough room.
-  - On a site plan a new room is added with a name. On a room plan new places come from the palette (F19-22).
+  - New places come from the palette (F19-22).
   - A shelf from the front has none of this (F19-13, F19-21).
 - F19-08 The box page shows "Show on plan" if the location of the box, or one above it, is on a plan. It opens the plan of the parent with that block selected.
 - F19-09 Blocks use the app style: the selected block is lime, other blocks are dark cards with a lime border when they hold boxes.
@@ -66,4 +68,5 @@ Someone who has never been in the cellar finds a box from the plan alone, also o
 - [x] Shelf, cabinet, freezer and stack are dragged or tapped onto a room plan (e2e)
 - [x] Arrow keys, Delete and Ctrl + Z work on the selected block (e2e)
 - [x] Several blocks, or several boxes of a shelf, are picked with a frame or Shift + click and moved together (unit + e2e)
+- [x] One places screen: buildings with their rooms, add by name only, guided first steps; room renamed, deleted and a block moved to another room on the plan (e2e)
 - [x] A box is put into a compartment on the shelf map in the location picker (new box and edit box, e2e)
