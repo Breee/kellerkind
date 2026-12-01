@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Archive, ChevronDown, ChevronUp, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { Archive, ChevronDown, ChevronUp, Ellipsis, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { useReplicaList } from '@/replica/hooks'
@@ -8,6 +8,7 @@ import { deleteEntity, writeBatch, writeEntity } from '@/replica/db'
 import { slugify, validateDelete, validateSection } from '@/replica/validation'
 import type { BoxRow, SectionRow } from '@/replica/types'
 import { Confirm } from '@/components/Confirm'
+import { Sheet } from '@/components/Sheet'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { IconPicker } from '@/lib/icons'
@@ -32,6 +33,7 @@ function SectionsScreen() {
   const [itemType, setItemType] = useState<string>('things')
   const [confirm, setConfirm] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [menu, setMenu] = useState<string | null>(null)
 
   function startEdit(section?: SectionRow) {
     setEditing(section?.id ?? null)
@@ -112,29 +114,39 @@ function SectionsScreen() {
 
       <Card className="mt-5 divide-y divide-white/[.06] overflow-hidden">
         {sections.length === 0 && <p className="p-4 text-[12px] text-muted-foreground">{t('sections.empty')}</p>}
-        {sections.map((section) => {
+        {sections.map((section, index) => {
           const blocked = validateDelete('section', section.id, sections, boxes)
           return (
-            <div key={section.id} className="flex flex-wrap items-center gap-x-3 px-4 py-2 md:flex-nowrap" data-testid="section-row">
+            <div key={section.id} className="flex items-center gap-x-3 px-4 py-2" data-testid="section-row">
               <span className="size-3 shrink-0 rounded-full" style={{ background: section.color }} />
-              <span className={`flex min-h-11 min-w-0 flex-1 basis-[calc(100%-1.5rem)] items-center text-[13px] font-semibold md:basis-0 ${section.archived_at ? 'text-muted-foreground' : ''}`}>
-                {section.name}
-                <span className="ml-2 text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>
-                {section.archived_at && <span className="ml-2 text-[10px] uppercase">{t('sections.archived')}</span>}
+              <span className={`flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-[13px] font-semibold ${section.archived_at ? 'text-muted-foreground' : ''}`}>
+                <span className="min-w-0 break-words">{section.name}</span>
+                <span className="text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>
+                {section.archived_at && <span className="text-[10px] uppercase">{t('sections.archived')}</span>}
               </span>
-              <button aria-label={t('sections.up')} onClick={() => void move(section, -1)} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><ChevronUp size={16} /></button>
-              <button aria-label={t('sections.down')} onClick={() => void move(section, 1)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><ChevronDown size={16} /></button>
               <button aria-label={t('sections.edit')} onClick={() => startEdit(section)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-primary"><Pencil size={16} /></button>
-              <button aria-label={t(section.archived_at ? 'sections.unarchive' : 'sections.archive')}
-                onClick={() => void runWrite(() => writeEntity('section', {
-                  ...section, archived_at: section.archived_at ? null : new Date().toISOString(),
-                }, section.id))}
-                className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground">
-                {section.archived_at ? <RotateCcw size={16} /> : <Archive size={16} />}
-              </button>
-              <button aria-label={t('sections.delete')} title={blocked ? t(blocked) : undefined}
-                onClick={() => (blocked ? setError(t(blocked)) : setConfirm(section.id))}
-                className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><Trash2 size={16} /></button>
+              <button aria-label={t('sections.more', { name: section.name })} data-testid="section-more" onClick={() => { setError(''); setMenu(section.id) }}
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><Ellipsis size={18} /></button>
+              {menu === section.id && (
+                <Sheet title={section.name} testId="section-menu" onClose={() => { setMenu(null); setError('') }}>
+                  <div className="flex flex-col gap-2">
+                    <Button variant="outline" className="justify-start" disabled={index === 0} onClick={() => { setMenu(null); void move(section, -1) }}><ChevronUp size={16} />{t('sections.up')}</Button>
+                    <Button variant="outline" className="justify-start" disabled={index === sections.length - 1} onClick={() => { setMenu(null); void move(section, 1) }}><ChevronDown size={16} />{t('sections.down')}</Button>
+                    <Button variant="outline" className="justify-start" onClick={() => {
+                      setMenu(null)
+                      void runWrite(() => writeEntity('section', {
+                        ...section, archived_at: section.archived_at ? null : new Date().toISOString(),
+                      }, section.id))
+                    }}>
+                      {section.archived_at ? <RotateCcw size={16} /> : <Archive size={16} />}
+                      {t(section.archived_at ? 'sections.unarchive' : 'sections.archive')}
+                    </Button>
+                    <Button variant="outline" className="mt-4 justify-start border-destructive/40 text-destructive" data-testid="section-delete"
+                      onClick={() => { if (blocked) setError(t(blocked)); else { setMenu(null); setConfirm(section.id) } }}><Trash2 size={16} />{t('sections.delete')}</Button>
+                    <FormError>{error}</FormError>
+                  </div>
+                </Sheet>
+              )}
               {confirm === section.id && (
                 <Confirm title={t('sections.deleteTitle', { name: section.name })} action={t('sections.delete')} onCancel={() => setConfirm(null)}
                   onConfirm={() => { void runWrite(() => deleteEntity('section', section.id)); setConfirm(null) }} />
@@ -143,7 +155,7 @@ function SectionsScreen() {
           )
         })}
       </Card>
-      <FormError>{error}</FormError>
+      {!menu && <FormError>{error}</FormError>}
     </section>
   )
 }

@@ -105,6 +105,13 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
       await expect(page.getByText('Tippartikel').first()).toBeVisible()
     }
     await check(name)
+    if (name === 'sections') {
+      await page.getByTestId('section-more').first().click()
+      await expect(page.getByTestId('section-menu')).toBeVisible()
+      await check('section menu')
+    }
+    // KK-UI-08: the user switch says its state in a visible word.
+    if (name === 'users') await expect(page.getByTestId('user-state').first()).toHaveText('aktiv')
   }
   await page.goto(`${boxUrl}/print`)
   await expect(page.getByTestId('single-print-button')).toBeVisible()

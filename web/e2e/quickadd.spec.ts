@@ -142,6 +142,14 @@ test('supplies: opened is kept; a section decides the type', async ({ page }) =>
   await sheet.getByTestId('opened').check()
   await closeAdd(page)
   await expect(page.getByTestId('item-extras')).toContainText('Angebrochen')
+
+  // KK-UI-08: a refused delete says why inside the sheet.
+  await page.goto('/more/sections')
+  await page.getByTestId('section-row').filter({ hasText: 'Farben' }).getByTestId('section-more').click()
+  const menu = page.getByTestId('section-menu')
+  await menu.getByTestId('section-delete').click()
+  await expect(menu).toContainText('Ein Abschnitt mit Boxen kann nicht gelöscht werden')
+  await expect(page.getByTestId('confirm')).toHaveCount(0)
 })
 
 test('an item is deleted from its row after a confirm', async ({ page }) => {

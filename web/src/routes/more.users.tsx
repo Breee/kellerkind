@@ -138,12 +138,15 @@ function UsersScreen() {
                   </p>
                 )}
               </div>
-              <Switch
-                checked={user.active}
-                label={t(user.active ? 'users.deactivate' : 'users.activate', { name: user.username })}
-                disabled={!online || setActive.isPending || user.id === me?.id}
-                onChange={(active) => setActive.mutate({ id: user.id, active })}
-              />
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="text-[11px] text-muted-foreground" data-testid="user-state" aria-hidden="true">{t(user.active ? 'users.stateActive' : 'users.stateInactive')}</span>
+                <Switch
+                  checked={user.active}
+                  label={t(user.active ? 'users.deactivate' : 'users.activate', { name: user.username })}
+                  disabled={!online || setActive.isPending || user.id === me?.id}
+                  onChange={(active) => setActive.mutate({ id: user.id, active })}
+                />
+              </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <select

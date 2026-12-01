@@ -14,7 +14,7 @@ Admins create household members. Each gets a one-time setup link (7 days) to set
 - F03-04 Redeeming a link with a password always signs the user in. If the role requires two-factor and no factor exists yet, the response has `two_factor_setup_required: true` and the session reaches only Account (`/api/me*`) and logout until TOTP or a passkey is enrolled — the user is not sent back to login.
 - F03-05 Passkey on setup: user verification, consume token without password, session starts.
 - F03-06 List users: username, display name, role, active, last seen, 2FA flags.
-- F03-07 Deactivate / reactivate. Delete user. Last active admin cannot be deactivated or deleted.
+- F03-07 Deactivate / reactivate with a switch that shows the word "aktiv" / "inaktiv" beside it. Delete user. Last active admin cannot be deactivated or deleted.
 - F03-08 Reset TOTP for a user (admin).
 - F03-09 CLI `kellerkind user create` and `user setup-link` print the URL to stdout.
 - F03-10 Empty DB + `BOOTSTRAP_ADMIN` creates that admin and logs the URL once.

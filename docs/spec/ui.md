@@ -45,6 +45,7 @@ Bottom bar, four items:
 - Box grid columns: 2 on phone, 3 from 768 px, 4 from 1024 px, 5 from 1280 px.
 - Box page from 1024 px: items left, photo and label right.
 - Filter chips wrap; they never scroll sideways.
+- A row in a settings list (sections, places) shows at most two actions. The main one (edit) is visible; the others sit behind one "more" button that opens a sheet with the row's name as title and one worded button per action. A destructive action stands last, apart and in the danger colour. An action that is refused says why inside that sheet. An item row in a box keeps its quantity stepper and delete, and a user is a card with worded buttons; both are not such rows. A switch carries a visible word for its state.
 - Names on a box card, an item row and a plan block wrap to two lines at word boundaries. A word is cut only when it is longer than the line. A plan block is as big as its cells: it shows as much of the name as fits in two lines, and the full name is the title of its sheet. Below 768 px the quantity controls of an item row stand below the name, so the name has the full width.
 - Print output does not depend on the screen width.
 
