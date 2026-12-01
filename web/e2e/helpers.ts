@@ -65,3 +65,16 @@ export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer'
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click()
   await expect(page.getByTestId('plan-block').filter({ hasText: name })).toBeVisible()
 }
+
+// F07-04: walks the step-by-step location sheet from the top, tapping each
+// place by name in a list row, chip or plan block. Opens the sheet if needed.
+export async function drillTo(page: Page, ...names: string[]): Promise<void> {
+  const sheet = page.getByTestId('location-sheet')
+  if (!(await sheet.isVisible())) await page.getByTestId('location-picker').click()
+  await expect(sheet).toBeVisible()
+  while (await sheet.getByTestId('picker-back').isVisible()) await sheet.getByTestId('picker-back').click()
+  for (const name of names) {
+    await sheet.getByTestId('location-option').or(sheet.getByTestId('plan-pick-block'))
+      .filter({ hasText: name }).first().click()
+  }
+}

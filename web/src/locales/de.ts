@@ -291,6 +291,8 @@ export const de = {
   'shelf.whole': 'Ganzes Regal',
   'shelf.all': 'Alle Orte',
   'shelf.pick': 'Tippe auf ein Fach.',
+  'picker.here': 'Hier ablegen',
+  'picker.tapPlace': 'Tippe auf ein Regal oder einen Platz.',
   'place.shelf': 'Regal',
   'place.cabinet': 'Schrank',
   'place.freezer': 'Tiefkühltruhe',

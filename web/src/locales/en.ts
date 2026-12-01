@@ -293,6 +293,8 @@ export const en = {
   'shelf.whole': 'Whole shelf',
   'shelf.all': 'All places',
   'shelf.pick': 'Tap a compartment.',
+  'picker.here': 'Put it here',
+  'picker.tapPlace': 'Tap a shelf or a spot.',
   'place.shelf': 'Shelf',
   'place.cabinet': 'Cabinet',
   'place.freezer': 'Freezer',

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addPlace, addRoom } from './helpers'
+import { addPlace, addRoom, drillTo } from './helpers'
 
 test('box form uses a phone sheet for the location path picker', async ({ page }) => {
   await addRoom(page, 'Flur')
@@ -12,8 +12,8 @@ test('box form uses a phone sheet for the location path picker', async ({ page }
 
   const sheet = page.locator('[data-testid="location-sheet"]')
   await expect(sheet).toBeVisible()
-  await expect(sheet.locator('[data-testid="location-option"]').filter({ hasText: 'Flur' })).toBeVisible()
-  await sheet.locator('[data-testid="location-option"]').filter({ hasText: 'Regal 2' }).click()
+  await expect(sheet.locator('[data-testid="location-option"]').filter({ hasText: 'Zuhause' })).toBeVisible()
+  await drillTo(page, 'Zuhause', 'Flur', 'Regal 2')
   await expect(sheet).toHaveCount(0)
   await expect(page.locator('[data-testid="location-picker"]')).toContainText('Zuhause / Flur / Regal 2')
 
@@ -32,4 +32,45 @@ test('picker offers Unknown and keeps a box without location', async ({ page }) 
   await expect(page.locator('[data-testid="location-picker"]')).toContainText('Ort unbekannt')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+})
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('the location picker goes building, room plan, shelf front, compartment', async ({ page }) => {
+    await addRoom(page, 'Stufenkeller')
+    await addPlace(page, 'shelf', 'Stufenregal', 0, 0)
+    await page.getByTestId('plan-block').filter({ hasText: 'Stufenregal' }).click()
+    await page.getByTestId('shelf-sheet').getByTestId('shelf-apply').click()
+    await page.getByTestId('shelf-sheet').getByRole('button', { name: 'Schließen' }).click()
+
+    await page.goto('/boxes')
+    await page.getByRole('button', { name: 'Neue Box' }).click()
+    await page.getByTestId('location-picker').click()
+    const sheet = page.getByTestId('location-sheet')
+    const title = sheet.getByTestId('picker-title')
+    await expect(title).toHaveText('Orte')
+    await sheet.getByTestId('location-option').filter({ hasText: 'Zuhause' }).click()
+    await expect(title).toHaveText('Zuhause')
+    await sheet.getByTestId('location-option').filter({ hasText: 'Stufenkeller' }).click()
+    await expect(title).toHaveText('Stufenkeller')
+    await expect(sheet.getByTestId('plan-pick')).toBeVisible()
+    await sheet.getByTestId('plan-pick-block').filter({ hasText: 'Stufenregal' }).click()
+    await expect(title).toHaveText('Stufenregal')
+    await expect(sheet.getByTestId('shelf-pick')).toBeVisible()
+    await expect(sheet.getByTestId('shelf-cell')).toHaveCount(6)
+    await sheet.getByTestId('shelf-cell').filter({ hasText: 'Fach 2' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByTestId('location-picker')).toContainText('Zuhause / Stufenkeller / Stufenregal / Fach 2')
+
+    await page.getByTestId('location-picker').click()
+    await expect(title).toHaveText('Stufenregal')
+    await expect(sheet.getByTestId('shelf-cell').filter({ hasText: 'Fach 2' })).toHaveAttribute('aria-pressed', 'true')
+    await sheet.getByTestId('picker-back').click()
+    await expect(title).toHaveText('Stufenkeller')
+    await expect(sheet.getByTestId('plan-pick-block').filter({ hasText: 'Stufenregal' })).toHaveAttribute('aria-pressed', 'true')
+    await sheet.getByTestId('plan-pick-block').filter({ hasText: 'Stufenregal' }).click()
+    await sheet.getByTestId('shelf-whole').click()
+    await expect(page.getByTestId('location-picker')).toContainText('Zuhause / Stufenkeller / Stufenregal')
+    await expect(page.getByTestId('location-picker')).not.toContainText('Fach')
+  })
 })

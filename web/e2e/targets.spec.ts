@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addItem, addPlace, addRoom, openAdd, openEdit } from './helpers'
+import { addItem, addPlace, addRoom, openAdd, openEdit, drillTo } from './helpers'
 
 const MIN = 44
 
@@ -8,7 +8,7 @@ const MIN = 44
 // high, and the compartment is the tap target, so both are left out.
 async function small(page: Page): Promise<string[]> {
   return page.evaluate((min) => {
-    const skip = '[data-testid="plan-block"], [data-testid="plan-block"] *, [data-testid="shelf-box"], [data-testid="shelf-cell"], [data-testid="plan-handle"]'
+    const skip = '[data-testid="plan-block"], [data-testid="plan-block"] *, [data-testid="shelf-box"], [data-testid="shelf-cell"], [data-testid="plan-handle"], [data-testid="plan-pick-block"], [data-testid="plan-pick-block"] *'
     const found: string[] = []
     for (const element of document.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="button"]')) {
       if (element.matches(skip)) continue
@@ -69,7 +69,7 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
   await page.getByTestId('location-picker').click()
   await expect(page.getByTestId('location-option').first()).toBeVisible()
   await check('location sheet')
-  await page.getByTestId('location-option').filter({ hasText: 'Tippregal' }).click()
+  await drillTo(page, 'Zuhause', 'Tippkeller', 'Tippregal')
   await expect(page.getByTestId('shelf-pick')).toBeVisible()
   await check('location sheet, shelf')
   await page.getByTestId('shelf-cell').first().click()
