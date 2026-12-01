@@ -30,11 +30,11 @@ A plan shows where things stand. It is a grid, and the things are blocks on it. 
 - F19-17 A shelf whose compartments were made before plans existed (1 to 12 compartments, none with a block) shows them stacked from top to bottom in their order, each as wide as the shelf. This holds on the shelf plan, in the location picker and for "Show on plan". Nothing is stored until the size is set (F19-13).
 - F19-18 Under its place the box page, and the box form under the chosen place, show two minimaps side by side: the room from above with only the outlines of its blocks and the shelf (or other block) of the box filled lime, and that shelf from the front with only its compartments and the compartment of the box filled lime. They show no boxes and no names inside; the caption under each names room and shelf, and the compartment. They are not links: "Show on plan" is the detail view. A minimap is left out when there is no block for it.
 - F19-19 A stack (kind `stack`) is a spot where boxes stand on top of each other. It has no size, no compartments and no sub-locations; it grows with its boxes. A box that is put into a stack goes on top: the order is the time the box got its place (`placed_at`), oldest at the bottom. Taking a box out lets the others move down.
-  - A stack never asks for a size (F19-12). The location editor offers the kind "Stapel".
+  - A stack never asks for a size (F19-12).
   - In its sheet a stack shows its boxes as a pile from the front, top box first, each a link to its box.
   - Under its place the box page and the box form show the room minimap with the stack marked, and a pile minimap with the box marked and "n. von oben" (F19-18).
-- F19-20 On a room plan every block carries an icon for what it is: shelf, cabinet ("Schrank"), freezer ("Tiefkühltruhe") or stack, so they can be told apart without reading. Shelf, cabinet and freezer are all kind `furniture` and work the same (size, compartments, front view); the choice is stored as `icon`. The location editor offers the same choice for furniture.
-- F19-12 A shelf is an even grid of compartments: so many side by side, so many on top of each other, 1–12 each. The compartments are positions named "Fach 1", "Fach 2" … ("Compartment N" in English), numbered left to right, top to bottom, and fill the shelf's plan (cell edges at round(i · 12 / n)). The location editor asks the size for a new shelf (none is the default there); a shelf put on a room plan asks it right away (F19-22). It is not asked where a shelf could have no children (lowest level).
+- F19-20 On a room plan every block carries an icon for what it is: shelf, cabinet ("Schrank"), freezer ("Tiefkühltruhe") or stack, so they can be told apart without reading. Shelf, cabinet and freezer are all kind `furniture` and work the same (size, compartments, front view); the choice is stored as `icon`.
+- F19-12 A shelf is an even grid of compartments: so many side by side, so many on top of each other, 1–12 each. The compartments are positions named "Fach 1", "Fach 2" … ("Compartment N" in English), numbered left to right, top to bottom, and fill the shelf's plan (cell edges at round(i · 12 / n)). A shelf is asked its size in its sheet (F19-13, F19-16). It is not asked where a shelf could have no children (lowest level).
 - F19-13 Edit mode of a shelf from the front is one question: "How big is the shelf?" (side by side × on top of each other, with a preview) and "Apply". It stands above the front view, in the sheet and on the shelf's own page. Compartments are not moved, resized, added or renamed by hand. Applying makes the shelf exactly that grid: the compartments it has keep their boxes and take the first cells (in the order they have on the plan, those without a block after them), further cells get new compartments, and all are named "Fach 1" … "Fach n" in order. Compartments that no longer fit are deleted; their boxes move to the shelf itself and are shown under the shelf as "Unsortiert" until someone puts them into a compartment. The text under the size says how many compartments go.
 - F19-14 Location picker (F07-04): tapping a shelf that has compartments on its plan shows the shelf from the front inside the sheet. Tapping a compartment chooses it; "Ganzes Regal" chooses the shelf itself; children that are not on the plan are offered as chips; "Alle Orte" goes back to the list. The sheet opens on the shelf the box is in, with its compartment marked.
 - F19-21 In edit mode of a shelf from the front a box is dragged with the finger from one compartment into another, or to and from "Unsortiert". A compartment shows all its boxes and the frame grows so that none is cut off, so every box can be reached and dragged. The drop sets the place of the box (and `placed_at`). Outside edit mode the boxes in "Unsortiert" are links, and so are the boxes in the compartments of a plan.
@@ -50,7 +50,7 @@ Full. Plans are read from and written to the replica.
 ## Edge cases
 
 - Two devices place two blocks on the same cells offline: both are kept and shown on top of each other. Edit mode marks them, and one of them is moved by hand.
-- A child moved to another parent in the location editor is taken off the plan.
+- A place moved to another room is taken off the plan (F19-26).
 - A location with more than 12 × 12 children cannot place them all. The rest stays in the chip list.
 
 ## GOOD
@@ -64,7 +64,7 @@ Someone who has never been in the cellar finds a box from the plan alone, also o
 - [x] Room plan from above, shelf plan from the front
 - [x] Block lists its boxes; box page opens the plan with its block selected
 - [x] Works offline and syncs to a second device (e2e)
-- [x] A new shelf with a size gets its compartments on its plan (location editor and room plan, e2e)
+- [x] A new shelf with a size gets its compartments on its plan (room plan, e2e)
 - [x] Setting the size of a shelf makes an even grid named in order; surplus boxes go to "Unsortiert" (unit + e2e)
 - [x] A box is dragged between compartments on a phone viewport (e2e)
 - [x] Shelf, cabinet, freezer and stack are dragged or tapped onto a room plan (e2e)

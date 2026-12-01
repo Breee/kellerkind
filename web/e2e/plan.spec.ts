@@ -189,6 +189,9 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await expect(block(page, 'Fach 4').getByTestId('shelf-box')).toHaveText('Fachkiste')
   await block(page, 'Fach 4').getByTestId('shelf-box').click()
 
+  // Offline: the compartment is picked on the shelf map and the shelf gets a new size.
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await page.context().setOffline(true)
   await page.getByRole('button', { name: 'Box bearbeiten' }).click()
   await page.getByTestId('location-picker').click()
   await expect(page.getByTestId('shelf-pick').getByTestId('shelf-cell').filter({ hasText: 'Fach 4' })).toHaveAttribute('aria-pressed', 'true')
@@ -210,6 +213,7 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await page.getByTestId('shelf-apply').click()
   await expect(page.getByTestId('plan-block')).toHaveCount(2)
   await expect(page.getByTestId('shelf-unsorted').getByTestId('shelf-box')).toHaveText('Fachkiste')
+  await page.context().setOffline(false)
   await carry(page, page.getByTestId('shelf-unsorted').getByTestId('shelf-box'), block(page, 'Fach 2'))
   await expect(block(page, 'Fach 2').getByTestId('shelf-box')).toHaveText('Fachkiste')
   await page.getByTestId('plan-edit').click()
