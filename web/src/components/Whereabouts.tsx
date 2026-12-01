@@ -1,19 +1,19 @@
 import { useT } from '@/lib/i18n'
-import { PLAN_SIZE, blockOf, hasPlan, pile } from '@/lib/plan'
+import { blockOf, gridOf, hasPlan, pile, type Grid } from '@/lib/plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
-const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
+const percent = (cells: number, of: number) => `${(cells * 100) / of}%`
 
-function Minimap({ rows, marked, shelf, testId, caption }: { rows: LocationRow[]; marked: string; shelf: boolean; testId: string; caption: string }) {
+function Minimap({ rows, marked, shelf, testId, caption, grid }: { rows: LocationRow[]; marked: string; shelf: boolean; testId: string; caption: string; grid: Grid }) {
   return (
     <figure className="w-24 min-w-0" data-testid={testId}>
-      <div className={`relative aspect-square overflow-hidden bg-[#0d0e10] ${shelf ? 'rounded-lg border-[3px] border-[#30343b]' : 'rounded-lg border border-white/[.12]'}`}>
+      <div data-grid={`${grid.w},${grid.h}`} style={{ aspectRatio: `${grid.w} / ${grid.h}` }} className={`relative overflow-hidden bg-[#0d0e10] ${shelf ? 'rounded-lg border-[3px] border-[#30343b]' : 'rounded-lg border border-white/[.12]'}`}>
         {rows.map((row) => {
           const block = blockOf(row)!
           return (
             <span key={row.id} data-testid="where-block" aria-current={row.id === marked || undefined}
               className={`absolute ${shelf ? 'border border-[#0d0e10]' : 'rounded-[3px] border border-[#0d0e10]'} ${row.id === marked ? 'bg-primary' : 'bg-[#2a2e35]'}`}
-              style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }} />
+              style={{ left: percent(block.x, grid.w), top: percent(block.y, grid.h), width: percent(block.w, grid.w), height: percent(block.h, grid.h) }} />
           )
         })}
       </div>
@@ -59,9 +59,9 @@ export function Whereabouts({ locationId, locations, boxes = [], boxId }: { loca
   if (!room && !shelf && !stack) return null
   return (
     <div className="mt-4 flex gap-4" data-testid="whereabouts">
-      {room && <Minimap testId="where-room" rows={blocksIn(room.id)} marked={marked.id} shelf={false} caption={`${room.name} · ${marked.name}`} />}
+      {room && <Minimap testId="where-room" rows={blocksIn(room.id)} marked={marked.id} shelf={false} grid={gridOf(room)} caption={`${room.name} · ${marked.name}`} />}
       {stack && <Pile stack={stack} boxes={boxes} boxId={boxId} />}
-      {shelf && <Minimap testId="where-shelf" rows={blocksIn(shelf.id)} marked={here.id} shelf caption={`${t('plan.front')} · ${here.name}`} />}
+      {shelf && <Minimap testId="where-shelf" rows={blocksIn(shelf.id)} marked={here.id} shelf grid={gridOf(shelf)} caption={`${t('plan.front')} · ${here.name}`} />}
     </div>
   )
 }

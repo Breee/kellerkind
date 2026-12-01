@@ -54,7 +54,8 @@ export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer'
   const grid = page.getByTestId('plan-grid')
   await grid.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const box = (await grid.boundingBox())!
-  await page.mouse.click(box.x + (column + 0.5) * box.width / 12, box.y + (row + 0.5) * box.width / 12)
+  const size = box.width / Number((await grid.getAttribute('data-grid'))!.split(',')[0])
+  await page.mouse.click(box.x + (column + 0.5) * size, box.y + (row + 0.5) * size)
   await page.getByTestId('plan-rename').fill(name)
   await page.getByTestId('plan-rename').press('Enter')
   await expect(page.getByTestId('plan-block').filter({ hasText: name })).toBeVisible()

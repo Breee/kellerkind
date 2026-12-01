@@ -1,0 +1,3 @@
+-- Size of a room in cells; 0 = 12 x 12 (F19-03, ADR 0019).
+ALTER TABLE locations ADD COLUMN grid_w INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE locations ADD COLUMN grid_h INTEGER NOT NULL DEFAULT 0;

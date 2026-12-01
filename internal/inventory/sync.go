@@ -410,15 +410,45 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		x, y, w, h := intVal("plan_x"), intVal("plan_y"), intVal("plan_w"), intVal("plan_h")
 		if w == 0 {
 			x, y, h = 0, 0, 0
-		} else if x < 0 || y < 0 || w < 1 || h < 1 || x+w > PlanSize || y+h > PlanSize {
-			return nil, invalid("The plan block is outside the grid.")
+		} else {
+			parentW, parentH := int64(PlanSize), int64(PlanSize)
+			if parent != "" {
+				var gw, gh int64
+				if err := tx.QueryRowContext(ctx,
+					"SELECT grid_w, grid_h FROM locations WHERE id = ?", parent).Scan(&gw, &gh); err != nil {
+					return nil, err
+				}
+				if gw > 0 && gh > 0 {
+					parentW, parentH = gw, gh
+				}
+			}
+			if x < 0 || y < 0 || w < 1 || h < 1 || x+w > parentW || y+h > parentH {
+				return nil, invalid("The plan block is outside the grid.")
+			}
+		}
+		gridW, gridH := intVal("grid_w"), intVal("grid_h")
+		if kind != "room" || gridW == 0 || gridH == 0 {
+			gridW, gridH = 0, 0
+		} else {
+			if gridW < 1 || gridH < 1 || gridW > MaxRoomSize || gridH > MaxRoomSize {
+				return nil, invalid("A room is 1 to 24 cells wide and deep.")
+			}
+			var outside int
+			if err := tx.QueryRowContext(ctx,
+				"SELECT COUNT(*) FROM locations WHERE parent_id = ? AND deleted_at IS NULL AND plan_w > 0 AND (plan_x + plan_w > ? OR plan_y + plan_h > ?)",
+				id, gridW, gridH).Scan(&outside); err != nil {
+				return nil, err
+			}
+			if outside > 0 {
+				return nil, invalid("The room would be smaller than what stands in it.")
+			}
 		}
 		icon := str("icon")
 		if icon != "" && (kind != "furniture" || !validFurnitureIcons[icon]) {
 			return nil, invalid("Unknown furniture icon.")
 		}
 		fields = map[string]any{"name": name, "parent_id": nullable(parent), "kind": kind, "sort": intVal("sort"),
-			"plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h, "icon": icon}
+			"plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h, "icon": icon, "grid_w": gridW, "grid_h": gridH}
 
 	case EntityCode:
 		code := strings.ToUpper(strings.TrimSpace(str("code")))

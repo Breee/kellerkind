@@ -8,7 +8,8 @@ A plan shows where things stand. It is a grid, and the things are blocks on it. 
 
 - F19-01 Every room and piece of furniture has one plan. The plan shows its direct children as blocks; without children it is empty and children can be added on it. A site (building) has no plan; it groups its rooms.
 - F19-02 The view follows the kind of the location: a room is seen from above ("from above"), a piece of furniture is seen from the front ("from the front"). A position has no plan.
-- F19-03 The grid has 12 columns and 12 rows. A block has a column, a row, a width and a height in whole cells, and at least 1 × 1. A block stays inside the grid.
+- F19-03 A plan is a grid of cells. A room has a size in cells, 1 to 24 wide and 1 to 24 deep; a room without a size is 12 × 12. A piece of furniture is always 12 × 12. A block has a column, a row, a width and a height in whole cells, and at least 1 × 1. A block stays inside the grid of its parent.
+- F19-27 In edit mode the room card sets the size of the room: cells wide and cells deep, each with a minus and a plus button. The plan and the room minimap (F19-18) are drawn in that proportion, with square cells. A size that would leave a block outside the room is refused, on the device and on the server; the app says to move the blocks first.
 - F19-04 A block shows the name of the location and the number of live boxes in it, including the boxes of the locations below it.
 - F19-05 `/plan` is the one screen for places ("Orte"; "More" links to it, there is no other editor). It lists every building with its rooms; a room opens its plan `/plan/$id`. Under each building "Add room" asks only a name; "Add another building" asks only a name. A building is renamed and deleted (F07-03) at its heading. Nobody chooses a kind or a parent: a building holds rooms, a room holds what is put on its plan, a shelf holds its compartments.
 - F19-25 Without any place the screen shows three steps: name the room, put in a shelf, say how big it is. The first room gets a building named "Zuhause" / "Home" by itself and opens in edit mode. An empty room plan in edit mode says to put in a shelf; a selected shelf without compartments says to open it and set its size.
@@ -70,3 +71,4 @@ Someone who has never been in the cellar finds a box from the plan alone, also o
 - [x] Several blocks, or several boxes of a shelf, are picked with a frame or Shift + click and moved together (unit + e2e)
 - [x] One places screen: buildings with their rooms, add by name only, guided first steps; room renamed, deleted and a block moved to another room on the plan (e2e)
 - [x] A box is put into a compartment on the shelf map in the location picker (new box and edit box, e2e)
+- [x] A room is set to 6 × 4 cells, is drawn in that proportion, refuses to shrink past a shelf, and a second device sees the size (e2e); server rejects a block outside the room and a room smaller than its blocks

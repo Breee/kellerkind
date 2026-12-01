@@ -61,8 +61,9 @@ Tree.
 | `kind` | `site` \| `room` \| `furniture` \| `stack` \| `position`; a `stack` cannot be a parent |
 | `icon` | empty (shelf), `cabinet` or `freezer`; only for `furniture`; what the block is drawn as on the room plan |
 | `sort` | integer |
-| `plan_x`, `plan_y` | integers 0–11: column and row of the block on the plan of the parent (F19) |
-| `plan_w`, `plan_h` | integers 0–12. `plan_w` 0 = not on the plan, then all four are 0. Else `plan_x + plan_w ≤ 12` and `plan_y + plan_h ≤ 12` |
+| `plan_x`, `plan_y` | integers ≥ 0: column and row of the block on the plan of the parent (F19) |
+| `plan_w`, `plan_h` | integers ≥ 0. `plan_w` 0 = not on the plan, then all four are 0. Else the block lies inside the grid of the parent |
+| `grid_w`, `grid_h` | integers, 0 or 1–24: size of a room in cells (F19-03, ADR 0019). 0 = 12 × 12. Always 0 for other kinds. A room cannot be smaller than the blocks of its children |
 
 Max depth 4. Path is computed, not stored (`Keller / Shelf 2 / Left`).
 

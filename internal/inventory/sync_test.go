@@ -651,6 +651,39 @@ func TestLocationPlanBlockStaysInsideTheGrid(t *testing.T) {
 	}
 }
 
+func TestRoomSizeBoundsItsBlocks(t *testing.T) {
+	th := newHarness(t)
+	room, shelf := newID(), newID()
+	set := func(id string, payload map[string]any) (bool, string) {
+		out, reason := th.apply(t, mutation(EntityLocation, id, "upsert", stamp(0), payload))
+		return out.applied, reason
+	}
+	if ok, reason := set(room, map[string]any{"name": "Keller", "kind": "room", "grid_w": 25, "grid_h": 4}); ok || reason != "invalid" {
+		t.Fatalf("room of 25 cells accepted: %q", reason)
+	}
+	if ok, reason := set(room, map[string]any{"name": "Keller", "kind": "room", "grid_w": 6, "grid_h": 4}); !ok {
+		t.Fatalf("room 6 x 4 rejected: %q", reason)
+	}
+	block := func(x, y, w, h int) map[string]any {
+		return map[string]any{"name": "Regal", "kind": "furniture", "parent_id": room, "plan_x": x, "plan_y": y, "plan_w": w, "plan_h": h}
+	}
+	if ok, reason := set(shelf, block(5, 0, 2, 1)); ok || reason != "invalid" {
+		t.Fatalf("block outside the room accepted: %q", reason)
+	}
+	if ok, reason := set(shelf, block(4, 2, 2, 2)); !ok {
+		t.Fatalf("block inside the room rejected: %q", reason)
+	}
+	if ok, reason := set(room, map[string]any{"name": "Keller", "kind": "room", "grid_w": 5, "grid_h": 4}); ok || reason != "invalid" {
+		t.Fatalf("room shrunk past its shelf: %q", reason)
+	}
+	if ok, reason := set(room, map[string]any{"name": "Keller", "kind": "room", "grid_w": 24, "grid_h": 24}); !ok {
+		t.Fatalf("room 24 x 24 rejected: %q", reason)
+	}
+	if ok, reason := set(shelf, block(20, 20, 4, 4)); !ok {
+		t.Fatalf("block in the grown room rejected: %q", reason)
+	}
+}
+
 func TestStackHasNoSubLocationsAndBoxesKeepPlacedAt(t *testing.T) {
 	th := newHarness(t)
 	stack, shelf := newID(), newID()

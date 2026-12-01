@@ -110,6 +110,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [0016](../adr/0016-item-types.md) | Item type lives on the section; barcodes are remembered from the household's own items |
 | [0017](../adr/0017-plan-is-a-grid-of-blocks.md) | The plan is a grid of blocks stored on the location |
 | [0018](../adr/0018-stack-order-from-placed-at.md) | A stack orders its boxes by when they were placed |
+| [0019](../adr/0019-room-size-in-cells.md) | A room has its own size in cells |
 
 ## Open decisions
 

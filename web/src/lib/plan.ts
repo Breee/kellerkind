@@ -4,6 +4,19 @@ import type { BoxRow, LocationRow } from '@/replica/types'
 export const PLAN_SIZE = 12
 
 export interface Block { x: number; y: number; w: number; h: number }
+export interface Grid { w: number; h: number }
+const SQUARE: Grid = { w: PLAN_SIZE, h: PLAN_SIZE }
+export const MAX_ROOM = 24
+
+// F19-03: a room has its own size in cells; everything else, and a room without a size, is 12 × 12.
+export function gridOf(row: LocationRow | undefined): Grid {
+  return row && row.kind === 'room' && row.grid_w > 0 && row.grid_h > 0 ? { w: row.grid_w, h: row.grid_h } : SQUARE
+}
+
+// F19-27: a room cannot be smaller than what stands in it.
+export function holds(grid: Grid, children: LocationRow[]): boolean {
+  return children.every((row) => { const block = blockOf(row); return !block || (block.x + block.w <= grid.w && block.y + block.h <= grid.h) })
+}
 
 export function blockOf(row: LocationRow): Block | null {
   return row.plan_w > 0 ? { x: row.plan_x, y: row.plan_y, w: row.plan_w, h: row.plan_h } : null
@@ -13,9 +26,9 @@ export function overlaps(a: Block, b: Block): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
-export function fits(block: Block, id: string, siblings: LocationRow[]): boolean {
+export function fits(block: Block, id: string, siblings: LocationRow[], grid: Grid = SQUARE): boolean {
   if (block.w < 1 || block.h < 1 || block.x < 0 || block.y < 0) return false
-  if (block.x + block.w > PLAN_SIZE || block.y + block.h > PLAN_SIZE) return false
+  if (block.x + block.w > grid.w || block.y + block.h > grid.h) return false
   return !siblings.some((row) => {
     const other = row.id === id ? null : blockOf(row)
     return other !== null && overlaps(block, other)
@@ -25,26 +38,26 @@ export function fits(block: Block, id: string, siblings: LocationRow[]): boolean
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
 // Moves and sizes are clamped to the grid (PoC 07): a finger jumps several cells between two events.
-export function moved(start: Block, dx: number, dy: number): Block {
-  return { ...start, x: clamp(start.x + dx, 0, PLAN_SIZE - start.w), y: clamp(start.y + dy, 0, PLAN_SIZE - start.h) }
+export function moved(start: Block, dx: number, dy: number, grid: Grid = SQUARE): Block {
+  return { ...start, x: clamp(start.x + dx, 0, grid.w - start.w), y: clamp(start.y + dy, 0, grid.h - start.h) }
 }
 
 // Several blocks move as one: the step is cut so that all of them stay inside the grid (F19-24).
-export function movedGroup(blocks: Block[], dx: number, dy: number): Block[] {
-  const x = clamp(dx, -Math.min(...blocks.map((block) => block.x)), PLAN_SIZE - Math.max(...blocks.map((block) => block.x + block.w)))
-  const y = clamp(dy, -Math.min(...blocks.map((block) => block.y)), PLAN_SIZE - Math.max(...blocks.map((block) => block.y + block.h)))
+export function movedGroup(blocks: Block[], dx: number, dy: number, grid: Grid = SQUARE): Block[] {
+  const x = clamp(dx, -Math.min(...blocks.map((block) => block.x)), grid.w - Math.max(...blocks.map((block) => block.x + block.w)))
+  const y = clamp(dy, -Math.min(...blocks.map((block) => block.y)), grid.h - Math.max(...blocks.map((block) => block.y + block.h)))
   return blocks.map((block) => ({ ...block, x: block.x + x, y: block.y + y }))
 }
 
-export function resized(start: Block, dx: number, dy: number): Block {
-  return { ...start, w: clamp(start.w + dx, 1, PLAN_SIZE - start.x), h: clamp(start.h + dy, 1, PLAN_SIZE - start.y) }
+export function resized(start: Block, dx: number, dy: number, grid: Grid = SQUARE): Block {
+  return { ...start, w: clamp(start.w + dx, 1, grid.w - start.x), h: clamp(start.h + dy, 1, grid.h - start.y) }
 }
 
 // A new block is 2 × 2 at the tapped cell, or smaller if there is not enough room.
-export function placeAt(x: number, y: number, id: string, siblings: LocationRow[]): Block | null {
+export function placeAt(x: number, y: number, id: string, siblings: LocationRow[], grid: Grid = SQUARE): Block | null {
   for (const [w, h] of [[2, 2], [2, 1], [1, 2], [1, 1]]) {
     const block = { x, y, w, h }
-    if (fits(block, id, siblings)) return block
+    if (fits(block, id, siblings, grid)) return block
   }
   return null
 }

@@ -4,7 +4,7 @@ import { addPlace, addRoom } from './helpers'
 async function cell(page: Page, column: number, row: number) {
   await page.getByTestId('plan-grid').evaluate((grid) => grid.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const box = (await page.getByTestId('plan-grid').boundingBox())!
-  const size = box.width / 12
+  const size = box.width / Number((await page.getByTestId('plan-grid').getAttribute('data-grid'))!.split(',')[0])
   return { x: box.x + (column + 0.5) * size, y: box.y + (row + 0.5) * size, size }
 }
 
@@ -412,4 +412,47 @@ test('several blocks or boxes are picked with a frame or Shift + click and moved
   await expect(page.getByTestId('confirm-note')).toHaveText('Löscht auch 6 Unterorte. 2 Boxen kommen nach Rahmenkeller.')
   await page.getByTestId('confirm-yes').click()
   await expect(page.getByTestId('plan-block')).toHaveCount(0)
+})
+
+test('a room has a size in cells: drawn in that proportion, not smaller than what stands in it', async ({ page, browser }) => {
+  await addRoom(page, 'Langkeller')
+  const grid = page.getByTestId('plan-grid')
+  await expect(grid).toHaveAttribute('data-grid', '12,12')
+  await addPlace(page, 'shelf', 'Langregal', 4, 2)
+  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '4,2,2,2')
+  const size = page.getByTestId('room-size')
+  for (let i = 0; i < 6; i++) await size.getByRole('button', { name: 'Felder breit −' }).click()
+  for (let i = 0; i < 8; i++) await size.getByRole('button', { name: 'Felder tief −' }).click()
+  await expect(page.getByTestId('room-w')).toHaveText('6')
+  await expect(page.getByTestId('room-h')).toHaveText('4')
+  await expect(grid).toHaveAttribute('data-grid', '6,4')
+  const box = (await grid.boundingBox())!
+  expect(Math.abs(box.width / box.height - 1.5)).toBeLessThan(0.02)
+  await size.getByRole('button', { name: 'Felder breit −' }).click()
+  await expect(page.getByText('Erst verschieben: Etwas stünde außerhalb des Raums.')).toBeVisible()
+  await expect(page.getByTestId('room-w')).toHaveText('6')
+  await drag(page, block(page, 'Langregal'), 5, 5)
+  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '4,2,2,2')
+  await drag(page, block(page, 'Langregal'), -4, 0)
+  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '0,2,2,2')
+  await size.getByRole('button', { name: 'Felder breit −' }).click()
+  await expect(grid).toHaveAttribute('data-grid', '5,4')
+
+  await page.getByTestId('plan-edit').click()
+  await page.goto('/boxes')
+  await page.getByRole('button', { name: 'Neue Box' }).click()
+  await page.getByLabel('Name (optional)').fill('Langkiste')
+  await page.getByTestId('location-picker').click()
+  await page.getByTestId('location-option').filter({ hasText: 'Langregal' }).click()
+  await expect(page.getByTestId('where-room').locator('[data-grid]')).toHaveAttribute('data-grid', '5,4')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+
+  const other = await browser.newContext({ storageState: 'e2e/.storage.json', viewport: { width: 390, height: 844 } })
+  const second = await other.newPage()
+  await expect(async () => {
+    await second.goto(page.url().replace(/\/boxes\/.*/, '/plan'))
+    await second.getByTestId('plan-link').filter({ hasText: 'Langkeller' }).click({ timeout: 5000 })
+    await expect(second.getByTestId('plan-grid')).toHaveAttribute('data-grid', '5,4', { timeout: 3000 })
+  }).toPass()
+  await other.close()
 })

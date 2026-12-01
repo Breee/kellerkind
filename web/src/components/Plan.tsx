@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, ChevronRight, Package, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Minus, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  PLAN_SIZE, blockOf, fits, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
+  MAX_ROOM, blockOf, fits, gridOf, holds, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
   withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
@@ -31,7 +31,6 @@ export function deleteNote(t: ReturnType<typeof useT>, places: number, boxes: nu
 }
 
 const same = (a: Block, b: Block) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
-const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
 // One plan (F19). `embedded` is the shelf inside a sheet on the room plan: no page header, selection kept by the caller.
 export function Plan({ id, at, onSelect, embedded = false, startEditing = false }: {
@@ -102,6 +101,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const select = onSelect
 
   const shelf = room.kind === 'furniture'
+  const size = gridOf(room)
+  const px = (cells: number) => `${(cells * 100) / size.w}%`
+  const py = (cells: number) => `${(cells * 100) / size.h}%`
   // A shelf on the lowest level cannot have compartments below it.
   const chooses = room.kind === 'room'
   const otherRooms = chooses ? locations.filter((row) => !row.deleted_at && row.kind === 'room' && row.id !== id).sort((a, b) => a.name.localeCompare(b.name)) : []
@@ -137,7 +139,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     const rows = !resize && picked.length > 1 && picked.includes(row.id) ? pickedRows : [row]
     const starts = rows.map((member) => current(member)!)
     const others = apart(rows)
-    const cell = grid.current.clientWidth / PLAN_SIZE
+    const cell = grid.current.clientWidth / size.w
     const element = event.currentTarget
     const origin = { x: event.clientX, y: event.clientY }
     let last = starts
@@ -145,8 +147,8 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     const move = (next: PointerEvent) => {
       const dx = Math.round((next.clientX - origin.x) / cell)
       const dy = Math.round((next.clientY - origin.y) / cell)
-      const blocks = resize ? [resized(start, dx, dy)] : movedGroup(starts, dx, dy)
-      if (!blocks.every((block) => fits(block, '', others))) return
+      const blocks = resize ? [resized(start, dx, dy, size)] : movedGroup(starts, dx, dy, size)
+      if (!blocks.every((block) => fits(block, '', others, size))) return
       last = blocks
       setDrag((before) => ({ ...before, ...Object.fromEntries(rows.map((member, index) => [member.id, blocks[index]])) }))
     }
@@ -165,15 +167,15 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const cellAt = (x: number, y: number) => {
     const box = grid.current!.getBoundingClientRect()
     if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) return null
-    const cell = box.width / PLAN_SIZE
-    return { x: Math.min(PLAN_SIZE - 1, Math.floor((x - box.left) / cell)), y: Math.min(PLAN_SIZE - 1, Math.floor((y - box.top) / cell)) }
+    const cell = box.width / size.w
+    return { x: Math.min(size.w - 1, Math.floor((x - box.left) / cell)), y: Math.min(size.h - 1, Math.floor((y - box.top) / cell)) }
   }
 
   // F19-22: a new shelf, cabinet, freezer or stack gets its name by itself and lands where it was dropped.
   async function createPlace(kindOf: Place, x: number, y: number) {
     const cell = cellAt(x, y)
     if (!cell) return
-    const block = placeAt(cell.x, cell.y, '', children)
+    const block = placeAt(cell.x, cell.y, '', children, size)
     if (!block) { setError(t('plan.noRoom')); return }
     const base = t(`place.${kindOf}` as MessageKey)
     const taken = new Set(children.map((row) => row.name.toLowerCase()))
@@ -282,7 +284,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     const row = loose.find((child) => child.id === placing)
     const cell = cellAt(event.clientX, event.clientY)
     if (!editing || !row || !cell) { select(); return }
-    const block = placeAt(cell.x, cell.y, row.id, children)
+    const block = placeAt(cell.x, cell.y, row.id, children, size)
     if (!block) { setError(t('plan.noRoom')); return }
     setPlacing(null)
     void store(row, block).then(() => select(row.id))
@@ -309,6 +311,13 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     setError(await runWrite(() => writeEntity('location', { name: value.trim() }, row.id)) ?? '')
   }
 
+  async function resizeRoom(side: 'w' | 'h', step: number) {
+    const next = { ...size, [side]: size[side] + step }
+    if (next[side] < 1 || next[side] > MAX_ROOM) return
+    if (!holds(next, children)) { setError(t('plan.sizeBlocked')); return }
+    setError(await runWrite(() => writeEntity('location', { grid_w: next.w, grid_h: next.h }, room!.id)) ?? '')
+  }
+
   async function destroy(ids: string[]) {
     const now = new Date().toISOString()
     const message = await runWrite(() => writeBatch(ids.flatMap((item) => removalEntries(item, stored, boxes, now))))
@@ -331,7 +340,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       const last = undo.current.pop() ?? []
       const rows = last.map((entry) => children.find((child) => child.id === entry.id))
       const others = apart(rows.filter((row): row is LocationRow => !!row))
-      if (last.length > 0 && rows.every(Boolean) && last.every((entry) => !entry.block || fits(entry.block, '', others))) {
+      if (last.length > 0 && rows.every(Boolean) && last.every((entry) => !entry.block || fits(entry.block, '', others, size))) {
         event.preventDefault()
         void storeMany(last.map((entry, index) => ({ row: rows[index]!, block: entry.block })), false)
       }
@@ -343,9 +352,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     if (!step) return
     event.preventDefault()
     const starts = pickedRows.map((row) => current(row)!)
-    const blocks = movedGroup(starts, step[0], step[1])
+    const blocks = movedGroup(starts, step[0], step[1], size)
     const others = apart(pickedRows)
-    if (!same(blocks[0], starts[0]) && blocks.every((block) => fits(block, '', others))) void storeMany(pickedRows.map((row, index) => ({ row, block: blocks[index] })))
+    if (!same(blocks[0], starts[0]) && blocks.every((block) => fits(block, '', others, size))) void storeMany(pickedRows.map((row, index) => ({ row, block: blocks[index] })))
   }
 
   // F19-12: a shelf is an even grid of compartments, named in order.
@@ -385,13 +394,15 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
         </Button>
       </div>
 
-      <div ref={grid} data-testid="plan-grid" onClick={tapGrid} onPointerDown={startFrame}
+      <div ref={grid} data-testid="plan-grid" data-grid={`${size.w},${size.h}`} onClick={tapGrid} onPointerDown={startFrame}
         className={`mt-5 lg:max-w-[560px] ${editing ? 'select-none' : ''} ${editing && !shelf ? 'touch-none' : ''} ${shelf
           ? `${shelfFrame} w-full`
-          : `relative aspect-square w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
+          : `relative w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
         style={shelf ? undefined : {
+          aspectRatio: `${size.w} / ${size.h}`,
+          ...(size.h > size.w ? { maxWidth: `calc(70svh * ${size.w / size.h})` } : {}),
           backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
-          backgroundSize: `${percent(1)} ${percent(1)}`,
+          backgroundSize: `${px(1)} ${py(1)}`,
         }}>
         {placed.map((row) => {
           const block = current(row)!
@@ -409,8 +420,8 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
                   active ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20'
                     : clash ? 'border-destructive bg-[#1d2025]' : count > 0 ? 'border-primary/60 bg-[#1d2025]' : 'border-white/[.14] bg-[#1d2025]'}`}`}
               style={shelf
-                ? { left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }
-                : { left: `calc(${percent(block.x)} + 2px)`, top: `calc(${percent(block.y)} + 2px)`, width: `calc(${percent(block.w)} - 4px)`, height: `calc(${percent(block.h)} - 4px)` }}>
+                ? { left: px(block.x), top: py(block.y), width: px(block.w), height: py(block.h) }
+                : { left: `calc(${px(block.x)} + 2px)`, top: `calc(${py(block.y)} + 2px)`, width: `calc(${px(block.w)} - 4px)`, height: `calc(${py(block.h)} - 4px)` }}>
               {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active}
                 onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} picked={editing ? group : undefined} />}
               {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
@@ -543,6 +554,20 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               <input key={room.name} className={inputClass} defaultValue={room.name} maxLength={80} aria-label={t('plan.roomRename')} data-testid="room-rename"
                 onBlur={(event) => void rename(room, event.target.value)}
                 onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+              <div className="mt-3 grid grid-cols-2 gap-3" data-testid="room-size">
+                {([['w', 'plan.cellsWide'], ['h', 'plan.cellsDeep']] as const).map(([side, label]) => (
+                  <div key={side}>
+                    <p className="mb-1 text-[11px] text-muted-foreground">{t(label)}</p>
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-label={`${t(label)} −`} disabled={size[side] <= 1} onClick={() => resizeRoom(side, -1)}
+                        className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Minus size={16} /></button>
+                      <span className="w-8 text-center text-lg font-semibold tabular-nums" data-testid={`room-${side}`}>{size[side]}</span>
+                      <button type="button" aria-label={`${t(label)} +`} disabled={size[side] >= MAX_ROOM} onClick={() => resizeRoom(side, 1)}
+                        className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Plus size={16} /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
               <button type="button" data-testid="room-delete" onClick={() => setAskRoom(true)}
                 className="mt-3 flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('plan.deleteRoom')}</button>
             </Card>

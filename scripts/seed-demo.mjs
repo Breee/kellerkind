@@ -81,7 +81,7 @@ const [shelfBLeft, shelfBRight] = [1, 2, 3, 4].map((n, i) => put('location', { n
 const chest = put('location', { name: 'Tiefkühltruhe', kind: 'furniture', icon: 'freezer', parent_id: cellar, sort: 2, ...at(8, 9, 4, 3) })
 put('location', { name: 'Werkzeugschrank', kind: 'furniture', icon: 'cabinet', parent_id: cellar, sort: 3, ...at(10, 0, 2, 6) })
 put('location', { name: 'Weinregal', kind: 'furniture', parent_id: cellar, sort: 4, ...at(0, 9, 4, 3) })
-const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1, ...at(0, 0, 12, 4) })
+const attic = put('location', { name: 'Dachboden', kind: 'room', parent_id: house, sort: 1, ...at(0, 0, 12, 4), grid_w: 8, grid_h: 5 })
 const pile = put('location', { name: 'Kistenstapel', kind: 'stack', parent_id: attic, sort: 0, ...at(1, 1, 3, 3) })
 const garage = put('location', { name: 'Garage', kind: 'site', sort: 1 })
 

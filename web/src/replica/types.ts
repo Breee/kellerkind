@@ -31,6 +31,8 @@ export interface LocationRow extends CommonRow {
   plan_y: number
   plan_w: number
   plan_h: number
+  grid_w: number
+  grid_h: number
   icon: string
 }
 

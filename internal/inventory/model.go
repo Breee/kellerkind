@@ -196,3 +196,6 @@ var validItemTypes = map[string]bool{"pantry": true, "freezer": true, "clothes":
 
 // PlanSize is the number of columns and rows of a plan grid (F19-03).
 const PlanSize = 12
+
+// MaxRoomSize is the largest width or depth of a room in cells (ADR 0019).
+const MaxRoomSize = 24

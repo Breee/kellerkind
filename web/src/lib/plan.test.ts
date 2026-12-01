@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { movedGroup, pile, removal, removalEntries, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
+import { gridOf, holds, movedGroup, pile, removal, removalEntries, fits, moved, placeAt, planSpot, resized, shelfCells, shelfEntries, shelfSize, stackedBlocks, withDescendants, withShelfLayout } from './plan'
 import type { BoxRow, LocationRow } from '@/replica/types'
 
 const row = (id: string, parent: string | null, block = [0, 0, 0, 0]): LocationRow => ({
   id, parent_id: parent, name: id, kind: 'furniture', sort: 0, icon: '',
-  plan_x: block[0], plan_y: block[1], plan_w: block[2], plan_h: block[3],
+  plan_x: block[0], plan_y: block[1], plan_w: block[2], plan_h: block[3], grid_w: 0, grid_h: 0,
   updated_at: '', updated_by: '', server_seq: 0, deleted_at: null,
 })
 
@@ -112,5 +112,18 @@ describe('plan', () => {
     ])
     expect(entries[0].payload).toEqual({ location_id: 'room', placed_at: 'now' })
     expect(removalEntries('room', rows, boxes, 'now')[0].payload).toEqual({ location_id: null, placed_at: '' })
+  })
+
+  it('a room has its own grid; it holds its blocks or is refused', () => {
+    const room = { ...row('room', null), kind: 'room' as const, grid_w: 6, grid_h: 4 }
+    expect(gridOf(room)).toEqual({ w: 6, h: 4 })
+    expect(gridOf({ ...room, grid_w: 0 })).toEqual({ w: 12, h: 12 })
+    expect(gridOf({ ...room, kind: 'furniture' })).toEqual({ w: 12, h: 12 })
+    const shelf = row('shelf', 'room', [4, 2, 2, 2])
+    expect(holds({ w: 6, h: 4 }, [shelf, row('loose', 'room')])).toBe(true)
+    expect(holds({ w: 5, h: 4 }, [shelf])).toBe(false)
+    expect(fits({ x: 5, y: 0, w: 2, h: 1 }, '', [], gridOf(room))).toBe(false)
+    expect(placeAt(5, 3, '', [], gridOf(room))).toEqual({ x: 5, y: 3, w: 1, h: 1 })
+    expect(movedGroup([{ x: 4, y: 2, w: 2, h: 2 }], 5, 5, gridOf(room))).toEqual([{ x: 4, y: 2, w: 2, h: 2 }])
   })
 })
