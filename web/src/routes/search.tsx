@@ -3,6 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ChevronRight, Package, Search, X } from 'lucide-react'
 import { EntityIcon } from '@/lib/icons'
 import { useT } from '@/lib/i18n'
+import { boxCode, locationPath } from '@/lib/paths'
 import { recentBoxIds, searchReplica, type SearchResult } from '@/lib/search'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
@@ -39,11 +40,13 @@ function SearchScreen() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-semibold">
-          {result.name}{result.kind === 'box' && result.code ? <span className="code ml-2 text-[10px] text-muted-foreground">{result.code}</span> : null}
+          {result.name}{result.kind === 'box' && result.code && result.code !== result.name ? <span className="code ml-2 text-[10px] text-muted-foreground">{result.code}</span> : null}
         </span>
-        <span className="mt-1 block truncate text-[11px] text-muted-foreground">
-          {result.kind === 'item' ? `${result.boxName} → ${result.location || '—'}` : (result.location || '—')}
-        </span>
+        {(result.kind === 'item' || result.location) && (
+          <span className="mt-1 block truncate text-[11px] text-muted-foreground">
+            {result.kind === 'item' ? [result.boxName, result.location].filter(Boolean).join(' → ') : result.location}
+          </span>
+        )}
       </span>
       <ChevronRight size={15} className="shrink-0 text-muted-foreground" />
     </Link>
@@ -88,7 +91,10 @@ function SearchScreen() {
       )}
       {emptyQuery && recents.length > 0 && (
         <Card className="divide-y divide-white/[.06] overflow-hidden" data-testid="search-recents">
-          {recents.map((box) => row({ kind: 'box', id: box.id, name: box.name, code: null, location: '' }))}
+          {recents.map((box) => {
+            const code = boxCode(codes, box.id)?.code ?? null
+            return row({ kind: 'box', id: box.id, name: box.name || code || '', code, location: locationPath(box.location_id, locations).join(' / ') })
+          })}
         </Card>
       )}
     </section>

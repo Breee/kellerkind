@@ -57,3 +57,14 @@ test('replica search is diacritics-insensitive, grouped and offline-ready', asyn
   await page.locator('[data-testid="search-recents"] [data-testid="search-result"]').first().click()
   await expect(page).toHaveURL(new RegExp(`/boxes/${id}$`))
 })
+
+// F15-04, #44
+test('recents: a box without a name shows its code, and no dash for a missing place', async ({ page }) => {
+  const { code } = await createBox(page, '')
+  expect(code).not.toBe('')
+  await expect(page.getByText(code).first()).toBeVisible()
+  await page.goto('/search')
+  const first = page.locator('[data-testid="search-recents"] [data-testid="search-result"]').first()
+  await expect(first).toContainText(code)
+  await expect(first).not.toContainText('—')
+})
