@@ -38,7 +38,7 @@ function MoreScreen() {
       </div>
       <Card className="divide-y divide-white/[.06] overflow-hidden">
         {links.map(({ to, label, icon: Icon }) => (
-          <Link key={to} to={to} className="flex min-h-11 items-center gap-3 px-4 py-3 text-left">
+          <Link key={to} to={to} className="flex min-h-14 items-center gap-3 px-4 py-3 text-left">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/[.05] text-primary">
               <Icon size={17} />
             </span>

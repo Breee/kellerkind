@@ -50,7 +50,7 @@ export function SyncBanners() {
         <div data-testid="conflict-toast" role="alert" className="card flex items-center gap-2 border-warning/30 p-4 text-[12px]">
           <AlertTriangle size={16} className="shrink-0 text-warning" />
           <span className="flex-1">{status.conflict.text}</span>
-          <button aria-label={t('sync.dismiss')} onClick={dismissConflict} className="text-muted-foreground">
+          <button aria-label={t('sync.dismiss')} onClick={dismissConflict} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground">
             <X size={16} />
           </button>
         </div>

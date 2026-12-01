@@ -128,7 +128,7 @@ function PrintScreen() {
               value={amount || ''} onChange={(event) => setAmount(Number(event.target.value))}
               className="h-12 w-28 rounded-2xl border border-white/[.09] bg-secondary px-4 text-sm" />
             {unused.length > 0 && (
-              <label className="mt-3 flex items-start gap-2 text-[11px]">
+              <label className="mt-3 flex min-h-11 items-center gap-2 text-[11px]">
                 <input type="checkbox" data-testid="print-reuse" className="mt-0.5" checked={reuse} onChange={() => setReuse(!reuse)} />
                 <span>{t('print.reuse', { count: unused.length })}
                   <span className="mt-0.5 block text-muted-foreground">{t('print.reuseHint')}</span></span>
@@ -143,7 +143,7 @@ function PrintScreen() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               {boxes.map((box) => (
-                <label key={box.id} className="flex items-center gap-2 rounded-xl border border-white/[.08] bg-card px-3 py-2 text-[11px]">
+                <label key={box.id} className="flex min-h-11 items-center gap-2 rounded-xl border border-white/[.08] bg-card px-3 py-2 text-[11px]">
                   <input type="checkbox" checked={chosen.includes(box.id)}
                     onChange={() => setChosen((current) => current.includes(box.id)
                       ? current.filter((id) => id !== box.id) : [...current, box.id])} />

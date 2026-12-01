@@ -27,7 +27,7 @@ export function Sheet({
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-extrabold tracking-[-.05em]">{title}<span className="text-primary">.</span></h2>
           <button type="button" aria-label={t('action.close')} onClick={onClose}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground">
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground">
             <X size={18} />
           </button>
         </div>

@@ -74,7 +74,7 @@ export function LocationPicker({
                     className="min-h-11 rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{t('shelf.whole')}</button>
                   {childrenOf(shelf.id).filter((row) => !blockOf(row)).map((row) => (
                     <button key={row.id} type="button" data-testid="location-option" aria-pressed={value === row.id} onClick={() => pick(row.id)}
-                      className="rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{row.name}</button>
+                      className="min-h-11 min-w-11 rounded-full border border-white/[.12] px-3.5 py-2.5 text-[12px] font-semibold aria-pressed:border-primary aria-pressed:text-primary">{row.name}</button>
                   ))}
                 </div>
               </div>

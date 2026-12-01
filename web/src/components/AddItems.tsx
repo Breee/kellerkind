@@ -233,7 +233,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
                 <span className="min-w-0 flex-1 truncate font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
                 <span className="code text-primary">{entry.created ? '' : '+'}{number(entry.delta)}</span>
                 <button type="button" data-testid="undo" aria-label={t('items.undo')} onClick={() => void undo(entry)}
-                  className="flex size-8 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground"><Undo2 size={14} /></button>
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground"><Undo2 size={16} /></button>
               </div>
             )
           })}
@@ -303,7 +303,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
                       {t('items.findHit', { name: hit.name, quantity: number(hit.quantity) })}{' '}
                       {hit.boxId === box.id
                         ? <span className="font-semibold text-primary" data-testid="hit-here">{t('items.findHere', { box: hit.box })}</span>
-                        : <Link to="/boxes/$id" params={{ id: hit.boxId }} onClick={() => onClose([])} className="font-semibold text-primary underline underline-offset-2" data-testid="hit-link">{hit.box}</Link>}
+                        : <Link to="/boxes/$id" params={{ id: hit.boxId }} onClick={() => onClose([])} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2" data-testid="hit-link">{hit.box}</Link>}
                       {hit.boxId !== box.id && hit.path && <span className="text-muted-foreground"> · {hit.path}</span>}
                     </p>
                   ))}

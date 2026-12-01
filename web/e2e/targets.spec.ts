@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addItem, addPlace, addRoom, openAdd } from './helpers'
+import { addItem, addPlace, addRoom, openAdd, openEdit } from './helpers'
 
 const MIN = 44
 
@@ -10,8 +10,8 @@ async function small(page: Page): Promise<string[]> {
     const skip = '[data-testid="plan-block"], [data-testid="plan-block"] *, [data-testid="shelf-box"], [data-testid="shelf-cell"], [data-testid="plan-handle"]'
     const found: string[] = []
     for (const element of document.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="button"]')) {
-      if (element.matches(skip) || element.closest('[inert]')) continue
-      const dialog = document.querySelector('dialog[open]')
+      if (element.matches(skip)) continue
+      const dialog = [...document.querySelectorAll('dialog[open]')].pop()
       if (dialog && !dialog.contains(element)) continue
       const style = getComputedStyle(element)
       if (style.visibility === 'hidden' || style.display === 'none' || style.pointerEvents === 'none') continue
@@ -31,11 +31,12 @@ async function small(page: Page): Promise<string[]> {
   }, MIN)
 }
 
-test('every control on the main phone screens is at least 44 px', async ({ page }) => {
+test('every control on the main phone screens is at least 44 px', async ({ page, browser }) => {
   const report: Record<string, string[]> = {}
-  const check = async (name: string) => {
-    const found = await small(page)
+  const check = async (name: string, on: Page = page) => {
+    const found = await small(on)
     if (found.length) report[name] = found
+    if (process.env.TARGETS_SHOTS) await on.screenshot({ path: `${process.env.TARGETS_SHOTS}/${name.replace(/\W+/g, '-')}.png` })
   }
 
   await addRoom(page, 'Tippkeller')
@@ -68,6 +69,18 @@ test('every control on the main phone screens is at least 44 px', async ({ page 
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
   await addItem(page, 'Tippartikel', undefined, { type: 'pantry' })
   await check('box page')
+  const boxUrl = page.url()
+  const edit = await openEdit(page, 'Tippartikel')
+  await check('item edit sheet')
+  await edit.getByRole('button', { name: 'Schließen' }).click()
+  await page.getByTestId('item-delete-open').click()
+  await expect(page.getByTestId('item-delete')).toBeVisible()
+  await check('item delete sheet')
+  await page.getByTestId('item-delete').getByRole('button', { name: 'Schließen' }).click()
+  await page.getByRole('button', { name: 'Box löschen' }).click()
+  await expect(page.getByTestId('confirm')).toBeVisible()
+  await check('confirm')
+  await page.getByTestId('confirm').getByRole('button', { name: 'Schließen' }).click()
   await openAdd(page, { type: 'pantry' })
   await check('add sheet')
   await page.getByTestId('add-done').click()
@@ -79,13 +92,28 @@ test('every control on the main phone screens is at least 44 px', async ({ page 
     await page.goto(path)
     if (ready) await expect(page.getByTestId(ready)).toBeVisible()
     else await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    if (name === 'search') await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('Tipp')
-    await page.waitForTimeout(300)
+    if (name === 'search') {
+      await page.getByTestId('search-input').fill('Tipp')
+      await expect(page.getByText('Tippartikel').first()).toBeVisible()
+    }
     await check(name)
   }
+  await page.goto(`${boxUrl}/print`)
+  await expect(page.getByTestId('single-print-button')).toBeVisible()
+  await check('box print')
   await page.goto('/b/NICHT-DA-999')
-  await page.waitForTimeout(800)
+  await expect(page.getByText('Kein Kellerkind-Etikett')).toBeVisible()
   await check('unknown code')
+  await page.goto('/gibt-es-nicht')
+  await expect(page.getByText('404', { exact: true })).toBeVisible()
+  await check('not found')
+
+  const guest = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } })
+  const login = await guest.newPage()
+  await login.goto('/login')
+  await expect(login.locator('input[type="password"]')).toBeVisible()
+  await check('login', login)
+  await guest.close()
 
   expect(report, JSON.stringify(report, null, 1)).toEqual({})
 })

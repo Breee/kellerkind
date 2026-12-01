@@ -278,7 +278,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       </div>
       {path.length > 0 && (<>
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="shrink-0 text-primary" />{path.join(' / ')}
-          {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="relative ml-1 shrink-0 font-semibold after:absolute after:-inset-3.5 after:content-[''] text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
+          {spot && <Link to="/plan/$id" params={{ id: spot.plan }} search={{ at: spot.block }} data-testid="box-plan" className="ml-1 inline-flex min-h-11 min-w-11 shrink-0 items-center font-semibold text-primary underline underline-offset-2">{t('plan.show')}</Link>}</p>
           <Whereabouts locationId={box.location_id} locations={locations} boxes={boxes} boxId={box.id} />
       </>)}
       {box.notes && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{box.notes}</p>}
@@ -498,7 +498,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               <div className="mt-3 flex items-center gap-2">
                 <Button type="button" variant="outline" aria-label={t('items.up')} onClick={() => void reorder(editItem, -1)}><ChevronUp size={15} /></Button>
                 <Button type="button" variant="outline" aria-label={t('items.down')} onClick={() => void reorder(editItem, 1)}><ChevronDown size={15} /></Button>
-                <button type="button" className="ml-auto flex items-center gap-2 text-[12px] text-destructive"
+                <button type="button" className="ml-auto flex min-h-11 items-center gap-2 text-[12px] text-destructive"
                   onClick={() => { void runWrite(() => deleteEntity('item', editItem.id)); setFormOpen(false) }}>
                   <Trash2 size={14} />{t('items.delete')}
                 </button>

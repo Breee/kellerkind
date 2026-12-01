@@ -16,7 +16,7 @@ ADR [0007](../adr/0007-react-tanstack-shadcn.md). Features [F01](features/F01-pw
 | Font display | `Syne` (or `Geist` if Syne is awkward in UI) 600–800 |
 | Font body | `Geist` / `Inter` variable |
 | Radius | 20 px cards, 999 px pills / big buttons |
-| Tap target | min 44 px |
+| Tap target | hit area min 44 × 44 px on the phone (390 px wide). The visible shape may be smaller (the switch is 32 px high). Checked by `web/e2e/targets.spec.ts`. Was 48 px; lowered to 44 px by owner decision in #43 (WCAG 2.5.5 / iOS size), so that rows with several actions still fit. |
 
 Dark is default. Light theme is not v1.
 

@@ -447,12 +447,12 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
             {unsorted.length === 0 && <p className="text-[11px] text-muted-foreground">{t('shelf.dragHint')}</p>}
             {unsorted.map((box) => editing ? (
               <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={group.includes(box.id) || undefined} onPointerDown={(event) => grab(event, { box })}
-                className={`${group.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-h-10 cursor-grab touch-none select-none items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold ${carry?.box?.id === box.id ? 'opacity-30' : ''}`}>
+                className={`${group.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-h-11 cursor-grab touch-none select-none items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold ${carry?.box?.id === box.id ? 'opacity-30' : ''}`}>
                 <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
               </span>
             ) : (
               <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="shelf-box"
-                className="flex min-h-10 items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold">
+                className="flex min-h-11 items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold">
                 <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
               </Link>
             ))}

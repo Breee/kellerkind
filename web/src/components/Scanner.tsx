@@ -180,7 +180,7 @@ export function Scanner({
         )}
         {!enabled && status !== 'denied' && (
           <button data-testid="scan-start" onClick={() => setEnabled(true)}
-            className="absolute inset-0 z-10 flex min-h-[44px] flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/40 text-foreground">
             <img src={mode === 'barcode' ? scanLabel : scanMark} alt="" className="size-14" />
             <span className="text-[14px] font-semibold">{t('scan.start')}</span>
             <span className="text-[11px] text-muted-foreground">{t('scan.idle')}</span>

@@ -44,7 +44,7 @@ export function PhotoField({
       {url && (
         <div className="mb-3 flex items-center gap-3">
           <img src={url} alt={t('photos.photo')} data-testid="photo-image" className="size-20 rounded-xl border border-white/10 object-cover" />
-          <button type="button" aria-label={t('photos.remove')} onClick={remove} className="text-destructive">
+          <button type="button" aria-label={t('photos.remove')} onClick={remove} className="flex size-11 items-center justify-center rounded-full text-destructive">
             <Trash2 size={17} />
           </button>
         </div>
