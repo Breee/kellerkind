@@ -238,6 +238,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   function clickBlock(event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, row: LocationRow) {
     if (skipClick.current) return
     if (editing && !shelf && modifier(event)) { setPicked(picked.includes(row.id) ? picked.filter((item) => item !== row.id) : [...picked, row.id]); return }
+    if (editing && shelf && modifier(event)) return
     if (picked.length > 1 && picked.includes(row.id)) return
     setGroup([])
     select(row.id)
@@ -417,7 +418,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               {!shelf && count > 0 && (
                 <span data-testid="plan-count" className={`pointer-events-none absolute right-1 top-1 rounded-full px-1.5 text-[9px] leading-4 ${active ? 'bg-black/20' : 'bg-primary text-primary-foreground'}`}>{count}</span>
               )}
-              {editing && !shelf && (
+              {editing && !shelf && !(picked.length > 1 && picked.includes(row.id)) && (
                 <span data-handle="" data-testid="plan-handle" className="absolute bottom-0 right-0 size-6 cursor-nwse-resize">
                   <span className="pointer-events-none absolute bottom-1 right-1 size-2 rounded-br-[5px] border-b-2 border-r-2 border-current opacity-50" />
                 </span>
