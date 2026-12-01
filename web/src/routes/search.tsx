@@ -28,10 +28,12 @@ function SearchScreen() {
   )
   const emptyQuery = query.trim().length === 0
   const recents = emptyQuery
-    ? recentBoxIds().map((id) => boxes.find((box) => box.id === id)).filter((box): box is BoxRow => Boolean(box))
+    ? recentBoxIds().map((id) => boxes.find((box) => box.id === id && !box.deleted_at)).filter((box): box is BoxRow => Boolean(box))
     : []
   const total = results.items.length + results.boxes.length
 
+  const where = (result: SearchResult) =>
+    result.kind === 'item' ? [result.boxName, result.location].filter(Boolean).join(' → ') : result.location
   const row = (result: SearchResult) => (
     <Link key={`${result.kind}-${result.id}`} to="/boxes/$id" params={{ id: result.kind === 'item' ? result.boxId : result.id }}
       className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="search-result">
@@ -42,11 +44,7 @@ function SearchScreen() {
         <span className="block truncate text-[13px] font-semibold">
           {result.name}{result.kind === 'box' && result.code && result.code !== result.name ? <span className="code ml-2 text-[10px] text-muted-foreground">{result.code}</span> : null}
         </span>
-        {(result.kind === 'item' || result.location) && (
-          <span className="mt-1 block truncate text-[11px] text-muted-foreground">
-            {result.kind === 'item' ? [result.boxName, result.location].filter(Boolean).join(' → ') : result.location}
-          </span>
-        )}
+        {where(result) && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{where(result)}</span>}
       </span>
       <ChevronRight size={15} className="shrink-0 text-muted-foreground" />
     </Link>
