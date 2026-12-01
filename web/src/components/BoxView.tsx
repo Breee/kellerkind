@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, ChevronUp, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, ChevronDown, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Search, Trash2 } from 'lucide-react'
 import { useLocale, useT, type MessageKey } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
@@ -11,7 +11,7 @@ import { recordRecentBox } from '@/lib/search'
 import { runWrite } from '@/lib/writes'
 import { takeUnusedCode, writeBatch, writeEntity, deleteEntity, restoreBox } from '@/replica/db'
 import { useReplicaList, useReplicaRow } from '@/replica/hooks'
-import { generateCode, validateItem } from '@/replica/validation'
+import { generateCode, isValidCode, normalizeCode, validateItem } from '@/replica/validation'
 import type { BoxRow, CodeRow, ItemRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
 import { saveEntityPhoto, usePhotoUrl, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
@@ -19,7 +19,7 @@ import { EntityIcon } from '@/lib/icons'
 import { boxCode } from '@/lib/paths'
 import { LookupError, lookupBarcode, validBarcode } from '@/lib/lookup'
 import { PhotoField } from '@/components/PhotoField'
-import { Scanner } from '@/components/Scanner'
+import { Scanner, parsePayload } from '@/components/Scanner'
 import { Card, CardText, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -44,24 +44,60 @@ function PhotoThumb({ sha }: { sha: string }) {
   return <img src={url} alt="" data-testid="item-photo" className="size-11 shrink-0 rounded-xl border border-white/10 object-cover" />
 }
 
-export function BoxView({ id, code }: { id?: string; code?: string }) {
+// F10-04: says why the code is not known and what to do next.
+function UnknownCode({ code }: { code: string }) {
   const t = useT()
   const online = useOnline()
+  const navigate = useNavigate()
+  const [typing, setTyping] = useState(false)
+  const [manual, setManual] = useState('')
+  const [error, setError] = useState('')
+
+  function open(event: FormEvent) {
+    event.preventDefault()
+    const typed = normalizeCode(manual)
+    const next = parsePayload(manual) ?? (isValidCode(typed) ? typed : null)
+    if (!next) { setError(t('validation.code')); return }
+    void navigate({ to: '/b/$code', params: { code: next } })
+  }
+
+  return (
+    <section className="px-5 pb-28 pt-6">
+      <Card className="p-5" data-testid="unknown-code" role="alert">
+        <CardTitle>{online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
+        <CardText className="code mt-2">{code}</CardText>
+        <CardText className="mt-3" data-testid="unknown-why">{t(online ? 'codes.unknownWhy' : 'codes.offlineWhy')}</CardText>
+      </Card>
+      <Link to="/scan" className="cta mt-5" data-testid="unknown-scan"><ScanLine size={17} /> {t('scan.again')}</Link>
+      {typing ? (
+        <form onSubmit={open} className="mt-3" data-testid="unknown-manual">
+          <div className="flex gap-2">
+            <input autoFocus className={inputClass} value={manual} onChange={(event) => { setManual(event.target.value); setError('') }}
+              placeholder={t('scan.manual')} aria-label={t('scan.manual')} />
+            <Button type="submit">{t('scan.manualSubmit')}</Button>
+          </div>
+          <FormError>{error}</FormError>
+        </form>
+      ) : (
+        <Button variant="outline" className="mt-3 w-full" data-testid="unknown-type" onClick={() => setTyping(true)}>
+          <Keyboard size={15} /> {t('scan.manual')}
+        </Button>
+      )}
+      <Link to="/search" data-testid="unknown-search"
+        className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/[.12] bg-secondary px-5 text-sm font-semibold">
+        <Search size={15} /> {t('codes.search')}
+      </Link>
+    </section>
+  )
+}
+
+export function BoxView({ id, code }: { id?: string; code?: string }) {
+  const t = useT()
   const codes = useReplicaList<CodeRow>('code', false)
   const matchedCode = code ? codes.find((row) => row.code === code) : undefined
   const boxId = id ?? matchedCode?.box_id
 
-  if (code && !matchedCode) {
-    return (
-      <section className="px-5 pb-28 pt-6">
-        <Link to="/scan" className="mb-5 inline-flex min-h-11 items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
-        <Card className="p-5" data-testid="unknown-code" role="alert">
-          <CardTitle>{online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
-          <CardText className="code mt-2">{code}</CardText>
-        </Card>
-      </section>
-    )
-  }
+  if (code && !matchedCode) return <UnknownCode key={code} code={code} />
   if (!boxId) {
     return (
       <section className="px-5 pb-28 pt-6" data-testid="create-box-sheet">
