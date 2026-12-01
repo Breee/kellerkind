@@ -91,7 +91,7 @@ try {
     await shot('plan')
 
     await page.goto(`${base}/more`)
-    await page.getByRole('link', { name: 'Abschnitte' }).waitFor()
+    await page.getByRole('link', { name: 'Kategorien' }).waitFor()
     if (kind === 'desktop') await shot('more')
 
     await page.goto(`${base}/print`)

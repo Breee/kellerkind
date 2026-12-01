@@ -123,7 +123,7 @@ test('clothes: size, person and season, no barcode and no date', async ({ page }
 
 test('supplies: opened is kept; a section decides the type', async ({ page }) => {
   await page.goto('/more/sections')
-  await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click()
+  await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
   await page.getByLabel('Name').fill('Farben')
   await page.getByTestId('section-type').selectOption('supplies')
   await page.getByRole('button', { name: 'Speichern' }).click()
@@ -131,7 +131,7 @@ test('supplies: opened is kept; a section decides the type', async ({ page }) =>
   await page.goto('/boxes')
   await page.getByRole('button', { name: 'Neue Box' }).click()
   await page.getByLabel('Name (optional)').fill('Lackdosen')
-  await page.getByLabel('Abschnitt').selectOption({ label: 'Farben' })
+  await page.getByLabel('Kategorie').selectOption({ label: 'Farben' })
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
   await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
@@ -148,7 +148,7 @@ test('supplies: opened is kept; a section decides the type', async ({ page }) =>
   await page.getByTestId('section-row').filter({ hasText: 'Farben' }).getByTestId('section-more').click()
   const menu = page.getByTestId('section-menu')
   await menu.getByTestId('section-delete').click()
-  await expect(menu).toContainText('Ein Abschnitt mit Boxen kann nicht gelöscht werden')
+  await expect(menu).toContainText('Eine Kategorie mit Boxen kann nicht gelöscht werden')
   await expect(page.getByTestId('confirm')).toHaveCount(0)
 })
 

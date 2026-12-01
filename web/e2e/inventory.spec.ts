@@ -62,7 +62,7 @@ test('offline creates queue, then sync to a second context', async ({ page, cont
   await expect.poll(() => count(page, 'mutations')).toBe(0)
 
   await page.goto('/more/sections')
-  await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click()
+  await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
   await page.getByLabel('Name').fill('Tools')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.locator('[data-testid="section-row"]').filter({ hasText: 'Tools' })).toBeVisible()
@@ -266,10 +266,10 @@ test('sections are created, renamed, reordered and archived offline, then synced
   await expect.poll(() => count(page, 'mutations')).toBe(0)
   await context.setOffline(true)
 
-  await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click()
-  await page.getByLabel('Name').fill('Offline Abschnitt')
+  await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
+  await page.getByLabel('Name').fill('Offline Kategorie')
   await page.getByRole('button', { name: 'Speichern' }).click()
-  const row = page.getByTestId('section-row').filter({ hasText: 'Offline Abschnitt' })
+  const row = page.getByTestId('section-row').filter({ hasText: 'Offline Kategorie' })
   await expect(row).toBeVisible()
   await row.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await page.getByLabel('Name').fill('Umbenannt offline')
@@ -300,7 +300,7 @@ test('sections are created, renamed, reordered and archived offline, then synced
   const synced = page2.getByTestId('section-row').filter({ hasText: 'Umbenannt offline' })
   await expect(synced).toContainText('Archiviert', { timeout: 30_000 })
   expect(await index(page2)).toBe(before - 1)
-  await expect(page2.getByTestId('section-row').filter({ hasText: 'Offline Abschnitt' })).toHaveCount(0)
+  await expect(page2.getByTestId('section-row').filter({ hasText: 'Offline Kategorie' })).toHaveCount(0)
   await second.close()
 })
 
