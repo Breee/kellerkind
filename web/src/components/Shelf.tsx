@@ -4,27 +4,40 @@ import { Minus, Plus } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { EntityIcon } from '@/lib/icons'
 import { boxCode } from '@/lib/paths'
-import { PLAN_SIZE, blockOf, shelfCells } from '@/lib/plan'
+import { PLAN_SIZE, blockOf, shelfCells, type Block } from '@/lib/plan'
 import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
 export const shelfFrame = 'relative overflow-hidden rounded-xl border-[5px] border-[#30343b] bg-[#0d0e10]'
 
-const chip = 'pointer-events-auto flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none'
+// F19-15: a shelf from the front is a grid. A column is as wide as its share
+// of the shelf, a row is as high as its fullest compartment.
+export function frontGrid(blocks: Block[]) {
+  const edges = [...new Set(blocks.flatMap((block) => [block.y, block.y + block.h]))].sort((a, b) => a - b)
+  return {
+    frame: { display: 'grid', gridTemplateColumns: `repeat(${PLAN_SIZE}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(edges.length - 1, 1)}, minmax(64px, auto))` },
+    cell: (block: Block) => ({
+      gridColumn: `${block.x + 1} / span ${block.w}`,
+      gridRow: `${edges.indexOf(block.y) + 1} / ${edges.indexOf(block.y + block.h) + 1}`,
+    }),
+  }
+}
+
+const chip = 'pointer-events-auto flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 py-1 text-[10px] font-semibold leading-tight'
 
 // What a compartment shows: its name and its boxes (F19-15). A plan shows all
 // of them, the picker three and then "+n". With `onGrab` they can be picked up
 // (F19-21); with `link` each one opens its box.
-export function CompartmentContent({ name, boxes, codes, active, all = false, link = false, onGrab, grabbed, picked }: {
-  name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean; all?: boolean; link?: boolean
+export function CompartmentContent({ name, boxes, codes, active, all = false, link = false, narrow = false, onGrab, grabbed, picked }: {
+  name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean; all?: boolean; link?: boolean; narrow?: boolean
   onGrab?: (event: ReactPointerEvent<HTMLElement>, box: BoxRow) => void; grabbed?: string; picked?: string[]
 }) {
   const shown = all ? boxes : boxes.slice(0, 3)
   const inside = (box: BoxRow) => (
     <>
-      <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
-      <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
+      {!narrow && <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />}
+      <span className="line-clamp-2 min-w-0 break-words hyphens-auto" data-testid="shelf-box-name">{box.name || boxCode(codes, box.id)?.code}</span>
     </>
   )
   const look = (box: BoxRow) => `${chip} ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'} ${
@@ -32,7 +45,7 @@ export function CompartmentContent({ name, boxes, codes, active, all = false, li
   return (
     <>
       <span className={`pointer-events-none block truncate text-[9px] font-semibold uppercase tracking-[.08em] ${active ? '' : 'text-muted-foreground'}`}>{name}</span>
-      <span className="pointer-events-none mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+      <span className="pointer-events-none mt-1 flex flex-col gap-1">
         {shown.map((box) => link
           ? <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="shelf-box" className={look(box)}>{inside(box)}</Link>
           : <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={picked?.includes(box.id) || undefined}
@@ -44,7 +57,7 @@ export function CompartmentContent({ name, boxes, codes, active, all = false, li
 }
 
 export function compartmentClass(active: boolean, filled: boolean): string {
-  return `absolute flex select-none flex-col overflow-hidden border-2 border-[#30343b] p-1.5 text-left ${
+  return `flex min-w-0 select-none flex-col overflow-hidden border-2 border-[#30343b] p-1 text-left ${
     active ? 'bg-primary text-primary-foreground' : filled ? 'bg-[#1b1e23]' : 'bg-[#131519] opacity-70'}`
 }
 
@@ -53,16 +66,17 @@ export function ShelfFront({
   shelf, locations, boxes, codes, selected, onSelect,
 }: { shelf: LocationRow; locations: LocationRow[]; boxes: BoxRow[]; codes: CodeRow[]; selected: string | null; onSelect: (id: string) => void }) {
   const cells = locations.filter((row) => !row.deleted_at && row.parent_id === shelf.id && blockOf(row))
+  const grid = frontGrid(cells.map((row) => blockOf(row)!))
   return (
-    <div className={`${shelfFrame} aspect-square w-full`} data-testid="shelf-front">
+    <div className={`${shelfFrame} w-full`} style={grid.frame} data-testid="shelf-front">
       {cells.map((row) => {
         const block = blockOf(row)!
         const inside = boxes.filter((box) => box.location_id === row.id)
         return (
           <button key={row.id} type="button" data-testid="shelf-cell" aria-pressed={selected === row.id} onClick={() => onSelect(row.id)}
             className={compartmentClass(selected === row.id, inside.length > 0)}
-            style={{ left: percent(block.x), top: percent(block.y), width: percent(block.w), height: percent(block.h) }}>
-            <CompartmentContent name={row.name} boxes={inside} codes={codes} active={selected === row.id} />
+            style={grid.cell(block)}>
+            <CompartmentContent name={row.name} boxes={inside} codes={codes} active={selected === row.id} narrow={block.w < 4} />
           </button>
         )
       })}

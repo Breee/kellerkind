@@ -5,7 +5,7 @@ import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  MAX_ROOM, PLAN_SIZE, blockOf, fits, gridOf, holds, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
+  MAX_ROOM, blockOf, fits, gridOf, holds, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
   withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
@@ -15,7 +15,7 @@ import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Empty } from '@/components/Empty'
-import { CompartmentContent, ShelfSize, compartmentClass, shelfFrame } from '@/components/Shelf'
+import { CompartmentContent, ShelfSize, compartmentClass, frontGrid, shelfFrame } from '@/components/Shelf'
 import { FormError, inputClass } from '@/components/forms'
 import { Sheet } from '@/components/Sheet'
 import { Confirm } from '@/components/Confirm'
@@ -60,8 +60,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   // F19-24: several blocks of a plan from above, or several boxes of a shelf, picked together.
   const [group, setGroup] = useState<string[]>([])
   const [frame, setFrame] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
-  // F19-15: a shelf from the front grows with the fullest compartment.
-  const [front, setFront] = useState(0)
   // A drag ends with a click on the grid; it must neither open a sheet nor clear the pick.
   const skipClick = useRef(false)
   const undo = useRef<{ id: string; block: Block | null }[][]>([])
@@ -87,33 +85,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     })
     if (caught) setDrag(null)
   }, [locations, drag])
-
-  // F19-15: the frame of a shelf grows until the fullest compartment is shown whole.
-  useEffect(() => {
-    const element = grid.current
-    const plan = locations.find((row) => row.id === id && !row.deleted_at)
-    if (!plan || plan.kind !== 'furniture' || !element) return
-    const measure = () => {
-      const width = element.clientWidth
-      if (!width) return
-      const need = [...element.querySelectorAll<HTMLElement>('[data-compartment]')].reduce((most, item) => {
-        const row = locations.find((entry) => entry.id === item.dataset.compartment)
-        const block = row ? blockOf(row) : null
-        if (!block) return most
-        // The list inside shrinks to fit, so the compartment's own height says nothing: add up what it holds.
-        const style = getComputedStyle(item)
-        const content = [...item.children].reduce((sum, child) => sum + child.scrollHeight + parseFloat(getComputedStyle(child).marginTop), 0)
-        const whole = content + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + item.offsetHeight - item.clientHeight
-        return Math.max(most, whole / (block.h / PLAN_SIZE))
-      }, width)
-      const frame = element.offsetHeight - element.clientHeight
-      setFront(Math.round(need) > Math.round(width) + 1 ? Math.ceil(need) + frame : 0)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [id, locations, boxes])
 
   const navigate = useNavigate()
   const [askRoom, setAskRoom] = useState(false)
@@ -435,12 +406,13 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     </Card>
   )
 
+  const frontOf = shelf ? frontGrid(placed.map((row) => current(row)!)) : null
   const board = (
     <div ref={grid} data-testid="plan-grid" data-grid={`${size.w},${size.h}`} onClick={tapGrid} onPointerDown={(event) => { skipClick.current = false; startFrame(event) }}
-      className={`${fillCard ? 'mt-4' : 'mt-5'} ${editing ? 'select-none' : ''} ${editing && !shelf ? 'touch-none' : ''} ${shelf
-        ? `${shelfFrame} aspect-square w-full`
+      className={`${fillCard ? 'mt-4' : 'mt-5'} ${editing ? 'select-none' : ''} ${editing && !shelf ? 'touch-pan-y' : ''} ${shelf
+        ? `${shelfFrame} w-full ${children.length === 0 ? 'min-h-40' : ''}`
         : `relative w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
-      style={shelf ? { minHeight: front || undefined } : {
+      style={frontOf ? frontOf.frame : {
         aspectRatio: `${size.w} / ${size.h}`,
         maxWidth: `calc(70svh * ${size.w / size.h})`,
         backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
@@ -465,10 +437,10 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
               : `absolute flex select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border px-1 text-center text-[10px] font-semibold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-primary md:text-[11px] ${
                 active ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20'
                   : clash ? 'border-destructive bg-[#1d2025]' : count > 0 ? 'border-primary/60 bg-[#1d2025]' : 'border-white/[.14] bg-[#1d2025]'}`}`}
-            style={shelf
-              ? { left: px(block.x), top: py(block.y), width: px(block.w), height: py(block.h) }
+            style={frontOf
+              ? frontOf.cell(block)
               : { left: `calc(${px(block.x)} + 2px)`, top: `calc(${py(block.y)} + 2px)`, width: `calc(${px(block.w)} - 4px)`, height: `calc(${py(block.h)} - 4px)` }}>
-            {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active} all link={!editing}
+            {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active} all link={!editing} narrow={block.w < 4}
               onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} picked={editing ? group : undefined} />}
             {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
             {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words hyphens-auto" data-testid="plan-name">{row.name}</span>}

@@ -217,7 +217,6 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await carry(page, page.getByTestId('shelf-unsorted').getByTestId('shelf-box'), block(page, 'Fach 2'))
   await expect(block(page, 'Fach 2').getByTestId('shelf-box')).toHaveText('Fachkiste')
   await page.getByTestId('plan-edit').click()
-  await block(page, 'Fach 2').click()
   await block(page, 'Fach 2').getByTestId('shelf-box').click()
   await expect(page.getByText('Fachkeller / Fachregal / Fach 2')).toBeVisible()
 })
@@ -564,4 +563,42 @@ test.describe('wide screens', () => {
     expect(tiles.x).toBeGreaterThan(field.x + field.width - 1)
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true)
   })
+})
+
+// F19-15, F19-24: on the phone a wide shelf stays readable and low, and the plan lets the page scroll.
+test('a shelf of four columns shows box names whole and keeps empty rows low; free floor scrolls', async ({ page }) => {
+  await addRoom(page, 'Engkeller')
+  await expect.poll(() => page.getByTestId('plan-grid').evaluate((grid) => getComputedStyle(grid).touchAction)).toBe('pan-y')
+  await addPlace(page, 'shelf', 'Breitregal', 0, 0)
+  await expect.poll(() => block(page, 'Breitregal').evaluate((node) => getComputedStyle(node).touchAction)).toBe('none')
+  await block(page, 'Breitregal').click()
+  const sheet = page.getByTestId('shelf-sheet')
+  await sheet.getByRole('button', { name: 'Fächer nebeneinander +' }).click()
+  await sheet.getByRole('button', { name: 'Fächer nebeneinander +' }).click()
+  await expect(sheet.getByTestId('shelf-cols')).toHaveText('4')
+  await sheet.getByTestId('shelf-apply').click()
+  await expect(sheet.getByTestId('plan-block')).toHaveCount(12)
+
+  for (const name of ['Weihnachtsdeko', 'Campingkocher']) {
+    await page.goto('/boxes')
+    await page.getByRole('button', { name: 'Neue Box' }).click()
+    await page.getByLabel('Name (optional)').fill(name)
+    await page.getByTestId('location-picker').click()
+    await page.getByTestId('location-option').filter({ hasText: 'Breitregal' }).click()
+    await page.getByTestId('shelf-cell').filter({ hasText: 'Fach 1' }).first().click()
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await page.waitForURL(/\/boxes\/[0-9A-Z]{26}$/)
+  }
+
+  await page.goto('/plan')
+  await page.getByTestId('plan-link').filter({ hasText: 'Engkeller' }).click()
+  await block(page, 'Breitregal').click()
+  const names = sheet.getByTestId('shelf-box-name')
+  await expect(names).toHaveCount(2)
+  for (const name of await names.all()) {
+    expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight)).toBe(true)
+  }
+  const height = (name: string) => sheet.getByTestId('plan-block').filter({ hasText: new RegExp(`^${name}`) }).first().evaluate((node) => node.getBoundingClientRect().height)
+  expect(await height('Fach 5')).toBeLessThan(await height('Fach 1'))
+  expect(await height('Fach 5')).toBeLessThanOrEqual(72)
 })
