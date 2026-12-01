@@ -4,7 +4,8 @@ import { addItem, addPlace, addRoom, openAdd, openEdit } from './helpers'
 const MIN = 44
 
 // KK-UI-01: every control has a hit area of at least 44 x 44 px on a phone.
-// Blocks and box chips on a plan are as big as their cells and are left out.
+// Blocks and box chips on a plan are as wide as their cells; a chip is 44 px
+// high, and the compartment is the tap target, so both are left out.
 async function small(page: Page): Promise<string[]> {
   return page.evaluate((min) => {
     const skip = '[data-testid="plan-block"], [data-testid="plan-block"] *, [data-testid="shelf-box"], [data-testid="shelf-cell"], [data-testid="plan-handle"]'
@@ -42,14 +43,21 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
   await addRoom(page, 'Tippkeller')
   await addPlace(page, 'shelf', 'Tippregal', 0, 0)
   await check('room plan, edit')
-  await page.getByTestId('plan-open-edit').click()
+  await page.getByTestId('plan-block').filter({ hasText: 'Tippregal' }).click()
   await expect(page.getByTestId('shelf-sheet')).toBeVisible()
   await check('shelf sheet, edit')
   await page.getByTestId('shelf-sheet').getByTestId('shelf-apply').click()
   await page.getByTestId('shelf-sheet').getByRole('button', { name: 'Schließen' }).click()
+  await page.getByTestId('plan-room-open').click()
+  await expect(page.getByTestId('plan-room')).toBeVisible()
+  await check('room settings sheet')
+  await page.getByTestId('plan-room').getByRole('button', { name: 'Schließen' }).click()
   await page.getByTestId('plan-edit').click()
-  await page.getByTestId('plan-block').first().click()
   await check('room plan')
+  await page.getByTestId('plan-block').first().click()
+  await expect(page.getByTestId('shelf-sheet')).toBeVisible()
+  await check('shelf sheet')
+  await page.getByTestId('shelf-sheet').getByRole('button', { name: 'Schließen' }).click()
   await page.goto('/plan')
   await expect(page.getByTestId('plan-link').first()).toBeVisible()
   await check('places')

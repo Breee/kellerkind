@@ -1,4 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Minus, Plus } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { EntityIcon } from '@/lib/icons'
@@ -8,26 +9,34 @@ import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 
 const percent = (cells: number) => `${(cells * 100) / PLAN_SIZE}%`
 
-export const shelfFrame = 'relative aspect-square overflow-hidden rounded-xl border-[5px] border-[#30343b] bg-[#0d0e10]'
+export const shelfFrame = 'relative overflow-hidden rounded-xl border-[5px] border-[#30343b] bg-[#0d0e10]'
 
-// What a compartment shows: its name and the boxes that are in it.
-// With `onGrab` the boxes can be picked up (F19-21).
-export function CompartmentContent({ name, boxes, codes, active, onGrab, grabbed, picked }: {
-  name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean
+const chip = 'pointer-events-auto flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none'
+
+// What a compartment shows: its name and its boxes (F19-15). A plan shows all
+// of them, the picker three and then "+n". With `onGrab` they can be picked up
+// (F19-21); with `link` each one opens its box.
+export function CompartmentContent({ name, boxes, codes, active, all = false, link = false, onGrab, grabbed, picked }: {
+  name: string; boxes: BoxRow[]; codes: CodeRow[]; active: boolean; all?: boolean; link?: boolean
   onGrab?: (event: ReactPointerEvent<HTMLElement>, box: BoxRow) => void; grabbed?: string; picked?: string[]
 }) {
-  const shown = boxes.slice(0, 3)
+  const shown = all ? boxes : boxes.slice(0, 3)
+  const inside = (box: BoxRow) => (
+    <>
+      <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
+      <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
+    </>
+  )
+  const look = (box: BoxRow) => `${chip} ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'} ${
+    grabbed === box.id ? 'opacity-30' : ''} ${picked?.includes(box.id) ? 'ring-2 ring-primary' : ''}`
   return (
     <>
       <span className={`pointer-events-none block truncate text-[9px] font-semibold uppercase tracking-[.08em] ${active ? '' : 'text-muted-foreground'}`}>{name}</span>
       <span className="pointer-events-none mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-        {shown.map((box) => (
-          <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={picked?.includes(box.id) || undefined} onPointerDown={onGrab && ((event) => onGrab(event, box))}
-            className={`${onGrab ? 'pointer-events-auto cursor-grab touch-none' : ''} ${grabbed === box.id ? 'opacity-30' : ''} ${picked?.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold leading-none ${active ? 'bg-black/15' : 'bg-white/[.07] text-foreground'}`}>
-            <EntityIcon name={box.icon} size={11} className={`shrink-0 ${active ? '' : 'text-primary'}`} />
-            <span className="truncate">{box.name || boxCode(codes, box.id)?.code}</span>
-          </span>
-        ))}
+        {shown.map((box) => link
+          ? <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="shelf-box" className={look(box)}>{inside(box)}</Link>
+          : <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={picked?.includes(box.id) || undefined}
+              onPointerDown={onGrab && ((event) => onGrab(event, box))} className={`${look(box)} ${onGrab ? 'cursor-grab touch-none' : ''}`}>{inside(box)}</span>)}
         {boxes.length > shown.length && <span className={`text-[10px] font-semibold ${active ? '' : 'text-primary'}`}>+{boxes.length - shown.length}</span>}
       </span>
     </>
@@ -45,7 +54,7 @@ export function ShelfFront({
 }: { shelf: LocationRow; locations: LocationRow[]; boxes: BoxRow[]; codes: CodeRow[]; selected: string | null; onSelect: (id: string) => void }) {
   const cells = locations.filter((row) => !row.deleted_at && row.parent_id === shelf.id && blockOf(row))
   return (
-    <div className={`${shelfFrame} w-full`} data-testid="shelf-front">
+    <div className={`${shelfFrame} aspect-square w-full`} data-testid="shelf-front">
       {cells.map((row) => {
         const block = blockOf(row)!
         const inside = boxes.filter((box) => box.location_id === row.id)
@@ -87,7 +96,7 @@ export function ShelfSize({ cols, rows, onChange, min = 0, note }: { cols: numbe
         {stepper(t('shelf.rows'), rows, (value) => set(cols, value), 'shelf-rows')}
         <p className="text-[11px] text-muted-foreground">{note ?? (cols > 0 ? t('shelf.count', { count: cols * rows }) : t('shelf.none'))}</p>
       </div>
-      <div className={`${shelfFrame} w-24 shrink-0 rounded-lg border-[3px]`} data-testid="shelf-preview" aria-hidden>
+      <div className={`${shelfFrame} aspect-square w-24 shrink-0 rounded-lg border-[3px]`} data-testid="shelf-preview" aria-hidden>
         {shelfCells(cols, rows).map((cell, index) => (
           <span key={index} className="absolute border border-[#30343b] bg-[#1b1e23]"
             style={{ left: percent(cell.x), top: percent(cell.y), width: percent(cell.w), height: percent(cell.h) }} />

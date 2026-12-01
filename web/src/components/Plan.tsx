@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, ChevronRight, Minus, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Minus, Package, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
 import { boxCode } from '@/lib/paths'
 import {
-  MAX_ROOM, blockOf, fits, gridOf, holds, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
+  MAX_ROOM, PLAN_SIZE, blockOf, fits, gridOf, holds, hasPlan, movedGroup, overlaps, pile, placeAt, removal, removalEntries, resized, shelfEntries, shelfSize, withDescendants, type Block,
   withShelfLayout,
 } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
@@ -32,7 +32,8 @@ export function deleteNote(t: ReturnType<typeof useT>, places: number, boxes: nu
 
 const same = (a: Block, b: Block) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
-// One plan (F19). `embedded` is the shelf inside a sheet on the room plan: no page header, selection kept by the caller.
+// One plan (F19). `embedded` is the front view inside a block's sheet: no page
+// header, no edit button, the mode is the one of the room.
 export function Plan({ id, at, onSelect, embedded = false, startEditing = false }: {
   id: string; at?: string; onSelect: (block?: string) => void; embedded?: boolean; startEditing?: boolean
 }) {
@@ -43,8 +44,11 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const codes = useReplicaList<CodeRow>('code')
   const grid = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLElement>(null)
-  const [editing, setEditing] = useState(startEditing)
-  const [inside, setInside] = useState<{ id: string; at?: string } | null>(null)
+  const [editState, setEditState] = useState(startEditing)
+  const editing = embedded ? startEditing : editState
+  const [sel, setSel] = useState<string | undefined>(at)
+  const [sheet, setSheet] = useState<string | null>(null)
+  const [roomOpen, setRoomOpen] = useState(false)
   const [placing, setPlacing] = useState<string | null>(null)
   const [drag, setDrag] = useState<Record<string, Block> | null>(null)
   const [error, setError] = useState('')
@@ -56,6 +60,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   // F19-24: several blocks of a plan from above, or several boxes of a shelf, picked together.
   const [group, setGroup] = useState<string[]>([])
   const [frame, setFrame] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+  // F19-15: a shelf from the front grows with the fullest compartment.
+  const [front, setFront] = useState(0)
+  // A drag ends with a click on the grid; it must neither open a sheet nor clear the pick.
   const skipClick = useRef(false)
   const undo = useRef<{ id: string; block: Block | null }[][]>([])
   const keys = useRef<((event: KeyboardEvent) => void) | null>(null)
@@ -67,6 +74,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     return () => window.removeEventListener('keydown', listen)
   }, [])
 
+  // F19-08: `at` in the URL only highlights the block; the sheet opens on a tap.
+  useEffect(() => { setSel(at) }, [at])
+
   // A dropped block is shown where it was put until the replica list has caught up.
   useEffect(() => {
     if (!drag) return
@@ -77,6 +87,27 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     })
     if (caught) setDrag(null)
   }, [locations, drag])
+
+  // F19-15: the frame of a shelf grows until the fullest compartment is shown whole.
+  useEffect(() => {
+    const element = grid.current
+    const plan = locations.find((row) => row.id === id && !row.deleted_at)
+    if (!plan || plan.kind !== 'furniture' || !element) return
+    const measure = () => {
+      const width = element.clientWidth
+      if (!width) return
+      const need = [...element.querySelectorAll<HTMLElement>('[data-compartment]')].reduce((most, item) => {
+        const row = locations.find((entry) => entry.id === item.dataset.compartment)
+        const block = row ? blockOf(row) : null
+        return block ? Math.max(most, item.scrollHeight / (block.h / PLAN_SIZE)) : most
+      }, width)
+      setFront(Math.round(need) > Math.round(width) + 1 ? Math.ceil(need) : 0)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [id, locations, boxes])
 
   const navigate = useNavigate()
   const [askRoom, setAskRoom] = useState(false)
@@ -93,12 +124,12 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const children = locations.filter((row) => !row.deleted_at && row.parent_id === id).sort((a, b) => a.sort - b.sort)
   const placed = children.filter((row) => blockOf(row))
   const loose = children.filter((row) => !blockOf(row))
-  const selected = placed.find((row) => row.id === at)
+  const selected = placed.find((row) => row.id === sel)
   const boxesIn = (row: LocationRow) => {
     const ids = withDescendants(row.id, locations)
     return row.kind === 'stack' ? pile(row.id, boxes) : boxes.filter((box) => box.location_id !== null && ids.has(box.location_id))
   }
-  const select = onSelect
+  const select = (block?: string) => { setSel(block); onSelect(block) }
 
   const shelf = room.kind === 'furniture'
   const size = gridOf(room)
@@ -117,6 +148,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const modifier = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => event.shiftKey || event.ctrlKey || event.metaKey
   const apart = (rows: LocationRow[]) => children.filter((row) => !rows.includes(row))
 
+  const sheetBlock = placed.find((row) => row.id === sheet)
+  const sheetBoxes = sheetBlock ? boxesIn(sheetBlock) : []
+
   async function storeMany(changes: { row: LocationRow; block: Block | null; was?: Block | null }[], remember = true) {
     if (remember) undo.current.push(changes.map(({ row, was }) => ({ id: row.id, block: was === undefined ? current(row) : was })))
     setDrag((before) => {
@@ -132,6 +166,9 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   }
   const store = (row: LocationRow, block: Block | null, remember = true) => storeMany([{ row, block }], remember)
 
+  // F19-07: a drag selects the block it moved; the click that follows must not open its sheet.
+  const wasDragged = () => { skipClick.current = true }
+
   function startDrag(event: ReactPointerEvent<HTMLDivElement>, row: LocationRow) {
     const start = current(row)
     if (!editing || shelf || !start || !grid.current || modifier(event)) return
@@ -143,8 +180,10 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     const element = event.currentTarget
     const origin = { x: event.clientX, y: event.clientY }
     let last = starts
+    let far = false
     element.setPointerCapture(event.pointerId)
     const move = (next: PointerEvent) => {
+      if (!far && Math.hypot(next.clientX - origin.x, next.clientY - origin.y) >= 4) far = true
       const dx = Math.round((next.clientX - origin.x) / cell)
       const dy = Math.round((next.clientY - origin.y) / cell)
       const blocks = resize ? [resized(start, dx, dy, size)] : movedGroup(starts, dx, dy, size)
@@ -156,8 +195,10 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       element.removeEventListener('pointermove', move)
       element.removeEventListener('pointerup', end)
       element.removeEventListener('pointercancel', end)
-      if (last.some((block, index) => !same(block, starts[index]))) void storeMany(rows.map((member, index) => ({ row: member, block: last[index], was: starts[index] })))
-      else setDrag(null)
+      if (far) wasDragged()
+      if (!last.some((block, index) => !same(block, starts[index]))) { setDrag(null); return }
+      if (rows.length === 1) setPicked([row.id])
+      void storeMany(rows.map((member, index) => ({ row: member, block: last[index], was: starts[index] })))
     }
     element.addEventListener('pointermove', move)
     element.addEventListener('pointerup', end)
@@ -221,8 +262,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       window.removeEventListener('pointerup', end)
       setFrame(null)
       if (!far) return
-      skipClick.current = true
-      setTimeout(() => { skipClick.current = false }, 0)
+      wasDragged()
       const left = Math.min(origin.x, last.clientX), right = Math.max(origin.x, last.clientX)
       const top = Math.min(origin.y, last.clientY), bottom = Math.max(origin.y, last.clientY)
       const hit = [...(root.current?.querySelectorAll<HTMLElement>(shelf ? '[data-box]' : '[data-id]') ?? [])].filter((element) => {
@@ -237,13 +277,22 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     window.addEventListener('pointerup', end)
   }
 
-  function clickBlock(event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, row: LocationRow) {
-    if (skipClick.current) return
-    if (editing && !shelf && modifier(event)) { setPicked(picked.includes(row.id) ? picked.filter((item) => item !== row.id) : [...picked, row.id]); return }
-    if (editing && shelf && modifier(event)) return
-    if (picked.length > 1 && picked.includes(row.id)) return
+  // F19-06: a tap opens the sheet of the block; a shelf only highlights its compartments.
+  function openBlock(row: LocationRow) {
     setGroup([])
     select(row.id)
+    if (!shelf) setSheet(row.id)
+  }
+
+  function clickBlock(event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, row: LocationRow) {
+    if (editing && (adding || placing)) return
+    if (editing && modifier(event)) {
+      if (shelf) return
+      setPicked(picked.includes(row.id) ? picked.filter((item) => item !== row.id) : [...picked, row.id])
+      return
+    }
+    if (picked.length > 1 && picked.includes(row.id)) return
+    openBlock(row)
   }
 
   function grab(event: ReactPointerEvent<HTMLElement>, item: { place?: Place; box?: BoxRow }) {
@@ -328,7 +377,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
   const doomed = (ask ?? []).map((item) => removal(item, stored, boxes))
 
   // F19-23: the keyboard works on the selected block of a plan from above.
-  if (editing && !shelf && !inside && !ask) keys.current = (event) => {
+  if (editing && !shelf && !sheet && !roomOpen && !ask) keys.current = (event) => {
     const target = event.target as HTMLElement
     if (target.closest('input, textarea, select, [contenteditable]')) return
     if (event.key === 'Escape') {
@@ -368,18 +417,150 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
     if (!message) setFill(null)
   }
 
-  // A shelf opens in a sheet on top of the room plan; other plans are their own page.
-  const open = (row: LocationRow, testId: string) => {
-    if (!hasPlan(row)) return null
-    const className = 'flex min-h-11 shrink-0 items-center gap-1 text-[12px] font-semibold text-primary'
-    const label = <>{t(row.kind === 'furniture' ? 'plan.openFront' : 'plan.openAbove')}<ChevronRight size={14} /></>
-    return row.kind === 'furniture'
-      ? <button type="button" data-testid={testId} className={className} onClick={() => setInside({ id: row.id })}>{label}</button>
-      : <Link to="/plan/$id" params={{ id: row.id }} data-testid={testId} className={className}>{label}</Link>
-  }
+  const showsFill = editing && shelf && locationDepth(room, locations) < 4
+  const fillCard = showsFill && (
+    <Card className="p-4" data-testid="shelf-fill">
+      <p className="eyebrow mb-3">{t('shelf.size')}</p>
+      <ShelfSize min={1} cols={want.cols} rows={want.rows} onChange={(cols, rows) => setFill({ cols, rows })}
+        note={surplus > 0 ? t('shelf.shrink', { count: surplus }) : undefined} />
+      <Button type="button" className="mt-3 w-full" data-testid="shelf-apply"
+        disabled={shelfNow !== null && shelfNow.cols === want.cols && shelfNow.rows === want.rows && children.every((row, index) => row.name === t('shelf.name', { number: index + 1 }))}
+        onClick={() => void applySize()}>{t('shelf.apply')}</Button>
+    </Card>
+  )
+
+  const board = (
+    <div ref={grid} data-testid="plan-grid" data-grid={`${size.w},${size.h}`} onClick={tapGrid} onPointerDown={(event) => { skipClick.current = false; startFrame(event) }}
+      className={`${fillCard ? 'mt-4' : 'mt-5'} ${editing ? 'select-none' : ''} ${editing && !shelf ? 'touch-none' : ''} ${shelf
+        ? `${shelfFrame} aspect-square w-full`
+        : `relative w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
+      style={shelf ? { minHeight: front || undefined } : {
+        aspectRatio: `${size.w} / ${size.h}`,
+        maxWidth: `calc(70svh * ${size.w / size.h})`,
+        backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
+        backgroundSize: `${px(1)} ${py(1)}`,
+      }}>
+      {placed.map((row) => {
+        const block = current(row)!
+        const count = boxesIn(row).length
+        const active = shelf ? selected?.id === row.id : picked.includes(row.id)
+        const clash = editing && placed.some((other) => other.id !== row.id && overlaps(block, blockOf(other)!))
+        return (
+          <div key={row.id} role="button" tabIndex={0} aria-pressed={active} data-testid="plan-block" data-id={row.id} data-block={`${block.x},${block.y},${block.w},${block.h}`} data-drop={shelf && editing ? row.id : undefined}
+            data-compartment={shelf ? row.id : undefined}
+            onPointerDown={(event) => { skipClick.current = false; startDrag(event, row) }}
+            onClick={(event) => {
+              if (skipClick.current || (event.target as HTMLElement).closest('a, [data-testid="shelf-box"]')) return
+              clickBlock(event, row)
+            }}
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); openBlock(row) } }}
+            className={`${editing && !shelf ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shelf
+              ? `${compartmentClass(active, count > 0)} ${clash ? '!border-destructive' : ''}`
+              : `absolute flex select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border px-1 text-center text-[10px] font-semibold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-primary md:text-[11px] ${
+                active ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20'
+                  : clash ? 'border-destructive bg-[#1d2025]' : count > 0 ? 'border-primary/60 bg-[#1d2025]' : 'border-white/[.14] bg-[#1d2025]'}`}`}
+            style={shelf
+              ? { left: px(block.x), top: py(block.y), width: px(block.w), height: py(block.h) }
+              : { left: `calc(${px(block.x)} + 2px)`, top: `calc(${py(block.y)} + 2px)`, width: `calc(${px(block.w)} - 4px)`, height: `calc(${py(block.h)} - 4px)` }}>
+            {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active} all link={!editing}
+              onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} picked={editing ? group : undefined} />}
+            {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
+            {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words">{row.name}</span>}
+            {!shelf && count > 0 && (
+              <span data-testid="plan-count" className={`pointer-events-none absolute right-1 top-1 rounded-full px-1.5 text-[9px] leading-4 ${active ? 'bg-black/20' : 'bg-primary text-primary-foreground'}`}>{count}</span>
+            )}
+            {editing && !shelf && !(picked.length > 1 && picked.includes(row.id)) && (
+              <span data-handle="" data-testid="plan-handle" className="absolute bottom-0 right-0 size-6 cursor-nwse-resize">
+                <span className="pointer-events-none absolute bottom-1 right-1 size-2 rounded-br-[5px] border-b-2 border-r-2 border-current opacity-50" />
+              </span>
+            )}
+          </div>
+        )
+      })}
+      {shelf && !editing && children.length === 0 && (
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-[12px] text-muted-foreground" data-testid="shelf-empty">{t('shelf.empty')}</p>
+      )}
+    </div>
+  )
+
+  const unsortedBlock = shelf && (editing || unsorted.length > 0) && (
+    <div className={`mt-3 rounded-2xl border border-dashed px-3 py-3 ${editing ? 'border-primary/50' : 'border-white/[.12]'}`} data-testid="shelf-unsorted" data-drop={editing ? id : undefined}>
+      <p className="eyebrow mb-2">{t('shelf.unsorted')}</p>
+      <div className="flex flex-wrap gap-2">
+        {unsorted.length === 0 && <p className="text-[11px] text-muted-foreground">{t('shelf.dragHint')}</p>}
+        {unsorted.map((box) => editing ? (
+          <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={group.includes(box.id) || undefined} onPointerDown={(event) => grab(event, { box })}
+            className={`${group.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-h-11 cursor-grab touch-none select-none items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold ${carry?.box?.id === box.id ? 'opacity-30' : ''}`}>
+            <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
+          </span>
+        ) : (
+          <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="shelf-box"
+            className="flex min-h-11 items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold">
+            <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+
+  // Under the plan only what is needed to build stays. From 1024 px it stands beside the plan.
+  const building = editing && !shelf && (
+    <>
+      {chooses && (
+        <div>
+          <p className={`mb-2 text-[11px] ${children.length === 0 ? 'font-semibold text-primary' : 'text-muted-foreground'}`} data-testid={children.length === 0 ? 'plan-step-shelf' : undefined}>
+            {children.length === 0 ? t('plan.stepShelf') : t('plan.palette')}
+          </p>
+          <div className="grid grid-cols-4 gap-2 lg:grid-cols-2" data-testid="plan-palette">
+            {PLACES.map((item) => (
+              <button key={item} type="button" data-testid={`palette-${item}`} aria-pressed={adding === item} onPointerDown={(event) => grab(event, { place: item })}
+                className={`flex min-h-[72px] touch-none select-none flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[11px] font-semibold ${
+                  adding === item ? 'bg-primary text-primary-foreground' : 'border border-white/[.12] bg-card'}`}>
+                <span className={adding === item ? '' : 'text-primary'}><PlaceIcon place={item} size={24} /></span>{t(`place.${item}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+          {adding && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
+        </div>
+      )}
+      {picked.length > 1 && (
+        <Card className="p-4" data-testid="plan-group">
+          <p className="text-[14px] font-bold">{t('plan.many', { count: picked.length })}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" data-testid="plan-delete" onClick={() => setAsk(picked)}
+              className="flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('locations.delete')}</button>
+            <button type="button" onClick={() => { void storeMany(pickedRows.map((row) => ({ row, block: null }))); setPicked([]) }}
+              className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
+          </div>
+        </Card>
+      )}
+      {loose.length > 0 && (
+        <div>
+          <p className="eyebrow mb-2">{t('plan.loose')}</p>
+          <div className="flex flex-wrap gap-2">
+            {loose.map((row) => (
+              <button key={row.id} type="button" data-testid="plan-chip" aria-pressed={placing === row.id}
+                onClick={() => { setPlacing(placing === row.id ? null : row.id); setAdding(null); setError('') }}
+                className={`flex min-h-11 items-center justify-center rounded-full px-3.5 py-2.5 text-[12px] font-semibold ${placing === row.id ? 'bg-primary text-primary-foreground' : 'border border-white/[.12]'}`}>{row.name}</button>
+            ))}
+          </div>
+          {placing && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
+        </div>
+      )}
+      <dl className="hidden flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted-foreground lg:flex" data-testid="plan-keys">
+        {([['← ↑ → ↓', 'plan.keyMove'], ['Del', 'plan.keyDelete'], ['Ctrl + Z', 'plan.keyUndo'], ['Esc', 'plan.keyEscape'], ['Shift', 'plan.keyMany']] as const).map(([key, label]) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <dt><kbd className="rounded-md border border-white/[.16] bg-card px-1.5 py-0.5 font-mono text-[10px] text-foreground">{key}</kbd></dt>
+            <dd>{t(label)}</dd>
+          </div>
+        ))}
+        {picked.length === 0 && <p className="w-full">{t('plan.keysFirst')}</p>}
+      </dl>
+    </>
+  )
 
   return (
-    <section ref={root} className={embedded ? '' : 'mx-auto max-w-[760px] px-5 pb-28 pt-6'}>
+    <section ref={root} className={embedded ? '' : 'page-wide px-5 pb-28 pt-6 md:pb-8'}>
       {!embedded && (shelf && room.parent_id
         ? <Link to="/plan/$id" params={{ id: room.parent_id }} search={{ at: room.id }} className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {locations.find((row) => row.id === room.parent_id)?.name}</Link>
         : <Link to="/plan" className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground"><ArrowLeft size={15} /> {t('route.locations.title')}</Link>)}
@@ -388,215 +569,39 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
           <p className={`eyebrow ${embedded ? '' : 'mb-2'}`} data-testid="plan-view">{t(room.kind === 'furniture' ? 'plan.front' : 'plan.above')}</p>
           {!embedded && <h1 className="display-title truncate">{room.name}<span className="text-primary">.</span></h1>}
         </div>
-        <Button variant={editing ? 'default' : 'outline'} data-testid="plan-edit" aria-pressed={editing}
-          onClick={() => { setEditing(!editing); setPlacing(null); setAdding(null); setDrag(null); setFill(null); setGroup([]); setError('') }}>
-          {editing ? t('plan.done') : <><Pencil size={14} />{t('plan.edit')}</>}
-        </Button>
-      </div>
-
-      <div ref={grid} data-testid="plan-grid" data-grid={`${size.w},${size.h}`} onClick={tapGrid} onPointerDown={startFrame}
-        className={`mt-5 lg:max-w-[560px] ${editing ? 'select-none' : ''} ${editing && !shelf ? 'touch-none' : ''} ${shelf
-          ? `${shelfFrame} w-full`
-          : `relative w-full overflow-hidden rounded-2xl border bg-[#0d0e10] ${placing || adding ? 'border-primary' : 'border-white/[.12]'}`}`}
-        style={shelf ? undefined : {
-          aspectRatio: `${size.w} / ${size.h}`,
-          ...(size.h > size.w ? { maxWidth: `calc(70svh * ${size.w / size.h})` } : {}),
-          backgroundImage: 'linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px)',
-          backgroundSize: `${px(1)} ${py(1)}`,
-        }}>
-        {placed.map((row) => {
-          const block = current(row)!
-          const count = boxesIn(row).length
-          const active = shelf ? selected?.id === row.id : picked.includes(row.id)
-          const clash = editing && placed.some((other) => other.id !== row.id && overlaps(block, blockOf(other)!))
-          return (
-            <div key={row.id} role="button" tabIndex={0} aria-pressed={active} data-testid="plan-block" data-id={row.id} data-block={`${block.x},${block.y},${block.w},${block.h}`} data-drop={shelf && editing ? row.id : undefined}
-              onPointerDown={(event) => startDrag(event, row)}
-              onClick={(event) => clickBlock(event, row)}
-              onKeyDown={(event) => { if (event.key === 'Enter') select(row.id) }}
-              className={`${editing && !shelf ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shelf
-                ? `${compartmentClass(active, count > 0)} ${clash ? '!border-destructive' : ''}`
-                : `absolute flex select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border px-1 text-center text-[10px] font-semibold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-primary md:text-[11px] ${
-                  active ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20'
-                    : clash ? 'border-destructive bg-[#1d2025]' : count > 0 ? 'border-primary/60 bg-[#1d2025]' : 'border-white/[.14] bg-[#1d2025]'}`}`}
-              style={shelf
-                ? { left: px(block.x), top: py(block.y), width: px(block.w), height: py(block.h) }
-                : { left: `calc(${px(block.x)} + 2px)`, top: `calc(${py(block.y)} + 2px)`, width: `calc(${px(block.w)} - 4px)`, height: `calc(${py(block.h)} - 4px)` }}>
-              {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active}
-                onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} picked={editing ? group : undefined} />}
-              {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
-              {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words">{row.name}</span>}
-              {!shelf && count > 0 && (
-                <span data-testid="plan-count" className={`pointer-events-none absolute right-1 top-1 rounded-full px-1.5 text-[9px] leading-4 ${active ? 'bg-black/20' : 'bg-primary text-primary-foreground'}`}>{count}</span>
-              )}
-              {editing && !shelf && !(picked.length > 1 && picked.includes(row.id)) && (
-                <span data-handle="" data-testid="plan-handle" className="absolute bottom-0 right-0 size-6 cursor-nwse-resize">
-                  <span className="pointer-events-none absolute bottom-1 right-1 size-2 rounded-br-[5px] border-b-2 border-r-2 border-current opacity-50" />
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      <FormError>{error}</FormError>
-
-      {shelf && (editing || unsorted.length > 0) && (
-        <div className={`mt-3 rounded-2xl border border-dashed px-3 py-3 ${editing ? 'border-primary/50' : 'border-white/[.12]'}`} data-testid="shelf-unsorted" data-drop={editing ? id : undefined}>
-          <p className="eyebrow mb-2">{t('shelf.unsorted')}</p>
-          <div className="flex flex-wrap gap-2">
-            {unsorted.length === 0 && <p className="text-[11px] text-muted-foreground">{t('shelf.dragHint')}</p>}
-            {unsorted.map((box) => editing ? (
-              <span key={box.id} data-testid="shelf-box" data-box={box.id} aria-selected={group.includes(box.id) || undefined} onPointerDown={(event) => grab(event, { box })}
-                className={`${group.includes(box.id) ? 'ring-2 ring-primary' : ''} flex min-h-11 cursor-grab touch-none select-none items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold ${carry?.box?.id === box.id ? 'opacity-30' : ''}`}>
-                <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
-              </span>
-            ) : (
-              <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="shelf-box"
-                className="flex min-h-11 items-center gap-1.5 rounded-full bg-white/[.07] px-3 text-[12px] font-semibold">
-                <EntityIcon name={box.icon} size={13} className="shrink-0 text-primary" />{box.name || boxCode(codes, box.id)?.code}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {editing && shelf && locationDepth(room, locations) < 4 && (
-        <Card className="mt-4 p-4" data-testid="shelf-fill">
-          <p className="eyebrow mb-3">{t('shelf.size')}</p>
-          <ShelfSize min={1} cols={want.cols} rows={want.rows} onChange={(cols, rows) => setFill({ cols, rows })}
-            note={surplus > 0 ? t('shelf.shrink', { count: surplus }) : undefined} />
-          <Button type="button" className="mt-3 w-full" data-testid="shelf-apply"
-            disabled={shelfNow !== null && shelfNow.cols === want.cols && shelfNow.rows === want.rows && children.every((row, index) => row.name === t('shelf.name', { number: index + 1 }))}
-            onClick={() => void applySize()}>{t('shelf.apply')}</Button>
-        </Card>
-      )}
-
-      {editing && !shelf && (
-        <div className="mt-4 space-y-4">
-          {chooses && (
-            <div>
-              <p className="eyebrow mb-2">{t('plan.palette')}</p>
-              <div className="grid grid-cols-4 gap-2" data-testid="plan-palette">
-                {PLACES.map((item) => (
-                  <button key={item} type="button" data-testid={`palette-${item}`} aria-pressed={adding === item} onPointerDown={(event) => grab(event, { place: item })}
-                    className={`flex min-h-[72px] touch-none select-none flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[11px] font-semibold ${
-                      adding === item ? 'bg-primary text-primary-foreground' : 'border border-white/[.12] bg-card'}`}>
-                    <span className={adding === item ? '' : 'text-primary'}><PlaceIcon place={item} size={24} /></span>{t(`place.${item}` as MessageKey)}
-                  </button>
-                ))}
-              </div>
-              {adding && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
-            </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {!embedded && editing && chooses && (
+            <button type="button" data-testid="plan-room-open" aria-label={t('plan.room')} onClick={() => { setRoomOpen(true); setError('') }}
+              className="flex size-11 items-center justify-center rounded-full border border-white/[.12] text-muted-foreground"><Settings2 size={18} /></button>
           )}
-          <dl className="hidden flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted-foreground md:flex" data-testid="plan-keys">
-            {([['← ↑ → ↓', 'plan.keyMove'], ['Del', 'plan.keyDelete'], ['Ctrl + Z', 'plan.keyUndo'], ['Esc', 'plan.keyEscape'], ['Shift', 'plan.keyMany']] as const).map(([key, label]) => (
-              <div key={label} className="flex items-center gap-1.5">
-                <dt><kbd className="rounded-md border border-white/[.16] bg-card px-1.5 py-0.5 font-mono text-[10px] text-foreground">{key}</kbd></dt>
-                <dd>{t(label)}</dd>
-              </div>
-            ))}
-            {picked.length === 0 && <p className="w-full">{t('plan.keysFirst')}</p>}
-          </dl>
-          {picked.length > 1 && (
-            <Card className="p-4" data-testid="plan-group">
-              <p className="text-[14px] font-bold">{t('plan.many', { count: picked.length })}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" data-testid="plan-delete" onClick={() => setAsk(picked)}
-                  className="flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('locations.delete')}</button>
-                <button type="button" onClick={() => { void storeMany(pickedRows.map((row) => ({ row, block: null }))); setPicked([]) }}
-                  className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
-              </div>
-            </Card>
-          )}
-          {chooses && children.length === 0 && <p className="text-[13px] font-semibold text-primary" data-testid="plan-step-shelf">{t('plan.stepShelf')}</p>}
-          {selected && (
-            <Card className="p-4" data-testid="plan-tools">
-              <input key={selected.id + selected.name} className={inputClass} defaultValue={selected.name} maxLength={40} aria-label={t('plan.rename')} data-testid="plan-rename"
-                onBlur={(event) => void rename(selected, event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" data-testid="plan-delete" onClick={() => setAsk([selected.id])}
-                  className="flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('locations.delete')}</button>
-                <button type="button" onClick={() => { void store(selected, null); select() }}
-                  className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
-                <span className="ml-auto">{open(selected, 'plan-open-edit')}</span>
-              </div>
-              {selected.kind === 'furniture' && !stored.some((row) => !row.deleted_at && row.parent_id === selected.id) && (
-                <p className="mt-3 text-[12px] text-primary" data-testid="plan-step-size">{t('plan.stepSize')}</p>
-              )}
-              {otherRooms.length > 0 && (
-                <label className="mt-3 flex items-center gap-2 text-[12px] text-muted-foreground">
-                  {t('plan.moveTo')}
-                  <select className={`${inputClass} min-w-0 flex-1`} value="" data-testid="plan-move" onChange={(event) => { if (event.target.value) void moveTo(selected, event.target.value) }}>
-                    <option value="">—</option>
-                    {otherRooms.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-                  </select>
-                </label>
-              )}
-            </Card>
-          )}
-          {loose.length > 0 && (
-            <div>
-              <p className="eyebrow mb-2">{t('plan.loose')}</p>
-              <div className="flex flex-wrap gap-2">
-                {loose.map((row) => (
-                  <button key={row.id} type="button" data-testid="plan-chip" aria-pressed={placing === row.id}
-                    onClick={() => { setPlacing(placing === row.id ? null : row.id); setAdding(null); setError('') }}
-                    className={`flex min-h-11 items-center justify-center rounded-full px-3.5 py-2.5 text-[12px] font-semibold ${placing === row.id ? 'bg-primary text-primary-foreground' : 'border border-white/[.12]'}`}>{row.name}</button>
-                ))}
-              </div>
-              {placing && <p className="mt-2 text-[11px] text-primary" role="status">{t('plan.placeHint')}</p>}
-            </div>
-          )}
-          {chooses && !embedded && (
-            <Card className="p-4" data-testid="plan-room">
-              <p className="eyebrow mb-2">{t('plan.room')}</p>
-              <input key={room.name} className={inputClass} defaultValue={room.name} maxLength={80} aria-label={t('plan.roomRename')} data-testid="room-rename"
-                onBlur={(event) => void rename(room, event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-              <div className="mt-3 grid grid-cols-2 gap-3" data-testid="room-size">
-                {([['w', 'plan.cellsWide'], ['h', 'plan.cellsDeep']] as const).map(([side, label]) => (
-                  <div key={side}>
-                    <p className="mb-1 text-[11px] text-muted-foreground">{t(label)}</p>
-                    <div className="flex items-center gap-2">
-                      <button type="button" aria-label={`${t(label)} −`} disabled={size[side] <= 1} onClick={() => resizeRoom(side, -1)}
-                        className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Minus size={16} /></button>
-                      <span className="w-8 text-center text-lg font-semibold tabular-nums" data-testid={`room-${side}`}>{size[side]}</span>
-                      <button type="button" aria-label={`${t(label)} +`} disabled={size[side] >= MAX_ROOM} onClick={() => resizeRoom(side, 1)}
-                        className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Plus size={16} /></button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <button type="button" data-testid="room-delete" onClick={() => setAskRoom(true)}
-                className="mt-3 flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('plan.deleteRoom')}</button>
-            </Card>
+          {!embedded && (
+            <Button variant={editing ? 'default' : 'outline'} data-testid="plan-edit" aria-pressed={editing}
+              onClick={() => { setEditState(!editing); setPlacing(null); setAdding(null); setDrag(null); setFill(null); setGroup([]); setError('') }}>
+              {editing ? t('plan.done') : <><Pencil size={14} />{t('plan.edit')}</>}
+            </Button>
           )}
         </div>
-      )}
+      </div>
 
-      {!editing && placed.length === 0 && <Empty icon="putAway" text={t('plan.empty')} className="mt-5" />}
-      {!editing && placed.length > 0 && !selected && <p className="mt-4 text-[12px] text-muted-foreground">{t('plan.tapHint')}</p>}
-
-      {!editing && selected && (
-        <Card className="mt-4 overflow-hidden" data-testid="plan-selected">
-          <div className="flex min-h-14 items-center justify-between gap-3 px-4">
-            <span className="min-w-0 truncate text-[14px] font-bold">{selected.name}</span>
-            {open(selected, 'plan-open')}
+      {editing && !shelf && !embedded ? (
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-6">
+          <div>
+            {board}
+            {!sheet && !roomOpen && <FormError>{error}</FormError>}
           </div>
-          {selected.kind === 'stack' && boxesIn(selected).length > 1 && <p className="border-t border-white/[.06] px-4 py-2 text-[11px] text-muted-foreground">{t('stack.order')}</p>}
-          {boxesIn(selected).length === 0 && <p className="border-t border-white/[.06] px-4 py-3 text-[12px] text-muted-foreground">{t('plan.noBoxes')}</p>}
-          {boxesIn(selected).map((box) => (
-            <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="plan-box"
-              className="flex min-h-12 items-center gap-3 border-t border-white/[.06] px-4 text-[13px]">
-              <Package size={15} className="shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 truncate font-semibold">{box.name || boxCode(codes, box.id)?.code}</span>
-              {box.location_id !== selected.id && <span className="shrink-0 text-[11px] text-muted-foreground">{locations.find((row) => row.id === box.location_id)?.name}</span>}
-              <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
-            </Link>
-          ))}
-        </Card>
+          <div className="mt-4 space-y-4 lg:mt-0">{building}</div>
+        </div>
+      ) : (
+        <>
+          {fillCard}
+          {board}
+          {!sheet && !roomOpen && <FormError>{error}</FormError>}
+          {unsortedBlock}
+          {!editing && !shelf && placed.length === 0 && <Empty icon="putAway" text={t('plan.empty')} className="mt-5" />}
+          {!editing && !shelf && placed.length > 0 && !sheet && <p className="mt-4 text-[12px] text-muted-foreground">{t('plan.tapHint')}</p>}
+        </>
       )}
+
       {carry && (
         <div className="pointer-events-none fixed z-[100] flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground shadow-xl"
           style={{ left: carry.x, top: carry.y }} data-testid="plan-carry">
@@ -608,6 +613,80 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
         <div className="pointer-events-none fixed z-[90] rounded border border-primary bg-primary/10" data-testid="plan-frame"
           style={{ left: Math.min(frame.x0, frame.x1), top: Math.min(frame.y0, frame.y1), width: Math.abs(frame.x1 - frame.x0), height: Math.abs(frame.y1 - frame.y0) }} />
       )}
+
+      {roomOpen && (
+        <Sheet title={room.name} testId="plan-room" onClose={() => setRoomOpen(false)}>
+          <input key={room.name} className={inputClass} defaultValue={room.name} maxLength={80} aria-label={t('plan.roomRename')} data-testid="room-rename"
+            onBlur={(event) => void rename(room, event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+          <div className="mt-3 grid grid-cols-2 gap-3" data-testid="room-size">
+            {([['w', 'plan.cellsWide'], ['h', 'plan.cellsDeep']] as const).map(([side, label]) => (
+              <div key={side}>
+                <p className="mb-1 text-[11px] text-muted-foreground">{t(label)}</p>
+                <div className="flex items-center gap-2">
+                  <button type="button" aria-label={`${t(label)} −`} disabled={size[side] <= 1} onClick={() => void resizeRoom(side, -1)}
+                    className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Minus size={16} /></button>
+                  <span className="w-8 text-center text-lg font-semibold tabular-nums" data-testid={`room-${side}`}>{size[side]}</span>
+                  <button type="button" aria-label={`${t(label)} +`} disabled={size[side] >= MAX_ROOM} onClick={() => void resizeRoom(side, 1)}
+                    className="flex size-11 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40"><Plus size={16} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button type="button" data-testid="room-delete" onClick={() => { setRoomOpen(false); setAskRoom(true) }}
+            className="mt-3 flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('plan.deleteRoom')}</button>
+          <FormError>{error}</FormError>
+        </Sheet>
+      )}
+
+      {sheetBlock && (
+        <Sheet title={sheetBlock.name} testId={sheetBlock.kind === 'furniture' ? 'shelf-sheet' : 'block-sheet'} onClose={() => setSheet(null)}>
+          {editing && (
+            <>
+              <input key={sheetBlock.id + sheetBlock.name} className={inputClass} defaultValue={sheetBlock.name} maxLength={40} aria-label={t('plan.rename')} data-testid="plan-rename"
+                onBlur={(event) => void rename(sheetBlock, event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+              <FormError>{error}</FormError>
+            </>
+          )}
+          {sheetBlock.kind === 'furniture'
+            ? <div className="mt-4"><Plan embedded id={sheetBlock.id} startEditing={editing} onSelect={() => undefined} /></div>
+            : (
+              <div className="mt-4" data-testid="plan-selected">
+                {sheetBlock.kind === 'stack' && sheetBoxes.length > 1 && <p className="mb-2 text-[11px] text-muted-foreground">{t('stack.order')}</p>}
+                {sheetBoxes.length === 0 && <p className="text-[12px] text-muted-foreground">{t('plan.noBoxes')}</p>}
+                {sheetBoxes.map((box) => (
+                  <Link key={box.id} to="/boxes/$id" params={{ id: box.id }} data-testid="plan-box"
+                    className="flex min-h-12 items-center gap-3 border-t border-white/[.06] py-1 text-[13px] first:border-t-0">
+                    <Package size={15} className="shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1 truncate font-semibold">{box.name || boxCode(codes, box.id)?.code}</span>
+                    {box.location_id !== sheetBlock.id && <span className="shrink-0 text-[11px] text-muted-foreground">{locations.find((row) => row.id === box.location_id)?.name}</span>}
+                    <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          {editing && (
+            <div className="sticky bottom-0 z-10 -mx-5 mt-4 flex flex-wrap items-center gap-2 border-t border-white/[.07] bg-card px-5 py-3">
+              {otherRooms.length > 0 && (
+                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                  {t('plan.moveTo')}
+                  <select className={`${inputClass} min-w-0 flex-1`} value="" data-testid="plan-move"
+                    onChange={(event) => { if (event.target.value) { setSheet(null); void moveTo(sheetBlock, event.target.value) } }}>
+                    <option value="">—</option>
+                    {otherRooms.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                  </select>
+                </label>
+              )}
+              <button type="button" data-testid="plan-remove" onClick={() => { setSheet(null); void store(sheetBlock, null) }}
+                className="flex h-11 items-center gap-1.5 rounded-full border border-white/[.12] px-4 text-[11px] font-semibold text-muted-foreground"><X size={14} />{t('plan.remove')}</button>
+              <button type="button" data-testid="plan-delete" onClick={() => { setSheet(null); setAsk([sheetBlock.id]) }}
+                className="flex h-11 items-center gap-1.5 rounded-full border border-destructive/50 px-4 text-[11px] font-semibold text-destructive"><Trash2 size={14} />{t('locations.delete')}</button>
+            </div>
+          )}
+        </Sheet>
+      )}
+
       {ask && ask.length > 0 && (
         <Confirm title={ask.length > 1 ? t('plan.deleteMany', { count: ask.length }) : t('locations.deleteTitle', { name: children.find((row) => row.id === ask[0])?.name ?? '' })}
           note={deleteNote(t, doomed.reduce((sum, item) => sum + item.places, 0), doomed.reduce((sum, item) => sum + item.boxes.length, 0), room.name) || undefined}
@@ -616,11 +695,6 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       {askRoom && (
         <Confirm title={t('locations.deleteTitle', { name: room.name })} note={deleteNote(t, removal(id, stored, boxes).places, removal(id, stored, boxes).boxes.length, locations.find((row) => row.id === room.parent_id)?.name) || undefined}
           action={t('locations.delete')} onConfirm={() => void destroyRoom()} onCancel={() => setAskRoom(false)} />
-      )}
-      {inside && (
-        <Sheet title={locations.find((row) => row.id === inside.id)?.name ?? ''} testId="shelf-sheet" onClose={() => setInside(null)}>
-          <Plan embedded id={inside.id} at={inside.at} startEditing={editing} onSelect={(block) => setInside({ id: inside.id, at: block })} />
-        </Sheet>
       )}
     </section>
   )
