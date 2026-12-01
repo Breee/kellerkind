@@ -60,11 +60,12 @@ Bottom bar, four items:
 | `/search` | |
 | `/expiry` | soon / expired |
 | `/print` | blank sheets + selected boxes |
-| `/more` | sections, locations, users (admin), account, household |
+| `/more` | sections, places, users (admin), account, household |
 | `/more/account` | |
 | `/more/users` | admin |
 | `/more/sections` | |
-| `/more/locations` | |
+| `/plan` | places: buildings and their rooms |
+| `/plan/$id` | plan of a room or shelf |
 
 ## KK-UI-04 — Empty and error
 
