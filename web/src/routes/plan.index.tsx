@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card'
 import { Confirm } from '@/components/Confirm'
 import { FormError, inputClass } from '@/components/forms'
 import { deleteNote } from '@/components/Plan'
+import { KindIcon } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/plan/')({
   component: PlacesScreen,
@@ -88,6 +89,7 @@ function PlacesScreen() {
   const row = (room: LocationRow) => (
     <Link key={room.id} to="/plan/$id" params={{ id: room.id }} data-testid="plan-link"
       className="flex min-h-14 items-center gap-2 border-t border-white/[.06] px-4 first:border-0">
+      <KindIcon row={room} size={16} className="text-primary" />
       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{room.name}</span>
       <ChevronRight size={14} className="text-muted-foreground" />
     </Link>
@@ -133,6 +135,7 @@ function PlacesScreen() {
                 onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setEditing(null) }} />
             ) : (
               <>
+                <KindIcon row={site} className="text-muted-foreground" />
                 <h2 className="eyebrow min-w-0 flex-1 truncate">{site.name}</h2>
                 <button type="button" aria-label={t('plan.editSite', { name: site.name })} onClick={() => setEditing(site.id)}
                   className="flex size-11 items-center justify-center rounded-full text-muted-foreground"><Pencil size={16} /></button>

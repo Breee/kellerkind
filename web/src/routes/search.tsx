@@ -9,6 +9,7 @@ import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
 import { Empty } from '@/components/Empty'
+import { KindIcon } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/search')({
   component: SearchScreen,
@@ -34,6 +35,10 @@ function SearchScreen() {
 
   const where = (result: SearchResult) =>
     result.kind === 'item' ? [result.boxName, result.location].filter(Boolean).join(' → ') : result.location
+  const place = (result: SearchResult) => {
+    const box = boxes.find((entry) => entry.id === (result.kind === 'item' ? result.boxId : result.id))
+    return locations.find((entry) => entry.id === box?.location_id && !entry.deleted_at)
+  }
   const row = (result: SearchResult) => (
     <Link key={`${result.kind}-${result.id}`} to="/boxes/$id" params={{ id: result.kind === 'item' ? result.boxId : result.id }}
       className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="search-result">
@@ -44,7 +49,12 @@ function SearchScreen() {
         <span className="block truncate text-[13px] font-semibold">
           {result.name}{result.kind === 'box' && result.code && result.code !== result.name ? <span className="code ml-2 text-[10px] text-muted-foreground">{result.code}</span> : null}
         </span>
-        {where(result) && <span className="mt-1 block truncate text-[11px] text-muted-foreground">{where(result)}</span>}
+        {where(result) && (
+          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            {place(result) && <KindIcon row={place(result)!} size={12} />}
+            <span className="min-w-0 truncate" data-testid="search-where">{where(result)}</span>
+          </span>
+        )}
       </span>
       <ChevronRight size={15} className="shrink-0 text-muted-foreground" />
     </Link>

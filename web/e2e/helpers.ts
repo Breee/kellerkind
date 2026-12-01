@@ -55,8 +55,11 @@ export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer'
   await grid.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const box = (await grid.boundingBox())!
   const size = box.width / Number((await grid.getAttribute('data-grid'))!.split(',')[0])
+  const pressed = page.locator('[data-testid="plan-block"][aria-pressed="true"]')
+  const before = (await pressed.count()) ? await pressed.first().getAttribute('data-id') : null
   await page.mouse.click(box.x + (column + 0.5) * size, box.y + (row + 0.5) * size)
-  await page.locator('[data-testid="plan-block"][aria-pressed="true"]').click()
+  await expect.poll(async () => ((await pressed.count()) === 1 ? pressed.getAttribute('data-id') : before)).not.toBe(before)
+  await pressed.click()
   await page.getByTestId('plan-rename').fill(name)
   await page.getByTestId('plan-rename').press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click()

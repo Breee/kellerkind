@@ -6,6 +6,8 @@ import { blockOf, isShelfMap, withShelfLayout } from '@/lib/plan'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, LocationRow } from '@/replica/types'
 import { ShelfFront } from '@/components/Shelf'
+import { KindIcon, kindOf } from '@/components/PlaceKind'
+import type { MessageKey } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 
 // F07-04: a bottom sheet on the phone, not a <select>. Paths are computed.
@@ -37,8 +39,9 @@ export function LocationPicker({
       <button type="button" data-testid="location-option" onClick={() => (isShelfMap(row, locations) ? setShelfId(row.id) : pick(row.id))}
         className="flex min-h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-[13px]"
         style={{ paddingLeft: 12 + depth * 18 }}>
-        <MapPin size={14} className="shrink-0 text-primary" />
+        <KindIcon row={row} decorative className="text-primary" />
         <span className="min-w-0 flex-1 truncate">{row.name}</span>
+        <span className="shrink-0 text-[11px] text-muted-foreground" data-testid="kind-word">{t(`place.${kindOf(row)}` as MessageKey)}</span>
         {value === row.id && <Check size={16} className="text-primary" />}
         {isShelfMap(row, locations) && <LayoutGrid size={15} className="text-muted-foreground" />}
       </button>
@@ -50,7 +53,7 @@ export function LocationPicker({
     <>
       <button type="button" data-testid="location-picker" onClick={show}
         className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-white/[.1] bg-secondary px-4 text-left text-[13px]">
-        <MapPin size={16} className="shrink-0 text-primary" />
+        {live(value) ? <KindIcon row={live(value)!} size={16} className="text-primary" /> : <MapPin size={16} className="shrink-0 text-primary" />}
         <span className="min-w-0 flex-1 truncate">{path || t('boxes.unknownLocation')}</span>
         <ChevronRight size={15} className="text-muted-foreground" />
       </button>

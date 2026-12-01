@@ -1,4 +1,4 @@
-import { DoorClosed, Layers, Rows3, Snowflake } from 'lucide-react'
+import { DoorClosed, DoorOpen, House, Layers, Rows3, Snowflake, Square } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/i18n'
 import type { LocationKind, LocationRow } from '@/replica/types'
@@ -23,6 +23,22 @@ const icons = { shelf: Rows3, cabinet: DoorClosed, freezer: Snowflake, stack: La
 export function PlaceIcon({ place, size = 14 }: { place: Place; size?: number }) {
   const Icon = icons[place]
   return <Icon size={size} data-testid="place-icon" data-place={place} className="shrink-0" />
+}
+
+// F07-05: every place has the icon and word of its kind, wherever it is listed.
+export type Kind = Place | 'site' | 'room' | 'position'
+const kindIcons = { ...icons, site: House, room: DoorOpen, position: Square }
+
+export function kindOf(row: Pick<LocationRow, 'kind' | 'icon'>): Kind {
+  return placeOf(row) ?? (row.kind === 'site' || row.kind === 'room' ? row.kind : 'position')
+}
+
+export function KindIcon({ row, size = 14, className = '', decorative = false }: { row: Pick<LocationRow, 'kind' | 'icon'>; size?: number; className?: string; decorative?: boolean }) {
+  const t = useT()
+  const kind = kindOf(row)
+  const Icon = kindIcons[kind]
+  const name = decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': t(`place.${kind}` as MessageKey) }
+  return <Icon size={size} {...name} data-testid="kind-icon" data-kind={kind} className={`shrink-0 ${className}`} />
 }
 
 export function PlaceChooser({ value, onChange, options = PLACES }: { value: Place; onChange: (place: Place) => void; options?: Place[] }) {
