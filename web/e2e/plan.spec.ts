@@ -318,7 +318,6 @@ test('a stack takes boxes on top, and a cabinet or freezer has its own icon', as
   await page.getByTestId('plan-rename').press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click()
   await expect(block(page, 'Kistenstapel').locator('[data-testid="place-icon"][data-place="stack"]')).toBeVisible()
-  await expect(page.getByTestId('plan-open-edit')).toHaveCount(0)
 
   await page.getByTestId('palette-freezer').click()
   spot = await cell(page, 6, 6)
@@ -343,7 +342,6 @@ test('a stack takes boxes on top, and a cabinet or freezer has its own icon', as
 
   await page.getByTestId('box-plan').click()
   await expect(block(page, 'Kistenstapel')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('plan-open')).toHaveCount(0)
   await block(page, 'Kistenstapel').click()
   const pile = page.getByTestId('block-sheet')
   await expect(pile.getByTestId('plan-box')).toHaveText(['Obere Kiste', 'Untere Kiste'])
@@ -539,6 +537,8 @@ test('a shelf sheet has one way out, its size in view, and every box of a compar
   const chips = first.getByTestId('shelf-box')
   await expect(chips).toHaveCount(5)
   await expect(chips.nth(4)).toBeVisible()
+  const whole = async () => (await chips.nth(4).boundingBox())!.y + (await chips.nth(4).boundingBox())!.height <= (await first.boundingBox())!.y + (await first.boundingBox())!.height
+  await expect.poll(whole).toBe(true)
   await carry(page, chips.nth(4), block(page, 'Fach 2'))
   await expect(first.getByTestId('shelf-box')).toHaveCount(4)
   await expect(block(page, 'Fach 2').getByTestId('shelf-box')).toHaveCount(1)

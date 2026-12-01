@@ -99,9 +99,15 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
       const need = [...element.querySelectorAll<HTMLElement>('[data-compartment]')].reduce((most, item) => {
         const row = locations.find((entry) => entry.id === item.dataset.compartment)
         const block = row ? blockOf(row) : null
-        return block ? Math.max(most, item.scrollHeight / (block.h / PLAN_SIZE)) : most
+        if (!block) return most
+        // The list inside shrinks to fit, so the compartment's own height says nothing: add up what it holds.
+        const style = getComputedStyle(item)
+        const content = [...item.children].reduce((sum, child) => sum + child.scrollHeight + parseFloat(getComputedStyle(child).marginTop), 0)
+        const whole = content + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + item.offsetHeight - item.clientHeight
+        return Math.max(most, whole / (block.h / PLAN_SIZE))
       }, width)
-      setFront(Math.round(need) > Math.round(width) + 1 ? Math.ceil(need) : 0)
+      const frame = element.offsetHeight - element.clientHeight
+      setFront(Math.round(need) > Math.round(width) + 1 ? Math.ceil(need) + frame : 0)
     }
     measure()
     const observer = new ResizeObserver(measure)

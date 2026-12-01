@@ -85,7 +85,9 @@ try {
     await page.goto(`${base}/plan`)
     await page.getByTestId('plan-link').filter({ hasText: 'Keller' }).click()
     await page.getByTestId('plan-block').filter({ hasText: 'Regal A' }).click()
-    await page.getByTestId('plan-box').first().waitFor()
+    await page.getByTestId('shelf-sheet').getByTestId('shelf-box').first().waitFor()
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="shelf-sheet"] [data-testid="shelf-box"]')]
+      .every((chip) => chip.getBoundingClientRect().bottom <= chip.closest('[data-compartment]').getBoundingClientRect().bottom))
     await shot('plan')
 
     await page.goto(`${base}/more`)
