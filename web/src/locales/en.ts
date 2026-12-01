@@ -6,6 +6,8 @@ export const en = {
   'nav.boxes': 'Boxes',
   'nav.search': 'Search',
   'nav.more': 'More',
+  'nav.plan': 'Plan',
+  'nav.expiry': 'Expiry dates',
   'nav.aria': 'Main navigation',
   'app.household': 'Your household',
   'app.online': 'Online',

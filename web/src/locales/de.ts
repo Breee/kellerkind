@@ -4,6 +4,8 @@ export const de = {
   'nav.boxes': 'Boxen',
   'nav.search': 'Suche',
   'nav.more': 'Mehr',
+  'nav.plan': 'Plan',
+  'nav.expiry': 'Verfallsdaten',
   'nav.aria': 'Hauptnavigation',
   'app.household': 'Dein Zuhause',
   'app.online': 'Online',

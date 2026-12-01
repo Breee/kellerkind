@@ -1,15 +1,17 @@
 import { Link, useMatchRoute } from '@tanstack/react-router'
-import { Camera, Grid2X2, Menu, Search } from 'lucide-react'
+import { CalendarClock, Camera, Grid2X2, Map, Menu, Search } from 'lucide-react'
 import { useT } from '@/lib/i18n'
-import { navItems, type NavItem } from '@/lib/nav'
+import { navItems, railItems, type NavItem, type RailItem } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import logo from '@/assets/brand/logo-on-dark.svg'
 
-const icons: Record<NavItem['label'], typeof Camera> = {
+const icons: Record<NavItem['label'] | RailItem['label'], typeof Camera> = {
   'nav.scan': Camera,
   'nav.boxes': Grid2X2,
   'nav.search': Search,
   'nav.more': Menu,
+  'nav.plan': Map,
+  'nav.expiry': CalendarClock,
 }
 
 const activeClass = 'text-primary'
@@ -56,7 +58,7 @@ export function LeftRail() {
       <Link to="/scan" className="mb-8 px-3">
         <img src={logo} alt="Kellerkind" className="h-6 w-auto" />
       </Link>
-      {navItems.map(({ label, to }) => {
+      {[...navItems, ...railItems].map(({ label, to }) => {
         const Icon = icons[label]
         return (
           <Link
@@ -64,7 +66,7 @@ export function LeftRail() {
             to={to}
             className={cn(
               'flex min-h-12 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors',
-              match({ to }) ? cn('bg-primary/[.08]', activeClass) : idleClass,
+              match({ to, fuzzy: true }) ? cn('bg-primary/[.08]', activeClass) : idleClass,
             )}
           >
             <Icon size={19} strokeWidth={1.8} />
