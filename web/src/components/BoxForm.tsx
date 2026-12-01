@@ -135,8 +135,10 @@ export function BoxForm({
           )}
         </div>
         {activeCode && <p className="code mt-3 text-primary">{activeCode.code}</p>}
-        <FormError>{error}</FormError>
-        <FormActions save={t('boxes.save')} cancel={t('boxes.cancel')} onCancel={() => onDone?.()} />
+        <div className="box-actions" data-testid="box-form-actions">
+          <FormError>{error}</FormError>
+          <FormActions save={t('boxes.save')} cancel={t('boxes.cancel')} onCancel={() => onDone?.()} />
+        </div>
       </form>
   )
 }

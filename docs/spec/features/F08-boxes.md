@@ -4,7 +4,7 @@ Phase: 3. Depends: F06, F09. [data-model.md](../data-model.md) KK-DM-05.
 
 ## Requirements
 
-- F08-01 Create box: allocates a code if none given; optional name, section, location, notes, photo. The form opens as a modal sheet.
+- F08-01 Create box: allocates a code if none given; optional name, section, location, notes, photo. The form opens as a modal sheet. Save and cancel stay at the bottom edge of the sheet while the form scrolls, so a box is made with a name and save without scrolling. The symbol is folded: the form shows the current symbol and "Ändern" / "Change", which opens the list; choosing one folds it again. Every symbol has a name in German and English (also in the section form, F06-02).
 - F08-02 `/boxes` grid: photo or QR glyph, name or code, item count, section pill. Filter section, location, search name/code.
 - F08-03 `/boxes/$id` and `/b/$code` show the same box view, in this order: section and code, name, location, notes, photo, items, label (QR, print, replace), delete.
 - F08-04 Edit name, section, location, notes, photo in a modal sheet.

@@ -84,7 +84,7 @@ function SectionsScreen() {
             </Field>
             <div className="mt-4">
               <span className="eyebrow mb-2 block">{t('sections.icon')}</span>
-              <IconPicker value={icon} onChange={(key) => setIcon(key || 'package')} label={t('sections.icon')} />
+              <IconPicker value={icon} onChange={(key) => { if (key) setIcon(key) }} label={t('sections.icon')} />
             </div>
             <div className="mt-4">
               <span className="eyebrow mb-2 block">{t('sections.color')}</span>

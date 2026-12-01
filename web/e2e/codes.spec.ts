@@ -5,6 +5,7 @@ test('own code at creation, change keeps the old label working, taken code is re
   await page.getByRole('button', { name: 'Neue Box' }).click()
   await page.getByLabel('Name (optional)').fill('Wintersachen')
   await page.getByTestId('own-code').fill('Winter Jacken')
+  await page.getByTestId('icon-change').click()
   await page.getByTestId('icon-snowflake').click()
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
