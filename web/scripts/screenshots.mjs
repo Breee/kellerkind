@@ -46,7 +46,8 @@ try {
       await page.screenshot({ path: join(out, `${kind}-${name}.png`) })
     }
     await page.goto(`${base}/login`)
-    await page.getByRole('button', { name: 'Mit Passwort anmelden', exact: true }).click()
+    await page.getByLabel('Benutzername').waitFor()
+    await page.screenshot({ path: join(out, `${kind}-login.png`) })
     await page.getByLabel('Benutzername').fill('bree')
     await page.getByLabel('Passwort', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Anmelden', exact: true }).click()

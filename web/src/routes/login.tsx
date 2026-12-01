@@ -32,7 +32,6 @@ function LoginScreen() {
   const online = useOnline()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [withPassword, setWithPassword] = useState(false)
   const [needsCode, setNeedsCode] = useState(false)
   const [offer, setOffer] = useState(false)
   const [error, setError] = useState('')
@@ -115,20 +114,22 @@ function LoginScreen() {
   })
 
   // Conditional UI: saved passkeys appear in the username field's suggestions.
+  // Nothing opens by itself; a failure here is silent.
   useEffect(() => {
-    if (!withPassword || !webauthnSupported()) return
+    if (!webauthnSupported()) return
     let alive = true
-    void autofillSupported().then((ok) => {
-      if (ok && alive) void passkey.mutateAsync().catch(() => {
-        passkey.reset()
-        setError('')
-      })
-    })
+    void (async () => {
+      if (!(await autofillSupported()) || !alive) return
+      const begin = await passkeyApi.loginBegin()
+      const credential = await signPasskey(begin, true)
+      const result = await passkeyApi.loginFinish({ session_id: begin.session_id, credential })
+      if (alive) void enter(result)
+    })().catch(() => undefined)
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withPassword])
+  }, [])
 
   if (offer) {
     return (
@@ -152,37 +153,16 @@ function LoginScreen() {
     )
   }
 
-  const showForm = withPassword || needsCode || !webauthnSupported()
-
   return (
     <AuthShell eyebrow="route.login.eyebrow" title={t('route.login.title')} detail={t('empty.login')}>
       {!online && <OfflineNotice text={t('login.error.offline')} />}
-      {webauthnSupported() && !needsCode && (
-        <>
-          <Button size="cta" disabled={passkey.isPending} onClick={() => passkey.mutate()}>
-            <KeyRound size={17} />
-            {t('action.passkey')}
-          </Button>
-          {passkey.isError && !(passkey.error instanceof ApiError) && <PasskeyHelp />}
-        </>
-      )}
-      {!showForm && (
-        <button
-          type="button"
-          className="relative min-h-12 text-center text-[13px] text-muted-foreground underline underline-offset-4 after:absolute after:-inset-y-2 after:inset-x-0"
-          onClick={() => setWithPassword(true)}
-        >
-          {t('login.password.switch')}
-        </button>
-      )}
-      {showForm && <form
-        className="mt-2 flex flex-col gap-3 border-t border-white/[.08] pt-5"
+      <form
+        className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()
         }}
       >
-        <p className="eyebrow">{t('login.password.title')}</p>
         <form.Field name="username">
           {(field) => (
             <div className="space-y-1.5">
@@ -234,10 +214,22 @@ function LoginScreen() {
           </form.Field>
         )}
         {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
-        <Button type="submit" size="cta" variant={webauthnSupported() && !needsCode ? 'outline' : 'default'} disabled={login.isPending}>
+        <Button type="submit" size="cta" disabled={login.isPending}>
           {needsCode ? t('login.code.confirm') : t('login.signin')}
         </Button>
-      </form>}
+      </form>
+      {webauthnSupported() && !needsCode && (
+        <>
+          <p className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-muted-foreground before:h-px before:flex-1 before:bg-white/[.1] after:h-px after:flex-1 after:bg-white/[.1]">
+            {t('login.or')}
+          </p>
+          <Button size="cta" variant="outline" disabled={passkey.isPending} onClick={() => passkey.mutate()}>
+            <KeyRound size={17} />
+            {t('action.passkey')}
+          </Button>
+          {passkey.isError && !(passkey.error instanceof ApiError) && <PasskeyHelp />}
+        </>
+      )}
     </AuthShell>
   )
 }

@@ -8,7 +8,7 @@ No public sign-up. Passkey-first login. Password optional. TOTP optional or requ
 
 ## Requirements
 
-- F02-01 Login page: primary "Mit Passkey anmelden" / "Sign in with passkey"; secondary password form.
+- F02-01 Login page: the user name and password form is always shown, with "Anmelden" / "Sign in" as the main button. Below it, after "oder" / "or", "Mit Passkey anmelden" / "Sign in with passkey" if the browser supports passkeys. No passkey prompt opens by itself; saved passkeys are offered in the user name field where the browser supports it.
 - F02-02 `POST /api/login` with username+password. If TOTP is confirmed or the role is in `REQUIRE_TWO_FACTOR`, respond `401` `{error:"totp_required"}` and accept a follow-up with `totp` only. TOTP is the **only** second step after a password; a passkey is not offered as a second step.
 - F02-03 Discoverable passkey: begin/finish. No user id or `allowCredentials` in the options; user verification required on both sides. The server resolves the account from the assertion's opaque user handle. Fixed shapes: [api.md](../api.md) KK-API-08.
 - F02-03a Setup by passkey consumes the one-time setup link in the same transaction as the credential insert; a replay is `409 conflict`. Adding/removing passkeys and listing them are authenticated routes under `/api/me/passkey*`.
