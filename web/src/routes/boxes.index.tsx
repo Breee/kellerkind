@@ -50,7 +50,7 @@ function BoxesScreen() {
         {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><X size={15} /></button>}
       </label>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" data-testid="section-chips">
+      <div className="mt-4 flex flex-wrap gap-2" data-testid="section-chips">
         {['all', 'unknown', ...sections.filter((row) => !row.archived_at).map((row) => row.id)].map((key) => (
           <button key={key} onClick={() => setSection(key)}
             className={`flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-semibold ${section === key ? 'bg-primary text-primary-foreground' : 'border border-white/[.09] bg-card text-muted-foreground'}`}>
@@ -78,7 +78,7 @@ function BoxesScreen() {
               <div className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="truncate text-[14px] font-semibold">{box.name || code?.code}</h3>
+                    <h3 className="line-clamp-2 break-words hyphens-auto text-[14px] font-semibold" data-testid="box-name">{box.name || code?.code}</h3>
                     <p className="mt-1.5 text-[11px] text-muted-foreground">
                       {t('boxes.itemsCount', { count })}
                       {level !== 'none' && (

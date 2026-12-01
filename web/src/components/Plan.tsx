@@ -471,7 +471,7 @@ export function Plan({ id, at, onSelect, embedded = false, startEditing = false 
             {shelf && <CompartmentContent name={row.name} boxes={boxesIn(row)} codes={codes} active={active} all link={!editing}
               onGrab={editing ? (event, box) => grab(event, { box }) : undefined} grabbed={carry?.box?.id} picked={editing ? group : undefined} />}
             {!shelf && placeOf(row) && <span className={`pointer-events-none ${active ? '' : 'text-primary'}`}><PlaceIcon place={placeOf(row)!} size={block.w > 1 && block.h > 1 ? 20 : 14} /></span>}
-            {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words">{row.name}</span>}
+            {!shelf && <span className="pointer-events-none line-clamp-2 max-w-full break-words hyphens-auto" data-testid="plan-name">{row.name}</span>}
             {!shelf && count > 0 && (
               <span data-testid="plan-count" className={`pointer-events-none absolute right-1 top-1 rounded-full px-1.5 text-[9px] leading-4 ${active ? 'bg-black/20' : 'bg-primary text-primary-foreground'}`}>{count}</span>
             )}

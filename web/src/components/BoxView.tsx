@@ -299,8 +299,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
         {boxItems.map((item) => {
           const level = expiryLevel(item.expiry)
           return (
-            <div key={item.id} className={`flex items-center gap-3 p-3.5 ${added.includes(item.id) ? 'bg-primary/[.07]' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
-              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+            <div key={item.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-3.5 md:flex-nowrap ${added.includes(item.id) ? 'bg-primary/[.07]' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
+              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-3 text-left md:basis-0">
                 {item.photo_id && <PhotoThumb sha={item.photo_id} />}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
@@ -308,7 +308,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                       <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
                         className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
                     )}
-                    <span className="truncate text-[13px] font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
+                    <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-[13px] font-semibold" data-testid="item-name">{namePending(item) ? t('items.namePending') : item.name}</span>
                   </span>
                   {extras(item) && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground" data-testid="item-extras">{extras(item)}</span>}
                   {item.expiry && (
@@ -318,7 +318,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                   )}
                 </span>
               </button>
-              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
+              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
               <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
               <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={16} /></button>
               <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={16} /></button>
