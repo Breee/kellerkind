@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,10 +8,10 @@ import { meQuery, requireAdmin } from '@/lib/auth'
 import { copyText } from '@/lib/clipboard'
 import { formatDate, useT } from '@/lib/i18n'
 import { useOnline } from '@/lib/online'
-import { instanceQuery, usersQuery, type User } from '@/lib/queries'
+import { usersQuery, type User } from '@/lib/queries'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardText, CardTitle } from '@/components/ui/card'
+import { Card, CardText } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -29,7 +29,6 @@ function UsersScreen() {
   const online = useOnline()
   const queryClient = useQueryClient()
   const { data: users = [] } = useQuery(usersQuery)
-  const { data: instance } = useQuery(instanceQuery)
   const { data: me } = useQuery(meQuery)
   const [creating, setCreating] = useState(false)
   const [link, setLink] = useState<{ user: string; url: string } | null>(null)
@@ -38,11 +37,6 @@ function UsersScreen() {
   const [error, setError] = useState('')
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: usersQuery.queryKey })
-  const run = (work: () => Promise<unknown>, message?: string) => {
-    setError('')
-    if (message) setNotice(message)
-    return work().then(refresh).catch((cause: unknown) => setError(errorMessage(cause)))
-  }
 
   const setActive = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => api.put(`/users/${id}/active`, { active }),
@@ -88,17 +82,6 @@ function UsersScreen() {
     onSubmit: ({ value }) => create.mutate(value),
   })
 
-  const nameForm = useForm({
-    defaultValues: { household_name: instance?.household_name ?? '' },
-    onSubmit: ({ value }) =>
-      run(() => api.put('/instance', { household_name: value.household_name }), t('users.household.saved')),
-  })
-
-  useEffect(() => {
-    if (instance?.household_name !== undefined) nameForm.setFieldValue('household_name', instance.household_name)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instance?.household_name])
-
   return (
     <section className="px-5 pb-28 pt-6">
       <div className="mb-6 flex items-start justify-between gap-3">
@@ -126,7 +109,7 @@ function UsersScreen() {
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold">{user.display_name || user.username}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{user.username}</p>
+                {user.display_name && user.display_name !== user.username && <p className="mt-1 text-[11px] text-muted-foreground">{user.username}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge variant="primary">{t(user.role === 'admin' ? 'role.admin' : 'role.member')}</Badge>
                   {!user.active && <Badge>{t('users.inactive')}</Badge>}
@@ -180,27 +163,6 @@ function UsersScreen() {
             </div>
           </div>
         ))}
-      </Card>
-
-      <Card className="mb-4 p-4">
-        <CardTitle>{t('users.household.title')}</CardTitle>
-        <form
-          className="mt-3 flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void nameForm.handleSubmit()
-          }}
-        >
-          <nameForm.Field name="household_name">
-            {(field) => (
-              <div className="space-y-1.5">
-                <Label htmlFor={field.name}>{t('users.household.name')}</Label>
-                <Input id={field.name} value={field.state.value} maxLength={80} onChange={(e) => field.handleChange(e.target.value)} />
-              </div>
-            )}
-          </nameForm.Field>
-          <Button type="submit" disabled={!online} className="w-full">{t('users.household.save')}</Button>
-        </form>
       </Card>
 
       {creating && (

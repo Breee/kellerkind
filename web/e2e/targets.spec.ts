@@ -95,7 +95,7 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
 
   for (const [name, path, ready] of [
     ['boxes', '/boxes', 'box-grid'], ['scan', '/scan', 'scan-start'], ['search', '/search', ''], ['expiry', '/expiry', ''],
-    ['print', '/print', ''], ['more', '/more', ''], ['sections', '/more/sections', ''], ['users', '/more/users', ''], ['account', '/more/account', ''],
+    ['print', '/print', ''], ['more', '/more', ''], ['sections', '/more/sections', ''], ['users', '/more/users', ''], ['account', '/more/account', ''], ['household', '/more/household', ''],
   ] as const) {
     await page.goto(path)
     if (ready) await expect(page.getByTestId(ready)).toBeVisible()

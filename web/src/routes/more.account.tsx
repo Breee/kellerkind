@@ -88,8 +88,8 @@ function AccountScreen() {
 
       <Card className="mb-4 p-4">
         <p className="eyebrow mb-3">{t('account.signedIn')}</p>
-        <p className="text-[14px] font-semibold">{me?.display_name || me?.username || '—'}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">{me?.username}</p>
+        <p className="text-[14px] font-semibold" data-testid="account-name">{me?.display_name || me?.username || '—'}</p>
+        {me?.display_name && me.display_name !== me.username && <p className="mt-1 text-[11px] text-muted-foreground" data-testid="account-username">{me.username}</p>}
         <div className="mt-3 flex items-center gap-2">
           <Badge variant="primary">{t(me?.role === 'admin' ? 'role.admin' : 'role.member')}</Badge>
           {me?.has_totp && <Badge>{t('account.totp.title')}</Badge>}

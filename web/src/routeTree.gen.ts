@@ -22,6 +22,7 @@ import { Route as BoxesIndexRouteImport } from './routes/boxes.index'
 import { Route as BoxesIdRouteImport } from './routes/boxes.$id'
 import { Route as MoreIndexRouteImport } from './routes/more.index'
 import { Route as MoreAccountRouteImport } from './routes/more.account'
+import { Route as MoreHouseholdRouteImport } from './routes/more.household'
 import { Route as MoreSectionsRouteImport } from './routes/more.sections'
 import { Route as MoreUsersRouteImport } from './routes/more.users'
 import { Route as PlanIndexRouteImport } from './routes/plan.index'
@@ -95,6 +96,11 @@ const MoreAccountRoute = MoreAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => MoreRoute,
 } as any)
+const MoreHouseholdRoute = MoreHouseholdRouteImport.update({
+  id: '/household',
+  path: '/household',
+  getParentRoute: () => MoreRoute,
+} as any)
 const MoreSectionsRoute = MoreSectionsRouteImport.update({
   id: '/sections',
   path: '/sections',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/b/$code': typeof BCodeRoute
   '/boxes/$id': typeof BoxesIdRouteWithChildren
   '/more/account': typeof MoreAccountRoute
+  '/more/household': typeof MoreHouseholdRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
   '/plan/$id': typeof PlanIdRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/b/$code': typeof BCodeRoute
   '/more/account': typeof MoreAccountRoute
+  '/more/household': typeof MoreHouseholdRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
   '/plan/$id': typeof PlanIdRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/b/$code': typeof BCodeRoute
   '/boxes/$id': typeof BoxesIdRouteWithChildren
   '/more/account': typeof MoreAccountRoute
+  '/more/household': typeof MoreHouseholdRoute
   '/more/sections': typeof MoreSectionsRoute
   '/more/users': typeof MoreUsersRoute
   '/plan/$id': typeof PlanIdRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/b/$code'
     | '/boxes/$id'
     | '/more/account'
+    | '/more/household'
     | '/more/sections'
     | '/more/users'
     | '/plan/$id'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/b/$code'
     | '/more/account'
+    | '/more/household'
     | '/more/sections'
     | '/more/users'
     | '/plan/$id'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/b/$code'
     | '/boxes/$id'
     | '/more/account'
+    | '/more/household'
     | '/more/sections'
     | '/more/users'
     | '/plan/$id'
@@ -369,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoreAccountRouteImport
       parentRoute: typeof MoreRoute
     }
+    '/more/household': {
+      id: '/more/household'
+      path: '/household'
+      fullPath: '/more/household'
+      preLoaderRoute: typeof MoreHouseholdRouteImport
+      parentRoute: typeof MoreRoute
+    }
     '/more/sections': {
       id: '/more/sections'
       path: '/sections'
@@ -448,6 +467,7 @@ const BoxesRouteWithChildren = BoxesRoute._addFileChildren(BoxesRouteChildren)
 
 interface MoreRouteChildren {
   MoreAccountRoute: typeof MoreAccountRoute
+  MoreHouseholdRoute: typeof MoreHouseholdRoute
   MoreSectionsRoute: typeof MoreSectionsRoute
   MoreUsersRoute: typeof MoreUsersRoute
   MoreIndexRoute: typeof MoreIndexRoute
@@ -455,6 +475,7 @@ interface MoreRouteChildren {
 
 const MoreRouteChildren: MoreRouteChildren = {
   MoreAccountRoute: MoreAccountRoute,
+  MoreHouseholdRoute: MoreHouseholdRoute,
   MoreSectionsRoute: MoreSectionsRoute,
   MoreUsersRoute: MoreUsersRoute,
   MoreIndexRoute: MoreIndexRoute,

@@ -63,9 +63,10 @@ Bottom bar, four items:
 | `/search` | |
 | `/expiry` | soon / expired |
 | `/print` | blank sheets + selected boxes |
-| `/more` | sections, places, users (admin), account, household |
+| `/more` | sections, places, users (admin), account, household (admin) |
 | `/more/account` | |
 | `/more/users` | admin |
+| `/more/household` | admin: household name |
 | `/more/sections` | |
 | `/plan` | places: buildings and their rooms |
 | `/plan/$id` | plan of a room or shelf |
