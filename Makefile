@@ -1,4 +1,4 @@
-.PHONY: build test docker-build up https down logs setup-link smoke
+.PHONY: build test docker-build up https down logs setup-link smoke docs docs-serve
 
 # Host 8080 belongs to Wedwise. `make https` owns 80/443 and routes by host
 # name; other local apps get a route file in local/traefik/ (see README).
@@ -95,3 +95,9 @@ smoke: $(ENV_FILE)
 	cd web && SMOKE_BASE_URL=http://localhost:$(SMOKE_PORT) \
 		SMOKE_SETUP_URL="$$($(SMOKE) exec -T kellerkind /app/kellerkind user setup-link --username smoke | grep -o 'http[^ ]*/setup/[^ ]*')" \
 		npx playwright test -c e2e/compose.config.ts; status=$$?; cd .. && $(SMOKE) down -v; exit $$status
+
+docs:
+	hugo --source docs --minify --panicOnWarning
+
+docs-serve:
+	hugo server --source docs --port 1399

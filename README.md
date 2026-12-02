@@ -7,6 +7,7 @@ Offline-first storage and pantry tracker. Put a QR code on a box, scan it, see w
 
 One household, several people. Works in a cellar with no internet and syncs later.
 
+- Documentation: [breee.github.io/kellerkind](https://breee.github.io/kellerkind/)
 - Spec: [`docs/spec/`](docs/spec/)
 - Decisions: [`docs/adr/`](docs/adr/)
 - Project: [github.com/users/Breee/projects/4](https://github.com/users/Breee/projects/4)
