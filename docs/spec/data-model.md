@@ -115,9 +115,10 @@ Alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. QR content: `{BASE_URL}/b/{code}`.
 | `notes` | 0–2000 |
 | `photo_id` | null or photos.id |
 | `sort` | integer in the box |
-| `size`, `person`, `season`, `kind`, `tag` | text 0–40, default empty; which ones a form shows depends on the item type |
+| `size`, `person`, `season`, `kind`, `tag` | text 0–40, default empty; which ones a form shows depends on the item's `item_type` |
 | `frozen_on` | date or null |
 | `opened` | boolean, default false |
+| `item_type` | `pantry` \| `freezer` \| `clothes` \| `things` \| `supplies` \| empty; empty follows the box's type ([ADR 0021](../adr/0021-item-type-per-item.md)) |
 
 Moving an item is changing `box_id`. Quantity 0 is allowed (empty pack kept for the barcode).
 

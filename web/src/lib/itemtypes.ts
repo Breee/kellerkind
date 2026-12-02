@@ -15,6 +15,11 @@ export function boxItemType(box: Pick<BoxRow, 'section_id' | 'item_type'>, secti
   return isItemType(box.item_type) ? box.item_type : null
 }
 
+// An item carries its own type; older items fall back to the box's type.
+export function itemItemType(item: Pick<ItemRow, 'item_type'>, boxType: ItemType | null): ItemType | null {
+  return isItemType(item.item_type) ? item.item_type : boxType
+}
+
 export const usesBarcode = (type: ItemType) => type === 'pantry' || type === 'freezer' || type === 'supplies'
 export const photoFirst = (type: ItemType) => type === 'clothes' || type === 'things'
 

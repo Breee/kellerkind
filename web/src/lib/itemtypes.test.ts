@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, boxItemType, knownProduct, suggestBestBy } from './itemtypes'
+import { addMonths, boxItemType, itemItemType, knownProduct, suggestBestBy } from './itemtypes'
 import type { ItemRow, SectionRow } from '@/replica/types'
 
 const item = (id: string, name: string, barcode: string | null, updated_at: string, deleted_at: string | null = null) =>
@@ -12,6 +12,12 @@ describe('item types', () => {
     expect(boxItemType({ section_id: 's2', item_type: '' }, sections)).toBe('things')
     expect(boxItemType({ section_id: null, item_type: 'clothes' }, sections)).toBe('clothes')
     expect(boxItemType({ section_id: null, item_type: '' }, sections)).toBeNull()
+  })
+
+  it('an item keeps its own type, older items follow the box', () => {
+    expect(itemItemType({ item_type: 'clothes' }, 'pantry')).toBe('clothes')
+    expect(itemItemType({ item_type: '' }, 'pantry')).toBe('pantry')
+    expect(itemItemType({ item_type: 'bogus' }, null)).toBeNull()
   })
 
   it('adds months and stays inside the month', () => {

@@ -73,6 +73,7 @@ export interface ItemRow extends CommonRow {
   kind: string
   opened: boolean
   tag: string
+  item_type: string
 }
 
 export interface PhotoRow extends CommonRow {

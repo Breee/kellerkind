@@ -578,11 +578,15 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 				return nil, invalid("Size, person, season, kind and tag must be at most 40 characters.")
 			}
 		}
+		itemType := str("item_type")
+		if itemType != "" && !validItemTypes[itemType] {
+			return nil, invalid("Unknown item type.")
+		}
 		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit,
 			"expiry": expiry, "barcode": nullable(barcode), "product_name": nullable(product),
 			"notes": notes, "photo_id": nullable(photo), "sort": intVal("sort"),
 			"size": size, "person": person, "season": season, "frozen_on": frozen,
-			"kind": kind, "opened": boolVal("opened"), "tag": tag}
+			"kind": kind, "opened": boolVal("opened"), "tag": tag, "item_type": itemType}
 
 	case EntityPhoto:
 		sha := strings.ToLower(strings.TrimSpace(str("sha256")))

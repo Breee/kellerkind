@@ -15,7 +15,7 @@ One add form for everything asked a jacket for a barcode and a tin for nothing u
 
 ## Options not taken
 
-- Type per item: one more question for every item; a box almost always holds one kind of thing.
+- Type per item: one more question for every item; a box almost always holds one kind of thing. Superseded by [0021](0021-item-type-per-item.md): each item has its own type, the box's type is the default.
 - User-defined types and custom fields: flexible, but needs a form builder and makes guided flows impossible.
 - A synced barcode table: exact, but a new entity for something the item rows already hold.
 

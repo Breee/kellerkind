@@ -30,7 +30,7 @@ import { BoxForm } from '@/components/BoxForm'
 import { Sheet } from '@/components/Sheet'
 import { Confirm } from '@/components/Confirm'
 import { AddItems } from '@/components/AddItems'
-import { FREEZER_KINDS, SEASONS, boxItemType } from '@/lib/itemtypes'
+import { FREEZER_KINDS, ITEM_TYPES, SEASONS, boxItemType, itemItemType, type ItemType } from '@/lib/itemtypes'
 import { Empty } from '@/components/Empty'
 
 function PhotoHero({ photoId }: { photoId: string }) {
@@ -128,6 +128,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   useEffect(() => { recordRecentBox(id) }, [id])
   const [editing, setEditing] = useState(false)
   const [itemId, setItemId] = useState<string | null>(null)
+  const [editType, setEditType] = useState<ItemType | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState('1')
@@ -172,10 +173,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const labelCode = boxCode(codes, id)
   const currentCode = code ?? labelCode
 
-  const type = boxItemType(box, sections)
+  const boxType = boxItemType(box, sections)
+  const type = formOpen ? editType : boxType
 
   function startItem(item: ItemRow) {
     setFormOpen(true)
+    setEditType(itemItemType(item, boxType))
     setItemId(item.id ?? null)
     setName(item.name ?? '')
     setQuantity(String(item.quantity ?? 1))
@@ -228,7 +231,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       box_id: id, name: name.trim(), quantity: Number(quantity) || 0, unit,
       expiry: expiry || null, barcode: barcode.trim() || null, product_name: null, notes,
       photo_id: itemPhoto?.id ?? (itemPhotoRemoved ? null : itemPhotoSha),
-      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, frozen_on: frozenOn || null, opened,
+      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, frozen_on: frozenOn || null, opened, item_type: editType ?? '',
       sort: itemId ? (items.find((item) => item.id === itemId)?.sort ?? boxItems.length) : boxItems.length,
     }
     const problem = validateItem(payload, items, itemId ?? '')
@@ -411,7 +414,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       )}
 
       {adding && (
-        <AddItems box={box} type={type} onClose={(ids) => { setAdded(ids); setAdding(false) }} />
+        <AddItems box={box} type={boxType} onClose={(ids) => { setAdded(ids); setAdding(false) }} />
       )}
 
       {deleteItem && (
@@ -428,6 +431,14 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       {formOpen && (
         <Sheet title={t('items.edit')} onClose={() => setFormOpen(false)} testId="item-sheet">
           <form onSubmit={(event) => void saveItem(event)}>
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('sections.itemType')}>
+              {ITEM_TYPES.map((value) => (
+                <button key={value} type="button" data-testid={`item-type-${value}`} aria-pressed={editType === value} onClick={() => setEditType(value)}
+                  className={`min-h-11 rounded-full border px-3 text-[12px] font-semibold ${editType === value ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`}>
+                  {t(`itemType.${value}` as MessageKey)}
+                </button>
+              ))}
+            </div>
             <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
             <div className="mt-4 flex gap-2">
               <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>

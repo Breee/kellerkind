@@ -210,6 +210,7 @@ func TestValidationRejections(t *testing.T) {
 		{"bad barcode", EntityItem, map[string]any{"box_id": box, "name": "Milk", "barcode": "123"}},
 		{"long unit", EntityItem, map[string]any{"box_id": box, "name": "Milk", "unit": strings.Repeat("x", 17)}},
 		{"bad photo hash", EntityPhoto, map[string]any{"sha256": "xyz"}},
+		{"unknown item type", EntityItem, map[string]any{"box_id": box, "name": "Milk", "item_type": "cheese"}},
 		{"negative quantity", EntityItem, map[string]any{"box_id": box, "name": "Milk", "quantity": -1}},
 	}
 	for _, tc := range cases {
@@ -862,7 +863,7 @@ func TestItemTypeFieldsRoundTrip(t *testing.T) {
 	th.apply(t, mutation(EntityBox, box, "upsert", stamp(0), map[string]any{"name": "Fach 1", "item_type": "supplies"}))
 	th.apply(t, mutation(EntityItem, item, "upsert", stamp(0), map[string]any{
 		"box_id": box, "name": "Hackfleisch", "frozen_on": "2026-11-30", "kind": "meat",
-		"size": "M", "person": "Anna", "season": "winter", "opened": true, "tag": "Weihnachten"}))
+		"size": "M", "person": "Anna", "season": "winter", "opened": true, "tag": "Weihnachten", "item_type": "freezer"}))
 	var sectionType, boxType, frozen, kind, size, person, season, tag string
 	var opened bool
 	if err := th.db.QueryRow("SELECT item_type FROM sections WHERE id = ?", section).Scan(&sectionType); err != nil || sectionType != "freezer" {
@@ -877,7 +878,7 @@ func TestItemTypeFieldsRoundTrip(t *testing.T) {
 		t.Fatalf("item %q %q %q %q %q %v %q %v", frozen, kind, size, person, season, opened, tag, err)
 	}
 	row, err := fullRow(context.Background(), th.db, EntityItem, item)
-	if err != nil || row["opened"] != true {
+	if err != nil || row["opened"] != true || row["item_type"] != "freezer" {
 		t.Fatalf("pulled opened %v %v", row["opened"], err)
 	}
 }

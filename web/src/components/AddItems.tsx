@@ -56,12 +56,14 @@ const filled = (draft: Draft) => Boolean(draft.name.trim() || draft.barcode.trim
 const chip = (active: boolean) =>
   `min-h-11 rounded-full border px-3 text-[12px] font-semibold ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`
 
-export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType | null; onClose: (added: string[]) => void }) {
+export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: ItemType | null; onClose: (added: string[]) => void }) {
   const t = useT()
   const locale = useLocale()
   const allItems = useReplicaList<ItemRow>('item', false)
   const items = allItems.filter((item) => !item.deleted_at)
   const boxItems = items.filter((item) => item.box_id === box.id)
+  // F20-02: the box's type is only the default; each item picks its own.
+  const [type, setType] = useState<ItemType | null>(boxType)
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(type))
   const [saved, setSaved] = useState<Saved[]>([])
   const touched = useRef<string[]>([])
@@ -85,7 +87,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
   live.current = { draft, boxItems, allItems, items }
   const busy = useRef(Promise.resolve(true))
 
-  useEffect(() => { setDraft(emptyDraft(type)) }, [type])
+  useEffect(() => { setType(boxType); setDraft(emptyDraft(boxType)) }, [boxType])
 
   const patch = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
 
@@ -133,6 +135,7 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
       notes: current.notes, photo_id: current.photo?.id ?? null, sort: rows.length,
       size: current.size.trim(), person: current.person.trim(), season: current.season, kind: current.kind,
       frozen_on: type === 'freezer' ? current.frozen_on || null : null, opened: current.opened, tag: current.tag.trim(),
+      item_type: type ?? '',
     }
     const problem = validateItem(payload, liveItems, '')
     if (problem) { setError(t(problem)); return false }
@@ -239,6 +242,24 @@ export function AddItems({ box, type, onClose }: { box: BoxRow; type: ItemType |
           })}
         </div>
       )}
+
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('sections.itemType')}>
+        {ITEM_TYPES.map((value) => (
+          <button key={value} type="button" data-testid={`item-type-${value}`} aria-pressed={type === value} className={chip(type === value)}
+            onClick={() => {
+              if (value === type) return
+              // Keep what is typed; only the fields of the old type start over.
+              setDraft((current) => ({
+                ...emptyDraft(value), name: current.name, quantity: current.quantity, unit: current.unit, notes: current.notes,
+                photo: current.photo, barcode: usesBarcode(value) ? current.barcode : '', expiry: usesBarcode(value) ? current.expiry : '',
+              }))
+              setType(value)
+              setError('')
+            }}>
+            {t(`itemType.${value}` as MessageKey)}
+          </button>
+        ))}
+      </div>
 
       {usesBarcode(type) && (
         <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="group" aria-label={t('items.addMode')}>

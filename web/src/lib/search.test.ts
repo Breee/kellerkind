@@ -11,7 +11,7 @@ const box = (id: string, name: string, location_id: string | null = null): BoxRo
 const item = (id: string, name: string, box_id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   ...base, id, name, box_id, quantity: 1, unit: 'pcs', expiry: null, barcode: null,
   product_name: null, notes: '', photo_id: null, sort: 0,
-  size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', ...extra,
+  size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '', ...extra,
 })
 const code = (id: string, value: string, box_id: string): CodeRow => ({
   ...base, id, code: value, box_id, batch_id: null, retired_at: null, created_at: '',
