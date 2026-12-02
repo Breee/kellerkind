@@ -14,7 +14,7 @@ HTTPS_HOST ?= kellerkind.local
 LAN_IP ?= $(shell hostname -I | cut -d' ' -f1)
 HTTPS_URL := https://$(HTTPS_HOST)$(if $(filter 443,$(HTTPS_PORT)),,:$(HTTPS_PORT))
 CERTS := local/certs
-ROUTES := local/traefik
+ROUTES := ../ai/docker/traefik/dynamic
 ENV_FILE := local/.env
 
 build:
@@ -67,7 +67,7 @@ https: $(CERTS)/server.crt
 	$(MAKE) up BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true
 	BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true \
 	APP_PORT=$(APP_PORT) HTTP_PORT=$(HTTP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
-	docker compose --profile https up -d
+	docker compose up -d
 	@if [ -f $(CERTS)/mdns.pid ]; then kill `cat $(CERTS)/mdns.pid` 2>/dev/null || true; fi
 	@setsid nohup avahi-publish -a -R $(HTTPS_HOST) $(LAN_IP) >/dev/null 2>&1 & echo $$! > $(CERTS)/mdns.pid
 	@echo "Kellerkind: $(HTTPS_URL) ($(LAN_IP)) — install $(CERTS)/ca.crt on each phone first"
