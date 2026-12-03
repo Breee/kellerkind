@@ -24,8 +24,8 @@ Captured from the running app with demo data (`cd web && npm run screenshots`).
 |---|---|---|
 | ![Scan](docs/screenshots/phone-scan.png) | ![Expiry](docs/screenshots/phone-expiry.png) | ![Search](docs/screenshots/phone-search.png) |
 
-| Print |
-|---|
+| Print | Plan |
+|---|---|
 | ![Print labels](docs/screenshots/phone-print.png) | ![Plan](docs/screenshots/phone-plan.png) |
 
 Desktop:
