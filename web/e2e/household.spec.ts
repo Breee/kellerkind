@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test'
 
-// F03-06: the household name has its own screen, listed in "Mehr".
+// F03-06: the household name is set in Einstellungen (admin).
 test('the household is found in "Mehr" and its name is set there', async ({ page }) => {
   const before = (await page.request.get('/api/instance').then((r) => r.json())).household_name as string
   await page.goto('/more')
-  await page.getByRole('link', { name: 'Haushalt' }).click()
-  await expect(page).toHaveURL(/\/more\/household$/)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Haushalt')
+  await page.getByRole('link', { name: 'Einstellungen' }).click()
+  await expect(page).toHaveURL(/\/more\/settings$/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Einstellungen')
   const field = page.getByLabel('Name des Haushalts')
   await expect(field).toHaveValue(before)
   try {
     await field.fill('Haus am See')
-    await page.getByTestId('household-save').click()
-    await expect(page.getByTestId('household-saved')).toBeVisible()
+    await page.getByTestId('settings-save').click()
+    await expect(page.getByTestId('settings-saved')).toBeVisible()
     await expect(page.getByTestId('topbar-household')).toHaveText('Haus am See')
     await page.goto('/more/users')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

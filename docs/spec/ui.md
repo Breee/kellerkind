@@ -68,7 +68,7 @@ Admin-only screens (Benutzer, Einstellungen) are listed in "Mehr" and in the des
 | `/more` | places, account, users (admin), settings (admin) |
 | `/more/account` | |
 | `/more/users` | admin |
-| `/more/settings` | admin: instance settings (household name, default language) and Kategorien (sections) |
+| `/more/settings` | Kategorien (all users); household name and default language (admin) |
 | `/plan` | places: buildings and their rooms |
 | `/plan/$id` | plan of a room or shelf |
 

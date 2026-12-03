@@ -48,7 +48,7 @@ async function createBox(page: Page, name: string): Promise<string> {
   await page.goto('/boxes')
   await page.getByRole('button', { name: 'Neue Box' }).click()
   await page.getByLabel('Name (optional)').fill(name)
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByRole('button', { name: 'Speichern' }).last().click()
   return boxIdFromUrl(page)
 }
 
@@ -63,8 +63,8 @@ test('offline creates queue, then sync to a second context', async ({ page, cont
 
   await page.goto('/more/settings')
   await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
-  await page.getByLabel('Name').fill('Tools')
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Tools')
+  await page.getByRole('button', { name: 'Speichern' }).last().click()
   await expect(page.locator('[data-testid="section-row"]').filter({ hasText: 'Tools' })).toBeVisible()
 
   await page.goto('/plan')
@@ -227,7 +227,7 @@ test('409 app_version shows a sticky banner and stops retrying', async ({ page }
   expect(syncCalls).toBe(seen)
 })
 
-test('401 keeps the queue and shows the sign-in banner', async ({ page, context }) => {
+test('an expired session opens the login screen and keeps the queue', async ({ page, context }) => {
   const box = await createBox(page, 'AuthBox')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
@@ -237,7 +237,7 @@ test('401 keeps the queue and shows the sign-in banner', async ({ page, context 
   await context.clearCookies()
   await context.setOffline(false)
   await page.reload()
-  await expect(page.locator('[data-testid="sync-auth"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page).toHaveURL(/\/login$/, { timeout: 30_000 })
   expect(await count(page, 'mutations')).toBeGreaterThan(0)
 })
 
@@ -267,13 +267,13 @@ test('sections are created, renamed, reordered and archived offline, then synced
   await context.setOffline(true)
 
   await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
-  await page.getByLabel('Name').fill('Offline Kategorie')
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Offline Kategorie')
+  await page.getByRole('button', { name: 'Speichern' }).last().click()
   const row = page.getByTestId('section-row').filter({ hasText: 'Offline Kategorie' })
   await expect(row).toBeVisible()
   await row.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
-  await page.getByLabel('Name').fill('Umbenannt offline')
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Umbenannt offline')
+  await page.getByRole('button', { name: 'Speichern' }).last().click()
   const renamed = page.getByTestId('section-row').filter({ hasText: 'Umbenannt offline' })
   await expect(renamed).toBeVisible()
   const index = async (p: Page) => (await p.getByTestId('section-row').allTextContents()).findIndex((text) => text.includes('Umbenannt offline'))
@@ -312,7 +312,7 @@ test('a box created offline appears on a second device after sync', async ({ pag
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Neue Box' }).click()
   await page.getByLabel('Name (optional)').fill('Offline Kiste')
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByRole('button', { name: 'Speichern' }).last().click()
   const box = await boxIdFromUrl(page)
   await expect(page.getByRole('heading', { name: /Offline Kiste/ })).toBeVisible()
   expect(await count(page, 'mutations')).toBeGreaterThan(0)

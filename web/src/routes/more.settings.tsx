@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '@/lib/api'
-import { requireAdmin } from '@/lib/auth'
+import { isAdmin, meQuery } from '@/lib/auth'
 import { useT } from '@/lib/i18n'
 import { useOnline } from '@/lib/online'
 import { instanceQuery } from '@/lib/queries'
@@ -13,7 +13,6 @@ import { Label } from '@/components/ui/label'
 import { SectionsEditor } from '@/components/settings/SectionsEditor'
 
 export const Route = createFileRoute('/more/settings')({
-  beforeLoad: ({ context }) => requireAdmin(context.queryClient),
   component: SettingsScreen,
 })
 
@@ -22,11 +21,13 @@ function SettingsScreen() {
   const online = useOnline()
   const queryClient = useQueryClient()
   const { data: instance } = useQuery(instanceQuery)
+  const { data: me } = useQuery(meQuery)
   const [name, setName] = useState('')
   const [locale, setLocale] = useState('de')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const admin = isAdmin(me)
 
   useEffect(() => {
     if (instance?.household_name !== undefined) setName(instance.household_name)
@@ -60,27 +61,29 @@ function SettingsScreen() {
       {notice && <p role="status" data-testid="settings-saved" className="card mb-4 p-4 text-[12px]">{notice}</p>}
       {error && <p role="alert" className="card mb-4 border-destructive/30 p-4 text-[12px] text-destructive">{error}</p>}
 
-      <Card className="mb-4 p-4">
-        <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
-          <div className="space-y-1.5">
-            <Label htmlFor="household_name">{t('users.household.name')}</Label>
-            <Input id="household_name" value={name} maxLength={80} onChange={(event) => { setName(event.target.value); setNotice('') }} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="default_locale">{t('settings.locale')}</Label>
-            <select
-              id="default_locale"
-              value={locale}
-              onChange={(event) => { setLocale(event.target.value); setNotice('') }}
-              className="h-11 w-full rounded-xl border border-white/[.08] bg-white/[.04] px-3 text-[13px]"
-            >
-              <option value="de">Deutsch</option>
-              <option value="en">English</option>
-            </select>
-          </div>
-          <Button type="submit" disabled={!online || saving} className="w-full" data-testid="settings-save">{t('users.household.save')}</Button>
-        </form>
-      </Card>
+      {admin && (
+        <Card className="mb-4 p-4">
+          <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
+            <div className="space-y-1.5">
+              <Label htmlFor="household_name">{t('users.household.name')}</Label>
+              <Input id="household_name" value={name} maxLength={80} onChange={(event) => { setName(event.target.value); setNotice('') }} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="default_locale">{t('settings.locale')}</Label>
+              <select
+                id="default_locale"
+                value={locale}
+                onChange={(event) => { setLocale(event.target.value); setNotice('') }}
+                className="h-11 w-full rounded-xl border border-white/[.08] bg-white/[.04] px-3 text-[13px]"
+              >
+                <option value="de">Deutsch</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <Button type="submit" disabled={!online || saving} className="w-full" data-testid="settings-save">{t('users.household.save')}</Button>
+          </form>
+        </Card>
+      )}
 
       <h2 className="mb-2 mt-8 text-lg font-semibold">{t('sections.title')}</h2>
       <Card className="p-4">

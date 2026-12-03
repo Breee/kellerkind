@@ -24,7 +24,7 @@ const allLinks: MoreLink[] = [
   { to: '/more/account', label: 'route.account.title', icon: UserRound },
   { to: '/plan', label: 'route.locations.title', icon: MapPin },
   { to: '/more/users', label: 'route.users.title', icon: Users, admin: true },
-  { to: '/more/settings', label: 'route.settings.title', icon: Settings, admin: true },
+  { to: '/more/settings', label: 'route.settings.title', icon: Settings },
 ]
 
 export const Route = createFileRoute('/more/')({

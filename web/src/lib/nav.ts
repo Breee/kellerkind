@@ -27,5 +27,5 @@ export const railItems: RailItem[] = [
   { label: 'route.print.title', to: '/print' },
   { label: 'route.account.title', to: '/more/account' },
   { label: 'route.users.title', to: '/more/users', admin: true },
-  { label: 'route.settings.title', to: '/more/settings', admin: true },
+  { label: 'route.settings.title', to: '/more/settings' },
 ]

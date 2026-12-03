@@ -79,20 +79,17 @@ test('e. admin-only entries are hidden from a member and shown to an admin', asy
   await page.goto('/more')
   await expect(page.getByRole('link', { name: 'Konto & Sicherheit' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Benutzer' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Haushalt' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Einstellungen' })).toBeVisible()
 
   await page.setViewportSize({ width: 1024, height: 800 })
   const rail = page.locator('[data-testid="left-rail"]')
   await expect(rail.getByRole('link', { name: 'Benutzer' })).toHaveCount(0)
-  await expect(rail.getByRole('link', { name: 'Haushalt' })).toHaveCount(0)
-  await expect(rail.getByRole('link', { name: 'Kategorien' })).toBeVisible()
+  await expect(rail.getByRole('link', { name: 'Einstellungen' })).toBeVisible()
 
   me.role = 'admin'
   await page.reload()
   await expect(page.locator('main').getByRole('link', { name: 'Benutzer' })).toBeVisible()
-  await expect(page.locator('main').getByRole('link', { name: 'Haushalt' })).toBeVisible()
   await expect(page.locator('[data-testid="left-rail"]').getByRole('link', { name: 'Benutzer' })).toBeVisible()
-  await expect(page.locator('[data-testid="left-rail"]').getByRole('link', { name: 'Haushalt' })).toBeVisible()
 })
 
 test('e. unknown path shows 404 with a link to Scan', async ({ page }) => {
