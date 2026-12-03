@@ -53,21 +53,23 @@ $(CERTS)/server.crt: $(CERTS)/ca.crt
 		-CAcreateserial -extfile $(CERTS)/server.ext -out $(CERTS)/server.crt
 	chmod 644 $(CERTS)/server.key
 
+COMPOSE_FILES ?=
+
 up: $(ENV_FILE)
 	BASE_URL=$(BASE_URL) TRUST_PROXY_HEADERS=$(TRUST_PROXY_HEADERS) \
 	DEFAULT_LOCALE=$(DEFAULT_LOCALE) BOOTSTRAP_ADMIN=$(BOOTSTRAP_ADMIN) \
 	APP_PORT=$(APP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
-	docker compose up -d --build
+	docker compose $(COMPOSE_FILES) up -d --build
 	@for i in $$(seq 1 30); do curl -sf "http://localhost:$(APP_PORT)/api/health" >/dev/null 2>&1 && break; sleep 1; done
 	@echo "Kellerkind: $(BASE_URL) — setup link: make setup-link"
 
 https: $(CERTS)/server.crt
 	@mkdir -p $(ROUTES)
 	sed 's/kellerkind\.local/$(HTTPS_HOST)/' examples/local-https/traefik.yaml > $(ROUTES)/kellerkind.yaml
-	$(MAKE) up BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true
+	$(MAKE) up BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true COMPOSE_FILES="-f docker-compose.yml -f docker-compose.https.yml"
 	BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true \
 	APP_PORT=$(APP_PORT) HTTP_PORT=$(HTTP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
-	docker compose up -d
+	docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
 	@if [ -f $(CERTS)/mdns.pid ]; then kill `cat $(CERTS)/mdns.pid` 2>/dev/null || true; fi
 	@setsid nohup avahi-publish -a -R $(HTTPS_HOST) $(LAN_IP) >/dev/null 2>&1 & echo $$! > $(CERTS)/mdns.pid
 	@echo "Kellerkind: $(HTTPS_URL) ($(LAN_IP)) — install $(CERTS)/ca.crt on each phone first"

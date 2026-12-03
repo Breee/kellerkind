@@ -1,0 +1,10 @@
+# Joins the shared Traefik proxy network. Used by `make https` only (-f docker-compose.https.yml).
+services:
+  kellerkind:
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true

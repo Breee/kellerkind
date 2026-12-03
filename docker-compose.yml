@@ -22,13 +22,6 @@ services:
       BOOTSTRAP_ADMIN: "${BOOTSTRAP_ADMIN:-admin}"
     volumes:
       - kellerkind-data:/data
-    networks:
-      - default
-      - proxy
 
 volumes:
   kellerkind-data:
-
-networks:
-  proxy:
-    external: true
