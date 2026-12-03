@@ -237,4 +237,14 @@ func TestStoreKeepsLastAdmin(t *testing.T) {
 	if err := store.SetActive(ctx, other.ID, false); !errors.Is(err, ErrLastAdmin) {
 		t.Fatalf("deactivate last active: %v", err)
 	}
+	if err := store.SetRole(ctx, admin.ID, auth.RoleMember); err != nil {
+		t.Fatalf("demote with second admin: %v", err)
+	}
+	third, _ := store.Create(ctx, CreateParams{Username: "admin3", Role: auth.RoleAdmin})
+	if err := store.Delete(ctx, third.ID); err != nil {
+		t.Fatalf("delete with second admin: %v", err)
+	}
+	if err := store.SetRole(ctx, other.ID, auth.RoleMember); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("demote last admin: %v", err)
+	}
 }
