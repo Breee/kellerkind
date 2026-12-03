@@ -1,11 +1,14 @@
 package middleware
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	_ "modernc.org/sqlite"
 )
 
 func TestClientIP(t *testing.T) {
@@ -40,7 +43,7 @@ func TestLimiterAndRateLimit(t *testing.T) {
 }
 
 func TestSecurityHeadersAndCSP(t *testing.T) {
-	handler := SecurityHeaders("http://example.test")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := SecurityHeaders("http://example.test", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	rec := httptest.NewRecorder()
@@ -53,5 +56,29 @@ func TestSecurityHeadersAndCSP(t *testing.T) {
 	}
 	if rec.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatal("missing frame options")
+	}
+}
+
+func TestHSTSTrustsForwardedProtoOnlyBehindProxy(t *testing.T) {
+	for _, trust := range []bool{false, true} {
+		handler := SecurityHeaders("https://example.test", trust)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Strict-Transport-Security") != ""; got != trust {
+			t.Fatalf("trust=%v: HSTS=%v", trust, got)
+		}
+	}
+}
+
+func TestStoredLimiterFailsClosed(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if ok, _ := NewStoredLimiter(db, "login", 10, time.Minute).Allow("ip"); ok {
+		t.Fatal("broken store allowed the request")
 	}
 }

@@ -213,3 +213,28 @@ func TestAdminCounts(t *testing.T) {
 		t.Fatalf("active admins: %d", active)
 	}
 }
+
+func TestStoreKeepsLastAdmin(t *testing.T) {
+	store := testStore(t)
+	ctx := context.Background()
+	admin, _ := store.Create(ctx, CreateParams{Username: "admin1", Role: auth.RoleAdmin})
+	if err := store.SetActive(ctx, admin.ID, false); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("deactivate: %v", err)
+	}
+	if err := store.SetRole(ctx, admin.ID, auth.RoleMember); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("demote: %v", err)
+	}
+	if err := store.Delete(ctx, admin.ID); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("delete: %v", err)
+	}
+	if err := store.Delete(ctx, "missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+	other, _ := store.Create(ctx, CreateParams{Username: "admin2", Role: auth.RoleAdmin})
+	if err := store.SetActive(ctx, admin.ID, false); err != nil {
+		t.Fatalf("deactivate with second admin: %v", err)
+	}
+	if err := store.SetActive(ctx, other.ID, false); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("deactivate last active: %v", err)
+	}
+}

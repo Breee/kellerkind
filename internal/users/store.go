@@ -19,6 +19,8 @@ var (
 	ErrNotFound = errors.New("user not found")
 	// ErrUsernameTaken is returned when a username is already in use.
 	ErrUsernameTaken = errors.New("username already taken")
+	// ErrLastAdmin is returned when a write would leave no administrator.
+	ErrLastAdmin = errors.New("last administrator")
 	// ErrMemberLimit is returned when the household has too many members.
 	ErrMemberLimit = errors.New("member limit reached")
 )
@@ -243,8 +245,12 @@ func (s *Store) AdminCount(ctx context.Context) (int, error) {
 
 // SetActive enables or disables a user account.
 func (s *Store) SetActive(ctx context.Context, id string, active bool) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE users SET active = ? WHERE id = ?", active, id)
-	return checkAffected(res, err)
+	query, args := "UPDATE users SET active = ? WHERE id = ?", []any{active, id}
+	if !active {
+		query, args = query+lastActiveAdminGuard, append(args, auth.RoleAdmin, auth.RoleAdmin)
+	}
+	res, err := s.db.ExecContext(ctx, query, args...)
+	return s.checkGuarded(ctx, id, res, err)
 }
 
 // SetRole changes a user's role.
@@ -252,8 +258,12 @@ func (s *Store) SetRole(ctx context.Context, id, role string) error {
 	if !auth.IsValidRole(role) {
 		return fmt.Errorf("invalid role %q", role)
 	}
-	res, err := s.db.ExecContext(ctx, "UPDATE users SET role = ? WHERE id = ?", role, id)
-	return checkAffected(res, err)
+	query, args := "UPDATE users SET role = ? WHERE id = ?", []any{role, id}
+	if role != auth.RoleAdmin {
+		query, args = query+lastAdminGuard, append(args, auth.RoleAdmin, auth.RoleAdmin)
+	}
+	res, err := s.db.ExecContext(ctx, query, args...)
+	return s.checkGuarded(ctx, id, res, err)
 }
 
 // SetLocale changes a user's UI language.
@@ -280,8 +290,26 @@ func (s *Store) SetPassword(ctx context.Context, id, password string) error {
 
 // Delete removes a user; sessions, factors and setup links go with it.
 func (s *Store) Delete(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, "DELETE FROM users WHERE id = ?", id)
-	return checkAffected(res, err)
+	res, err := s.db.ExecContext(ctx, "DELETE FROM users WHERE id = ?"+lastAdminGuard, id, auth.RoleAdmin, auth.RoleAdmin)
+	return s.checkGuarded(ctx, id, res, err)
+}
+
+// The guards make the last-admin rule atomic with the write (KK-SEC-05).
+const (
+	lastAdminGuard       = " AND NOT (role = ? AND (SELECT COUNT(*) FROM users WHERE role = ?) <= 1)"
+	lastActiveAdminGuard = " AND NOT (role = ? AND active = 1 AND (SELECT COUNT(*) FROM users WHERE role = ? AND active = 1) <= 1)"
+)
+
+// checkGuarded tells a missing user apart from a write blocked by a guard.
+func (s *Store) checkGuarded(ctx context.Context, id string, res sql.Result, err error) error {
+	err = checkAffected(res, err)
+	if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if _, getErr := s.GetByID(ctx, id); getErr != nil {
+		return getErr
+	}
+	return ErrLastAdmin
 }
 
 // IdentityByID implements auth.UserLookup.

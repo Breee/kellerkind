@@ -208,7 +208,10 @@ func (h *Handler) HandleSetActive(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.store.SetActive(r.Context(), user.ID, req.Active); err != nil {
+	if err := h.store.SetActive(r.Context(), user.ID, req.Active); errors.Is(err, ErrLastAdmin) {
+		httpx.Conflict(w, "The last administrator cannot be deactivated.")
+		return
+	} else if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
@@ -259,7 +262,10 @@ func (h *Handler) HandleSetRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.store.SetRole(r.Context(), user.ID, req.Role); err != nil {
+	if err := h.store.SetRole(r.Context(), user.ID, req.Role); errors.Is(err, ErrLastAdmin) {
+		httpx.Conflict(w, "The last administrator cannot be demoted.")
+		return
+	} else if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
@@ -283,7 +289,10 @@ func (h *Handler) HandleDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.store.Delete(r.Context(), user.ID); err != nil {
+	if err := h.store.Delete(r.Context(), user.ID); errors.Is(err, ErrLastAdmin) {
+		httpx.Conflict(w, "The last administrator cannot be deleted.")
+		return
+	} else if err != nil {
 		httpx.Internal(w, err)
 		return
 	}

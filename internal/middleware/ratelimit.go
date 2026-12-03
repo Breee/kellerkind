@@ -85,7 +85,9 @@ func (l *Limiter) Allow(key string) (bool, time.Duration) {
 			}
 			return true, 0
 		}
-		slog.Error("rate limit store failed, counting in memory", "scope", l.scope, "error", err)
+		// Fail closed: a memory fallback would reset per process (KK-SEC-06).
+		slog.Error("rate limit store failed, rejecting", "scope", l.scope, "error", err)
+		return false, l.window
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()

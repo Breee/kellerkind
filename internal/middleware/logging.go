@@ -141,7 +141,8 @@ func contentSecurityPolicy(baseOrigin string) string {
 }
 
 // SecurityHeaders sets conservative security headers on every response.
-func SecurityHeaders(baseOrigin string) func(http.Handler) http.Handler {
+// Forwarded headers count only when trustProxy is set.
+func SecurityHeaders(baseOrigin string, trustProxy bool) func(http.Handler) http.Handler {
 	policy := contentSecurityPolicy(baseOrigin)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +154,7 @@ func SecurityHeaders(baseOrigin string) func(http.Handler) http.Handler {
 			header.Set("Content-Security-Policy", policy)
 			header.Set("Cross-Origin-Opener-Policy", "same-origin")
 			header.Set("Cross-Origin-Resource-Policy", "same-origin")
-			if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			if r.TLS != nil || (trustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
 				header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 			}
 			next.ServeHTTP(w, r)

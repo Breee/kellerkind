@@ -61,10 +61,13 @@ Passkeys are a *sign-in method only*, never a second step: the second step after
 | Instance name / default locale | no | yes |
 | Delete last admin | no | no |
 
+The store refuses to delete, deactivate or demote the last admin in the same SQL statement as the write.
+
 ## KK-SEC-06 — Lockout
 
 - 10 failed password or TOTP tries / user / 15 min → 15 min lock.
 - Same bound per IP on login and setup.
+- If the shared limit store fails, the request is rejected (fail closed).
 - Uniform error "Invalid credentials" (no user enumeration on login). Setup token errors may say invalid/expired.
 
 ## KK-SEC-07 — CSRF and origins

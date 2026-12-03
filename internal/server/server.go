@@ -103,7 +103,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Logging)
-	r.Use(middleware.SecurityHeaders(cfg.Origin()))
+	r.Use(middleware.SecurityHeaders(cfg.Origin(), cfg.TrustProxy))
 	r.Use(middleware.LimitBody)
 	r.Use(chimiddleware.Compress(5, "text/html", "text/css", "text/javascript", "application/javascript",
 		"application/json", "application/manifest+json", "image/svg+xml"))
