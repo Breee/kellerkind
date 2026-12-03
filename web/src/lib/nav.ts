@@ -14,7 +14,7 @@ export const navItems: NavItem[] = [
 export interface RailItem {
   label: 'nav.scan' | 'nav.boxes' | 'nav.search' | 'nav.plan' | 'nav.expiry' | 'route.print.title' | 'route.account.title' | 'route.users.title' | 'route.settings.title'
   to: '/scan' | '/boxes' | '/search' | '/plan' | '/expiry' | '/print' | '/more/account' | '/more/users' | '/more/settings'
-  /** Admin-only screen (user admin / household). Hidden from non-admins. #64 */
+  /** Admin-only screen (user admin). Hidden from non-admins. #64 */
   admin?: boolean
 }
 
