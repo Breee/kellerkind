@@ -4,6 +4,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: {{ include "kellerkind.fullname" . }}
   labels: {{- include "kellerkind.labels" . | nindent 4 }}
+  annotations:
+    # Never delete the data volume on uninstall or prune.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
 spec:
   accessModes: {{- toYaml .Values.persistence.accessModes | nindent 4 }}
   {{- with .Values.persistence.storageClass }}
