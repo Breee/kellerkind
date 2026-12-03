@@ -1,5 +1,7 @@
-import { Link, useMatchRoute } from '@tanstack/react-router'
-import { CalendarClock, Camera, Grid2X2, House, Languages, Map, Menu, Printer, Search, UserRound, Users } from 'lucide-react'
+import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { CalendarClock, Camera, Grid2X2, House, Languages, LogOut, Map, Menu, Printer, Search, UserRound, Users } from 'lucide-react'
+import { logout } from '@/lib/auth'
 import { useT } from '@/lib/i18n'
 import { navItems, railItems, type NavItem, type RailItem } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -55,6 +57,8 @@ export function LeftRail({ isAdmin }: { isAdmin?: boolean }) {
   const t = useT()
   const match = useMatchRoute()
   const items = railItems.filter((item) => !item.admin || isAdmin)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   return (
     <nav
       data-testid="left-rail"
@@ -80,6 +84,18 @@ export function LeftRail({ isAdmin }: { isAdmin?: boolean }) {
           </Link>
         )
       })}
+      <button
+        type="button"
+        data-testid="logout"
+        onClick={() => void logout(queryClient).then(() => navigate({ to: '/login' }))}
+        className={cn(
+          'mt-auto flex min-h-11 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors hover:text-primary',
+          idleClass,
+        )}
+      >
+        <LogOut size={19} strokeWidth={1.8} />
+        {t('action.logout')}
+      </button>
     </nav>
   )
 }
