@@ -14,7 +14,6 @@ HTTPS_HOST ?= kellerkind.local
 LAN_IP ?= $(shell hostname -I | cut -d' ' -f1)
 HTTPS_URL := https://$(HTTPS_HOST)$(if $(filter 443,$(HTTPS_PORT)),,:$(HTTPS_PORT))
 CERTS := local/certs
-ROUTES := ../ai/docker/traefik/dynamic
 ENV_FILE := local/.env
 
 build:
@@ -64,8 +63,6 @@ up: $(ENV_FILE)
 	@echo "Kellerkind: $(BASE_URL) — setup link: make setup-link"
 
 https: $(CERTS)/server.crt
-	@mkdir -p $(ROUTES)
-	sed 's/kellerkind\.local/$(HTTPS_HOST)/' examples/local-https/traefik.yaml > $(ROUTES)/kellerkind.yaml
 	$(MAKE) up BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true COMPOSE_FILES="-f docker-compose.yml -f docker-compose.https.yml"
 	BASE_URL=$(HTTPS_URL) TRUST_PROXY_HEADERS=true \
 	APP_PORT=$(APP_PORT) HTTP_PORT=$(HTTP_PORT) HTTPS_PORT=$(HTTPS_PORT) \

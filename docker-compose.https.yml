@@ -4,6 +4,13 @@ services:
     networks:
       - default
       - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.kellerkind.rule=Host(`${HTTPS_HOST:-kellerkind.local}`)"
+      - "traefik.http.routers.kellerkind.entrypoints=websecure"
+      - "traefik.http.routers.kellerkind.tls=true"
+      - "traefik.http.services.kellerkind.loadbalancer.server.port=8080"
 
 networks:
   proxy:
