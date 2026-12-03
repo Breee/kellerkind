@@ -46,6 +46,12 @@ Run heavy commands throttled: `nice -n 19 taskset -c 0-3 <cmd>`.
 - Viewport is 390×844 (phone). Every control needs a 44×44 px hit area; `targets.spec.ts` fails otherwise.
 - New text goes into both `de.ts` and `en.ts`.
 
+## Releases
+
+- `Cut Release` (`.github/workflows/cut-release.yml`) runs every Monday 06:00 UTC and on manual dispatch (`bump`: patch/minor/major, `prerelease`, `force`). It skips when nothing under `cmd/ internal/ web/ go.mod go.sum Dockerfile charts/` changed since the last stable tag, otherwise it tags the next semver and dispatches `release.yml`.
+- `Release` (`.github/workflows/release.yml`) runs on `v*` tags and dispatch. It runs CI, then publishes the signed multi-arch GHCR image, the Helm chart, binaries and the GitHub Release.
+- Renovate (`renovate.json`): minor, patch and digest updates automerge after 3 days (`minimumReleaseAge`); major updates wait for approval.
+
 ## Workflow
 
 1. Issue exists (GOOD, DONE, PROOF plan), on project 4, Status In Progress. See `.opencode/skills/project-management/`.
