@@ -122,7 +122,7 @@ test('clothes: size, person and season, no barcode and no date', async ({ page }
 })
 
 test('supplies: opened is kept; a section decides the type', async ({ page }) => {
-  await page.goto('/more/sections')
+  await page.goto('/more/settings')
   await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
   await page.getByLabel('Name').fill('Farben')
   await page.getByTestId('section-type').selectOption('supplies')
@@ -144,7 +144,7 @@ test('supplies: opened is kept; a section decides the type', async ({ page }) =>
   await expect(page.getByTestId('item-extras')).toContainText('Angebrochen')
 
   // KK-UI-08: a refused delete says why inside the sheet.
-  await page.goto('/more/sections')
+  await page.goto('/more/settings')
   await page.getByTestId('section-row').filter({ hasText: 'Farben' }).getByTestId('section-more').click()
   const menu = page.getByTestId('section-menu')
   await menu.getByTestId('section-delete').click()

@@ -35,7 +35,7 @@ Bottom bar, four items:
 | Search | `/search` | search |
 | More | `/more` | menu |
 
-`/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Etiketten drucken (`/print`), Kategorien (`/more/sections`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Einstellungen (`/more/settings`). The rail ends with a sign-out button ("Abmelden") at its bottom. The phone bottom bar keeps its four items. Plus denser tables.
+`/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Etiketten drucken (`/print`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Einstellungen (`/more/settings`). The rail ends with a sign-out button ("Abmelden") at its bottom. The phone bottom bar keeps its four items. Plus denser tables.
 
 Admin-only screens (Benutzer, Einstellungen) are listed in "Mehr" and in the desktop rail only for admins; a non-admin never sees them.
 
@@ -65,11 +65,10 @@ Admin-only screens (Benutzer, Einstellungen) are listed in "Mehr" and in the des
 | `/search` | |
 | `/expiry` | soon / expired |
 | `/print` | blank sheets + selected boxes |
-| `/more` | sections, places, account, users (admin), settings (admin) |
+| `/more` | places, account, users (admin), settings (admin) |
 | `/more/account` | |
 | `/more/users` | admin |
-| `/more/settings` | admin: all instance settings (household name, default language) |
-| `/more/sections` | |
+| `/more/settings` | admin: instance settings (household name, default language) and Kategorien (sections) |
 | `/plan` | places: buildings and their rooms |
 | `/plan/$id` | plan of a room or shelf |
 

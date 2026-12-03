@@ -96,7 +96,7 @@ Pull of photo meta without bytes: fetch `GET /api/photos/{sha256}` lazily when a
 | Open Food Facts | no (use typed name / last cache on the item) |
 | Print labels | yes for rendering; sending to a network printer is the OS |
 
-If the session is expired when coming back online, the queue stays. UI: "Sign in to sync" ([F17](features/F17-sync-ui.md)). No mutation is dropped.
+If the server says the session is gone (401), the app shows the login screen; it does not open on the cached identity. The queue stays in the replica and is pushed after sign-in as the same user. No mutation is dropped. Without network the cached identity keeps the replica usable ([F17](features/F17-sync-ui.md)).
 
 ## KK-SYNC-08 — Multi-tab / multi-device
 

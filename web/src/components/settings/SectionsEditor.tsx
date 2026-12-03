@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
 import { Archive, ChevronDown, ChevronUp, Ellipsis, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import { runWrite } from '@/lib/writes'
@@ -15,13 +14,9 @@ import { IconPicker } from '@/lib/icons'
 import { ITEM_TYPES, isItemType } from '@/lib/itemtypes'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 
-export const Route = createFileRoute('/more/sections')({
-  component: SectionsScreen,
-})
-
 const colors = ['#64748b', '#c8f54a', '#ff5c5c', '#ffb020', '#60a5fa', '#c084fc']
 
-function SectionsScreen() {
+export function SectionsEditor() {
   const t = useT()
   const sections = useReplicaList<SectionRow>('section', false)
   const boxes = useReplicaList<BoxRow>('box')
@@ -71,9 +66,7 @@ function SectionsScreen() {
   }
 
   return (
-    <section className="px-5 pb-28 pt-6">
-      <p className="eyebrow mb-2">{t('route.sections.eyebrow')}</p>
-      <h1 className="display-title">{t('sections.title')}<span className="text-primary">.</span></h1>
+    <div>
       <p className="mt-2 text-sm text-muted-foreground">{t('sections.subtitle')}</p>
 
       <Button className="cta mt-6" onClick={() => startEdit()}>{t('sections.add')}</Button>
@@ -156,6 +149,6 @@ function SectionsScreen() {
         })}
       </Card>
       {!menu && <FormError>{error}</FormError>}
-    </section>
+    </div>
   )
 }

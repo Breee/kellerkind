@@ -6,10 +6,10 @@ import {
   redirect,
   useMatchRoute,
 } from '@tanstack/react-router'
-import { cacheMe, getIdentity, isAdmin, loadCachedMe } from '@/lib/auth'
+import { getIdentity, isAdmin } from '@/lib/auth'
 import { api } from '@/lib/api'
 import { initLocale, useT } from '@/lib/i18n'
-import { initReplica, replicaExists } from '@/replica/db'
+import { initReplica } from '@/replica/db'
 import { ensureSyncLoop } from '@/replica/hooks'
 import { checkUserSwitch } from '@/replica/sync'
 import { SyncBanners } from '@/components/SyncBanners'
@@ -20,11 +20,7 @@ import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location, context }) => {
-    const cached = loadCachedMe()
-    let me = await getIdentity(context.queryClient)
-    // Session died while the radio was back: the replica still opens the app
-    // and the sync banner points to sign-in (F17-04, KK-SYNC-07).
-    if (!me && cached && await replicaExists()) { cacheMe(cached); me = cached }
+    const me = await getIdentity(context.queryClient)
     const guestRoute = location.pathname === '/login' || location.pathname.startsWith('/setup/')
     // Signed-out pages use the instance default from health, not the build-time one.
     const healthDefault = guestRoute

@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 test('offline creates queue, then sync to a second context', async ({ page, context, browser }) => {
   await expect.poll(() => count(page, 'mutations')).toBe(0)
 
-  await page.goto('/more/sections')
+  await page.goto('/more/settings')
   await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click()
   await page.getByLabel('Name').fill('Tools')
   await page.getByRole('button', { name: 'Speichern' }).click()
@@ -261,7 +261,7 @@ test('item form and box form are modal sheets inside the phone viewport', async 
 })
 
 test('sections are created, renamed, reordered and archived offline, then synced', async ({ page, context, browser }) => {
-  await page.goto('/more/sections')
+  await page.goto('/more/settings')
   await expect(page.getByTestId('section-row').first()).toBeVisible()
   await expect.poll(() => count(page, 'mutations')).toBe(0)
   await context.setOffline(true)
@@ -296,7 +296,7 @@ test('sections are created, renamed, reordered and archived offline, then synced
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
   const second: BrowserContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
   const page2 = await second.newPage()
-  await page2.goto('/more/sections')
+  await page2.goto('/more/settings')
   const synced = page2.getByTestId('section-row').filter({ hasText: 'Umbenannt offline' })
   await expect(synced).toContainText('Archiviert', { timeout: 30_000 })
   expect(await index(page2)).toBe(before - 1)

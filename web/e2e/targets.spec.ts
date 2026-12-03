@@ -95,7 +95,7 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
 
   for (const [name, path, ready] of [
     ['boxes', '/boxes', 'box-grid'], ['scan', '/scan', 'scan-start'], ['search', '/search', ''], ['expiry', '/expiry', ''],
-    ['print', '/print', ''], ['more', '/more', ''], ['sections', '/more/sections', ''], ['users', '/more/users', ''], ['account', '/more/account', ''], ['settings', '/more/settings', ''],
+    ['print', '/print', ''], ['more', '/more', ''], ['users', '/more/users', ''], ['account', '/more/account', ''], ['settings', '/more/settings', ''],
   ] as const) {
     await page.goto(path)
     if (ready) await expect(page.getByTestId(ready)).toBeVisible()
@@ -105,7 +105,7 @@ test('every control on the main phone screens is at least 44 px', async ({ page,
       await expect(page.getByText('Tippartikel').first()).toBeVisible()
     }
     await check(name)
-    if (name === 'sections') {
+    if (name === 'settings') {
       await page.getByTestId('section-more').first().click()
       await expect(page.getByTestId('section-menu')).toBeVisible()
       await check('section menu')

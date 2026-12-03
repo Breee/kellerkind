@@ -7,7 +7,7 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 - F17-01 Top bar: Online (lime dot) / Offline (mute pill). Pending count if queue > 0.
 - F17-02 Pull on: app focus, `online` event, every 60s while visible and online.
 - F17-03 Push on: mutation, debounce 500 ms, and the same triggers as pull.
-- F17-04 Session expired: banner "Anmelden zum Synchronisieren", queue preserved.
+- F17-04 Session expired (server 401): login screen, queue preserved and pushed after sign-in. Offline without network: replica stays open.
 - F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name).
 - F17-06 409 app_version: sticky banner, stop retry until reload after update.
 - F17-07 IndexedDB quota: refuse photos first, then writes; banner.

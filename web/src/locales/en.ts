@@ -59,8 +59,6 @@ export const en = {
   'route.account.eyebrow': 'Your access',
   'route.account.title': 'Account & security',
   'route.account.heading': 'Account',
-  'route.sections.eyebrow': 'Organisation',
-  'route.sections.title': 'Sections',
   'route.locations.eyebrow': 'Organisation',
   'route.locations.title': 'Locations',
   'route.users.eyebrow': 'Administration',

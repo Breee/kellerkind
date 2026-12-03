@@ -57,8 +57,6 @@ export const de = {
   'route.account.eyebrow': 'Dein Zugang',
   'route.account.title': 'Konto & Sicherheit',
   'route.account.heading': 'Konto',
-  'route.sections.eyebrow': 'Ordnung',
-  'route.sections.title': 'Kategorien',
   'route.locations.eyebrow': 'Ordnung',
   'route.locations.title': 'Orte',
   'route.users.eyebrow': 'Verwaltung',

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SectionsEditor } from '@/components/settings/SectionsEditor'
 
 export const Route = createFileRoute('/more/settings')({
   beforeLoad: ({ context }) => requireAdmin(context.queryClient),
@@ -79,6 +80,11 @@ function SettingsScreen() {
           </div>
           <Button type="submit" disabled={!online || saving} className="w-full" data-testid="settings-save">{t('users.household.save')}</Button>
         </form>
+      </Card>
+
+      <h2 className="mb-2 mt-8 text-lg font-semibold">{t('sections.title')}</h2>
+      <Card className="p-4">
+        <SectionsEditor />
       </Card>
     </section>
   )
