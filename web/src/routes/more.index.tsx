@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, House, Languages, MapPin, Printer, UserRound, Users } from 'lucide-react'
+import { CalendarClock, Languages, MapPin, Printer, Settings, UserRound, Users } from 'lucide-react'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
 import { groupExpiry } from '@/lib/expiry'
@@ -8,7 +8,7 @@ import { useReplicaList } from '@/replica/hooks'
 import { isAdmin, meQuery } from '@/lib/auth'
 import type { ItemRow } from '@/replica/types'
 
-type LinkTarget = '/expiry' | '/print' | '/more/account' | '/plan' | '/more/sections' | '/more/users' | '/more/household'
+type LinkTarget = '/expiry' | '/print' | '/more/account' | '/plan' | '/more/sections' | '/more/users' | '/more/settings'
 
 interface MoreLink {
   to: LinkTarget
@@ -25,7 +25,7 @@ const allLinks: MoreLink[] = [
   { to: '/plan', label: 'route.locations.title', icon: MapPin },
   { to: '/more/sections', label: 'route.sections.title', icon: Languages },
   { to: '/more/users', label: 'route.users.title', icon: Users, admin: true },
-  { to: '/more/household', label: 'users.household.title', icon: House, admin: true },
+  { to: '/more/settings', label: 'route.settings.title', icon: Settings, admin: true },
 ]
 
 export const Route = createFileRoute('/more/')({

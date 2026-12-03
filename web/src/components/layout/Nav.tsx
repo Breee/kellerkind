@@ -1,6 +1,6 @@
 import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Camera, Grid2X2, House, Languages, LogOut, Map, Menu, Printer, Search, UserRound, Users } from 'lucide-react'
+import { CalendarClock, Camera, Grid2X2, Languages, LogOut, Map, Menu, Printer, Search, Settings, UserRound, Users } from 'lucide-react'
 import { logout } from '@/lib/auth'
 import { useT } from '@/lib/i18n'
 import { navItems, railItems, type NavItem, type RailItem } from '@/lib/nav'
@@ -18,7 +18,7 @@ const icons: Record<NavItem['label'] | RailItem['label'], typeof Camera> = {
   'route.sections.title': Languages,
   'route.account.title': UserRound,
   'route.users.title': Users,
-  'users.household.title': House,
+  'route.settings.title': Settings,
 }
 
 const activeClass = 'text-primary'
