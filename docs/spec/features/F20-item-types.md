@@ -18,7 +18,7 @@ A cellar holds very different things. Tins need a barcode and a date, a winter j
 
 - F20-02 Each item has its own item type (`item.item_type`); one box can hold jam and socks. The box's type is only the default for a new item: every section has one item type (default `things`), the section of a box decides it, and a box without a section asks once ("Was kommt in diese Box?", five tiles) and stores the answer in `box.item_type`. The add sheet shows the five types as chips above the form; picking one switches the type-specific fields for the next item and keeps name, count, notes and photo. An item without its own type (added before [ADR 0021](../../adr/0021-item-type-per-item.md)) follows the box's type.
 - F20-03 The add sheet stays open. "Speichern" (photo-first types: "Nächstes") saves the item and clears the form for the next one. Saved items are listed at the top, each with Undo. "Fertig" saves a filled form, closes the sheet, and the box page highlights the new items.
-- F20-04 Pantry, freezer and supplies have a switch at the top: scan or type (freezer and supplies: "Ohne Barcode"). The device remembers the choice; first time is scan. Scan keeps the camera on. A decoded barcode fills a card with the name (or "Name folgt"), count −/+ and the date. The next barcode saves that card and starts a new one. The same barcode again adds 1 to the open card; a product that stays in view counts once (it must be out of view for 3 s to count again). Each scan vibrates and flashes.
+- F20-04 Pantry, freezer and supplies have a switch at the top: scan or type (freezer and supplies: "Ohne Barcode"). The device remembers the choice; first time is scan. Scan keeps the camera on. Each decoded barcode opens a review modal "Gescannt – prüfen und hinzufügen" with name (or "Name folgt"), count −/+ and the date; the scanner pauses while it is open. "Hinzufügen" saves the item and shows a checkmark "Hinzugefügt". Then the modal asks "Noch einen Artikel hinzufügen?": "Weiteren hinzufügen" opens the next review, "Fertig" closes the add sheet (saving nothing more). Dismissing the modal with × adds nothing. A code that stays in view opens the review once, not once per frame; it must leave the view for 3 s to count again. Each scan vibrates and flashes.
 - F20-05 Date for these three types: a date field plus chips "kein Datum", "+6 Mon.", "+1 Jahr". The date is asked for every item; "kein Datum" is the default.
 - F20-06 Freezer without barcode: six kind tiles (meat, fish, vegetables/fruit, cooked meal, bread, other). Picking one suggests best-by = frozen-on + 4 / 3 / 10 / 3 / 3 / 6 months. These are quality windows, not safety limits; the date stays editable.
 - F20-07 Only the essential fields show. "Mehr" opens unit, notes, typed barcode and (for types that are not photo-first) photo.
@@ -48,7 +48,7 @@ A shopping bag of twelve tins is in the box in under a minute, each with a date,
 
 - [x] Section type select; box without section asks once
 - [x] Sheet stays open, Undo, Fertig, new rows highlighted
-- [x] Scan card: count, date chips, next scan saves, same barcode +1 (fake camera)
+- [x] Scan review modal: count, date, checkmark "Added", add another or done (fake camera)
 - [x] Freezer kind suggests the date
 - [x] Clothes: size, for whom, season; no barcode, no date
 - [x] Supplies: opened

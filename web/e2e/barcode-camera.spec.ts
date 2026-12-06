@@ -31,19 +31,26 @@ test('fake camera decodes an EAN-13 into the edit form', async ({ page }) => {
   await expect(page.locator('[data-testid="barcode-scanner"]')).toHaveCount(0) // sheet closes after decode
 })
 
-test('the add sheet scans a tin into a card, counts it once and saves one item', async ({ page }) => {
+test('the add sheet scans a tin into a review modal, adds it with a checkmark and asks what next', async ({ page }) => {
   await createBox(page, 'ScanFill')
   const sheet = await openAdd(page, { manual: false })
   await expect(sheet.getByTestId('item-scanner')).toBeVisible()
-  await expect(sheet.getByTestId('draft-barcode')).toHaveText(BARCODE, { timeout: 30_000 })
-  await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
-  // A tin that stays in view is counted once.
+  const review = page.getByTestId('scan-review')
+  await expect(review).toBeVisible({ timeout: 30_000 })
+  await expect(review.getByTestId('review-barcode')).toHaveText(BARCODE)
+  await expect(review.getByTestId('review-name')).toHaveValue('Hafermilch')
+  // A tin that stays in view opens the review once, not once per frame.
   await page.waitForTimeout(4000)
-  await expect(sheet.getByTestId('draft-quantity')).toHaveValue('1')
-  await sheet.getByTestId('draft-plus').click()
-  await sheet.getByTestId('date-1y').click()
-  await page.getByTestId('add-done').click()
+  await expect(page.getByTestId('scan-review')).toHaveCount(1)
+  await expect(review.getByTestId('review-quantity')).toHaveValue('1')
+  await review.getByTestId('review-plus').click()
+  await review.getByTestId('review-add').click()
+  await expect(review.getByTestId('added-check')).toBeVisible()
+  await review.getByTestId('another-no').click()
+  await expect(page.getByTestId('scan-review')).toHaveCount(0)
+  await expect(page.getByTestId('item-sheet')).toHaveCount(0)
   await expect(page.getByTestId('item-row')).toHaveCount(1)
   await expect(page.getByTestId('item-row')).toContainText('Hafermilch')
   await expect(page.getByTestId('item-row')).toContainText('2')
 })
+

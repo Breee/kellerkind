@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Minus, Pencil, Plus, ScanBarcode, Search, Undo2 } from 'lucide-react'
+import { Check, Minus, Pencil, Plus, ScanBarcode, Search, Undo2 } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useLocale, useT } from '@/lib/i18n'
 import type { MessageKey } from '@/lib/i18n'
@@ -70,6 +70,9 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
   const [manual, setManual] = useState(() => localStorage.getItem('kk.addMode') === 'manual')
   const [more, setMore] = useState(false)
   const [flash, setFlash] = useState(false)
+  // The scanned item waiting for review, and whether it has been added.
+  const [review, setReview] = useState<Draft | null>(null)
+  const [added, setAdded] = useState(false)
   const [error, setError] = useState('')
   const card = useRef<HTMLDivElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -168,28 +171,45 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
     if (known) { patch({ name: known }); return }
     if (!navigator.onLine || !validBarcode(code)) return
     lookupBarcode(code).then((product) => {
-      setDraft((current) => current.barcode === code && !current.name.trim()
-        ? { ...current, name: [...product.product_name.trim()].slice(0, 80).join('') } : current)
+      const fill = (current: Draft) => current.barcode === code && !current.name.trim()
+        ? { ...current, name: [...product.product_name.trim()].slice(0, 80).join('') } : current
+      setDraft(fill)
+      setReview((current) => current ? fill(current) : current)
     }).catch(() => undefined)
   }
 
+  // A decoded code opens a review modal; the scanner pauses until the user
+  // has added it or dismissed it. Nothing is counted silently any more.
   function detected(code: string) {
+    if (review) return
     navigator.vibrate?.(40)
     setFlash(true)
     setTimeout(() => setFlash(false), 350)
-    void queue(async () => {
-      const current = live.current.draft
-      if (current.barcode === code) {
-        setDraft((value) => ({ ...value, quantity: String((Number(value.quantity.replace(',', '.')) || 0) + 1) }))
-        return true
-      }
-      if (filled(current) && !(await commit(current))) return false
-      setDraft({ ...emptyDraft(type), barcode: code })
-      setMore(false)
-      setError('')
-      fillName(code)
-      return true
-    })
+    const known = knownProduct(live.current.allItems, code)
+    setAdded(false)
+    setError('')
+    setReview({ ...emptyDraft(type), barcode: code, name: known ?? '' })
+    if (!known) fillName(code)
+  }
+
+  const reviewPatch = (change: Partial<Draft>) => setReview((current) => current ? { ...current, ...change } : current)
+
+  async function addReviewed() {
+    if (!review) return
+    const ok = await queue(() => commit(review))
+    if (ok) setAdded(true)
+  }
+
+  function addAnother() {
+    setReview(null)
+    setAdded(false)
+    setError('')
+  }
+
+  function dismissReview() {
+    setReview(null)
+    setAdded(false)
+    setError('')
   }
 
   async function save(event: FormEvent) {
@@ -279,8 +299,60 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
 
       {scanning && (
         <div className={`mb-4 rounded-[22px] transition-shadow ${flash ? 'shadow-[0_0_0_3px_var(--primary)]' : ''}`} data-testid="item-scanner">
-          <Scanner mode="barcode" autoStart compact onDetected={detected} />
+          <Scanner mode="barcode" autoStart compact paused={review !== null} onDetected={detected} />
         </div>
+      )}
+
+      {review && (
+        <Sheet title={t('scan.review')} onClose={dismissReview} testId="scan-review">
+          {!added ? (
+            <>
+              <p className="code mb-3 text-[11px] text-muted-foreground" data-testid="review-barcode">{review.barcode}</p>
+              <Field label={t('items.name')}>
+                <input className={inputClass} value={review.name} maxLength={80} data-testid="review-name"
+                  placeholder={!review.name ? t('items.namePending') : undefined}
+                  onChange={(e) => reviewPatch({ name: e.target.value })} />
+              </Field>
+              <div className="mt-4 flex items-end gap-2">
+                <button type="button" aria-label={t('items.stepDown')} data-testid="review-minus"
+                  onClick={() => reviewPatch({ quantity: String(Math.max(0, (Number(review.quantity.replace(',', '.')) || 0) - 1)) })}
+                  className="flex size-12 shrink-0 items-center justify-center rounded-full border border-white/[.12]"><Minus size={17} /></button>
+                <div className="min-w-0 flex-1">
+                  <Field label={t('items.quantity')}>
+                    <input className={`${inputClass} text-center`} inputMode="decimal" data-testid="review-quantity"
+                      value={review.quantity} onChange={(e) => reviewPatch({ quantity: e.target.value })} />
+                  </Field>
+                </div>
+                <button type="button" aria-label={t('items.stepUp')} data-testid="review-plus"
+                  onClick={() => reviewPatch({ quantity: String((Number(review.quantity.replace(',', '.')) || 0) + 1) })}
+                  className="flex size-12 shrink-0 items-center justify-center rounded-full border border-white/[.12]"><Plus size={17} /></button>
+              </div>
+              {dated && (
+                <div className="mt-4">
+                  <Field label={t('items.expiry')}>
+                    <input className={inputClass} type="date" data-testid="review-expiry" value={review.expiry}
+                      onChange={(e) => reviewPatch({ expiry: e.target.value })} />
+                  </Field>
+                </div>
+              )}
+              <FormError>{error}</FormError>
+              <Button type="button" className="mt-5 w-full" data-testid="review-add" onClick={() => void addReviewed()}>{t('scan.add')}</Button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center py-4 text-center" data-testid="review-added">
+              <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground" data-testid="added-check">
+                <Check size={34} strokeWidth={3} />
+              </span>
+              <p className="mt-3 text-[16px] font-semibold">{t('scan.added')}</p>
+              <p className="mt-1 text-[12px] text-muted-foreground">{review.name || review.barcode}</p>
+              <p className="mt-6 text-[13px]">{t('scan.anotherQ')}</p>
+              <div className="mt-3 grid w-full gap-2">
+                <Button type="button" data-testid="another-yes" onClick={addAnother}>{t('scan.anotherYes')}</Button>
+                <Button type="button" variant="outline" data-testid="another-no" onClick={() => void done()}>{t('scan.anotherNo')}</Button>
+              </div>
+            </div>
+          )}
+        </Sheet>
       )}
 
       <form onSubmit={(event) => void save(event)}>

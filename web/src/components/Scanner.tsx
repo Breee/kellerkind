@@ -36,8 +36,8 @@ export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): strin
 }
 
 export function Scanner({
-  onDetected, mode = 'qr', autoStart = false, compact = false,
-}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean }) {
+  onDetected, mode = 'qr', autoStart = false, compact = false, paused = false,
+}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean; paused?: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
@@ -45,6 +45,10 @@ export function Scanner({
   const lastAt = useRef(0)
   const detected = useRef(onDetected)
   detected.current = onDetected
+  // While paused (a review is open) codes still refresh lastAt, so a code that
+  // stays in view does not fire again the moment the scanner resumes.
+  const isPaused = useRef(paused)
+  isPaused.current = paused
   const [status, setStatus] = useState<'idle' | 'starting' | 'running' | 'denied' | 'error'>(autoStart ? 'starting' : 'idle')
   const [enabled, setEnabled] = useState(autoStart)
   const [manual, setManual] = useState('')
@@ -95,7 +99,7 @@ export function Scanner({
             if (hits.length > 0) {
               const code = parsePayload(hits[0].text, mode)
               const now = Date.now()
-              if (code && (code !== last.current || now - lastAt.current > 3000)) {
+              if (code && !isPaused.current && (code !== last.current || now - lastAt.current > 3000)) {
                 last.current = code
                 lastAt.current = now
                 clearTimeout(idle)
