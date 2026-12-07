@@ -110,7 +110,7 @@ function PrintScreen() {
         <p className="mt-2 text-sm text-muted-foreground">{t('print.hint')}</p>
 
         <p className="eyebrow mb-2 mt-7">{t('print.what')}</p>
-        <div className="grid grid-cols-2 gap-2" data-testid="print-controls">
+        <div className="grid grid-cols-2 gap-2" data-testid="print-controls" data-tour="print-controls">
           {([['blank', QrCode, 'print.blank', 'print.blankHint'], ['boxes', Package, 'print.boxes', 'print.boxesHint']] as const).map(([id, Icon, title, hint]) => (
             <button key={id} data-testid={`print-source-${id}`} aria-pressed={source === id} onClick={() => setSource(id)}
               className={`rounded-[20px] border p-4 text-left ${source === id ? 'border-primary bg-primary/10' : 'border-white/[.08] bg-card'}`}>

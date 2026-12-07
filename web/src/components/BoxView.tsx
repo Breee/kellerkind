@@ -385,7 +385,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       <div className="mt-7 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
         <div className="flex gap-2">
-          <Button onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
+          <Button data-tour="item-add" onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
         </div>
       </div>
       {boxItems.length === 0 && <Card className="mt-3 overflow-hidden"><Empty icon="addItem" text={t('items.empty')} className="p-4" /></Card>}
@@ -444,7 +444,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           <Card className="mt-3 flex items-center gap-4 p-4">
             <div className="shrink-0"><QrImage code={(labelCode ?? currentCode).code} url={`${location.origin}/b/${(labelCode ?? currentCode).code}`} size={96} /></div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Link to="/boxes/$id/print" params={{ id }} className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
+              <Link to="/boxes/$id/print" params={{ id }} data-tour="box-print" className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/[.12] px-4 text-[12px] font-semibold">
                 <Printer size={15} />{t('action.print')}
               </Link>
               <Button variant="outline" onClick={() => setConfirmCode(true)}><RefreshCw size={14} />{t('codes.replace')}</Button>

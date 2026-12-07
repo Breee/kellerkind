@@ -38,6 +38,7 @@ export function BottomNav() {
           <Link
             key={to}
             to={to}
+            data-tour={`nav${to.replaceAll('/', '-')}`}
             className={cn(
               'flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors',
               match({ to }) ? activeClass : idleClass,
@@ -73,6 +74,7 @@ export function LeftRail({ isAdmin }: { isAdmin?: boolean }) {
           <Link
             key={to}
             to={to}
+            data-tour={`nav${to.replaceAll('/', '-')}`}
             className={cn(
               'flex min-h-11 items-center gap-3 rounded-full px-4 text-[13px] font-semibold transition-colors',
               match({ to, fuzzy: true }) ? cn('bg-primary/[.08]', activeClass) : idleClass,

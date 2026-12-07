@@ -69,7 +69,7 @@ function SearchScreen() {
         <Search size={18} className="text-primary" />
         <input autoFocus className="h-full w-full bg-transparent text-sm outline-none" value={query}
           onChange={(event) => setQuery(event.target.value)} placeholder={t('search.placeholder')}
-          aria-label={t('search.placeholder')} data-testid="search-input" />
+          aria-label={t('search.placeholder')} data-testid="search-input" data-tour="search-input" />
         {query && <button aria-label={t('sections.cancel')} onClick={() => setQuery('')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><X size={18} /></button>}
       </label>
 

@@ -59,7 +59,7 @@ function BoxesScreen() {
         ))}
       </div>
 
-      <Button className="cta mt-4 md:max-w-xs" onClick={() => setCreating(true)}><Plus size={17} />{t('boxes.new')}</Button>
+      <Button className="cta mt-4 md:max-w-xs" data-tour="box-new" onClick={() => setCreating(true)}><Plus size={17} />{t('boxes.new')}</Button>
       {creating && <Sheet title={t('boxes.new')} onClose={() => setCreating(false)}><BoxForm onDone={() => setCreating(false)} /></Sheet>}
 
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="box-grid">
