@@ -520,8 +520,13 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 				return nil, invalid("placed_at must be a timestamp.")
 			}
 		}
+		compartments, err := normalizeCompartments(str("compartments"))
+		if err != nil {
+			return nil, invalid(err.Error())
+		}
 		fields = map[string]any{"name": name, "section_id": nullable(section), "location_id": nullable(location),
-			"notes": notes, "photo_id": nullable(photo), "icon": icon, "item_type": itemType, "placed_at": placedAt}
+			"notes": notes, "photo_id": nullable(photo), "icon": icon, "item_type": itemType, "placed_at": placedAt,
+			"compartments": compartments}
 
 	case EntityItem:
 		box := strings.TrimSpace(str("box_id"))
@@ -582,7 +587,11 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if itemType != "" && !validItemTypes[itemType] {
 			return nil, invalid("Unknown item type.")
 		}
-		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit,
+		compartment := str("compartment")
+		if len([]rune(compartment)) > 40 {
+			return nil, invalid("Compartment must be at most 40 characters.")
+		}
+		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit, "compartment": compartment,
 			"expiry": expiry, "barcode": nullable(barcode), "product_name": nullable(product),
 			"notes": notes, "photo_id": nullable(photo), "sort": intVal("sort"),
 			"size": size, "person": person, "season": season, "frozen_on": frozen,
@@ -764,4 +773,40 @@ func (h *Handler) page(r *http.Request) (Page, error) {
 		from = parsed
 	}
 	return PageRows(r.Context(), h.db, from)
+}
+
+// MaxCompartments is the most compartments one box can have.
+const MaxCompartments = 12
+
+// normalizeCompartments checks a JSON array of compartment names: 0 to 12
+// names, each 1 to 40 characters, no duplicates. The result is canonical JSON.
+func normalizeCompartments(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "[]", nil
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(raw), &names); err != nil {
+		return "", errors.New("Compartments must be a list of names.")
+	}
+	if len(names) > MaxCompartments {
+		return "", errors.New("A box can have at most 12 compartments.")
+	}
+	seen := map[string]bool{}
+	clean := make([]string, 0, len(names))
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if n := len([]rune(name)); n < 1 || n > 40 {
+			return "", errors.New("Compartment names must be 1 to 40 characters.")
+		}
+		if seen[name] {
+			return "", errors.New("Compartment names must be unique.")
+		}
+		seen[name] = true
+		clean = append(clean, name)
+	}
+	out, err := json.Marshal(clean)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
 }

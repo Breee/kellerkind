@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 // F03-06: the household name is set in Einstellungen (admin).
 test('the household is found in "Mehr" and its name is set there', async ({ page }) => {

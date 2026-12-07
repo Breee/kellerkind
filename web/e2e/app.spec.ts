@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 const me: { authenticated: boolean; id: string; displayName: string; role: string; locale: string; householdName: string } = {
   authenticated: true,

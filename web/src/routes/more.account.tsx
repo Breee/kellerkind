@@ -8,6 +8,7 @@ import { logout, meQuery } from '@/lib/auth'
 import { copyText } from '@/lib/clipboard'
 import { formatDate, useT } from '@/lib/i18n'
 import { useOnline } from '@/lib/online'
+import { setTourState } from '@/replica/db'
 import { passkeysQuery, sessionsQuery, type Session } from '@/lib/queries'
 import { passkeyApi, registerPasskey, webauthnSupported, type PasskeyRecord } from '@/lib/webauthn'
 import { LanguageToggle } from '@/components/LanguageToggle'
@@ -47,6 +48,10 @@ function deviceName(userAgent: string, unknownLabel: string): string {
             ? 'Linux'
             : ''
   return [browser, system].filter(Boolean).join(' · ') || unknownLabel
+}
+
+async function replayTour() {
+  await setTourState({ done: false, step: 0 })
 }
 
 function AccountScreen() {
@@ -100,6 +105,13 @@ function AccountScreen() {
       <Card className="mb-4 p-4">
         <p className="eyebrow mb-3">{t('lang.title')}</p>
         <LanguageToggle />
+      </Card>
+
+      <Card className="mb-4 p-4">
+        <p className="eyebrow mb-3">{t('tour.replay.title')}</p>
+        <Button variant="outline" className="w-full" data-testid="tour-replay" onClick={() => void replayTour().then(() => setNotice(t('tour.replay.started')))}>
+          {t('tour.replay.button')}
+        </Button>
       </Card>
 
       {me?.has_password !== false && <PasswordCard online={online} onNotice={setNotice} />}

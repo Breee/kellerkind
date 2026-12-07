@@ -8,7 +8,7 @@ const now = new Date(2026, 10, 29, 12, 5, 0)
 const item = (name: string, expiry: string | null, id = name): ItemRow => ({
   id, name, expiry, box_id: 'box-1', quantity: 1, unit: 'pcs', barcode: null,
   product_name: null, notes: '', photo_id: null, sort: 0,
-  size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '',
+  size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '', compartment: '',
   updated_at: '', updated_by: '', server_seq: 0, deleted_at: null,
 })
 

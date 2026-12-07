@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { addPlace, addRoom } from './helpers'
 
 // F07-05: a place carries the icon and word of its kind wherever it is listed.

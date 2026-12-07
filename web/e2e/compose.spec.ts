@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { addItem } from './helpers'
 
 const PASSWORD = 'smoke-password-12345'

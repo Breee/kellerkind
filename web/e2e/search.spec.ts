@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { addItem as add } from './helpers'
 
 async function createBox(page: Page, name: string): Promise<{ id: string; code: string }> {

@@ -5,7 +5,7 @@ Phase: 4. Depends: F01, F02 (boxes, QR), F08 (items). [ui.md](../ui.md) KK-UI-04
 ## Requirements
 
 - F21-01 On a user's first signed-in visit a "Tour" starts automatically. It is shown once per user (a flag on the user, stored in the replica meta so it works offline).
-- F21-02 Step 1 is practical: create a box and scan its QR code. The step completes only when the user has created the box and scanned its code.
+- F21-02 Step 1 is practical: boxes are created by scanning their QR code; the step names the print labels route (`/print`) for the codes. The step completes only when the user has created the box and scanned its code.
 - F21-03 Later steps show the main screens in order: add an item, search, expiry dates, sections (Kategorien), printing labels, and settings. Each step has a short text and "Weiter" / "Zurück".
 - F21-04 Every step can be skipped ("Überspringen"). Skipping or finishing sets the flag; the tour never starts again on its own.
 - F21-05 "Tour starten" in "Konto & Sicherheit" replays the tour at any time.

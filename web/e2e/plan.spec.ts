@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { addPlace, addRoom, drillTo } from './helpers'
 
 async function cell(page: Page, column: number, row: number) {

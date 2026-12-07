@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { addItem, addPlace, addRoom, openAdd, openEdit, drillTo } from './helpers'
 
 const MIN = 44

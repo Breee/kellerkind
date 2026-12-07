@@ -53,6 +53,8 @@ export interface BoxRow extends CommonRow {
   icon: string
   item_type: string
   placed_at: string
+  /** JSON array of compartment names, '[]' = none (KK-DM-05). */
+  compartments: string
 }
 
 export interface ItemRow extends CommonRow {
@@ -74,6 +76,8 @@ export interface ItemRow extends CommonRow {
   opened: boolean
   tag: string
   item_type: string
+  /** Name of one of the box's compartments, '' = none (KK-DM-06). */
+  compartment: string
 }
 
 export interface PhotoRow extends CommonRow {

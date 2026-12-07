@@ -27,6 +27,7 @@ A cellar holds very different things. Tins need a barcode and a date, a winter j
 - F20-10 The name field has no suggestion list. A search button next to it lists up to five items whose name contains the typed text, each with quantity, box and place ("Kichererbsen (2) liegt in Regal links"), and the hint that there may still be room; no hit says so. The box name is a link that opens that box and closes the add sheet. A hit in the box being filled is marked "this box" and is not a link. Typing again hides the list. Tag and "for whom" suggest values already used in the household; "for whom" is prefilled with the last one used on the device.
 - F20-11 Editing an item shows the fields of that item's type and the same type chips; picking another chip changes the item's type. No type hides data: fields of another type keep their value.
 - F20-12 Not stored: price, warranty, serial numbers.
+- F20-13 A box may have compartments and an item may name one of them ([F22](F22-compartments.md)).
 
 ## Offline
 

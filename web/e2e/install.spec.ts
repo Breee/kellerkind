@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // F01-08: the top bar offers to install the app while it is not installed.
 async function open(page: Page) {

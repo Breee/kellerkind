@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import QRCode from 'qrcode'
 import { addItem, closeAdd, openAdd } from './helpers'
 

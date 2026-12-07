@@ -17,6 +17,7 @@ import { useAutoNames } from '@/lib/autoname'
 import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav, LeftRail } from '@/components/layout/Nav'
 import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
+import { Tour } from '@/components/tour/Tour'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location, context }) => {
@@ -74,6 +75,7 @@ function RootLayout() {
       </div>
       <UpdatePrompt />
       {me?.id && <SyncBanners meId={me.id} />}
+      <Tour />
       <AutoNames />
     </div>
   )

@@ -5,7 +5,7 @@ export type AddOptions = { type?: string; manual?: boolean }
 // Opens the add sheet of the box on screen: picks the item type when the box
 // asks for it and switches to typing unless the scanner is wanted.
 export async function openAdd(page: Page, { type = 'pantry', manual = true }: AddOptions = {}): Promise<Locator> {
-  await page.getByRole('button', { name: 'Artikel hinzufügen' }).click()
+  await page.getByRole('button', { name: 'Artikel hinzufügen', exact: true }).click()
   const sheet = page.getByTestId('item-sheet')
   await expect(sheet).toBeVisible()
   const tile = sheet.getByTestId(`type-${type}`)

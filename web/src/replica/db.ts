@@ -104,6 +104,26 @@ export async function replicaExists(): Promise<boolean> {
   return Boolean(await (await dbPromise).get('meta', 'client_id'))
 }
 
+// F21: tour progress per user. `done` is set by skip or finish and never reset
+// except by an explicit replay from Konto.
+export interface TourState { done: boolean; step: number }
+
+export async function getTourState(): Promise<TourState> {
+  const row = await (await dbPromise).get('meta', 'tour')
+  if (typeof row?.value !== 'string') return { done: false, step: 0 }
+  try {
+    const parsed = JSON.parse(row.value) as Partial<TourState>
+    return { done: parsed.done === true, step: Number(parsed.step) || 0 }
+  } catch {
+    return { done: false, step: 0 }
+  }
+}
+
+export async function setTourState(state: TourState): Promise<void> {
+  await (await dbPromise).put('meta', { key: 'tour', value: JSON.stringify(state) })
+  bump()
+}
+
 export function getClientId(): string { return clientId }
 export function getCursor(): number { return cursor }
 export function getActorId(): string { return actorId }
@@ -146,8 +166,8 @@ const defaults: Record<Entity, Record<string, unknown>> = {
   section: { name: '', slug: '', icon: 'package', color: '#64748b', sort: 0, archived_at: null, item_type: 'things' },
   location: { parent_id: null, name: '', kind: 'room', sort: 0, plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0, icon: '', grid_w: 0, grid_h: 0 },
   code: { code: '', box_id: null, batch_id: null, retired_at: null, created_at: '' },
-  box: { name: '', section_id: null, location_id: null, notes: '', photo_id: null, icon: '', item_type: '', placed_at: '' },
-  item: { box_id: '', name: '', quantity: 1, unit: 'pcs', expiry: null, barcode: null, product_name: null, notes: '', photo_id: null, sort: 0, size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '' },
+  box: { name: '', section_id: null, location_id: null, notes: '', photo_id: null, icon: '', item_type: '', placed_at: '', compartments: '[]' },
+  item: { box_id: '', name: '', quantity: 1, unit: 'pcs', expiry: null, barcode: null, product_name: null, notes: '', photo_id: null, sort: 0, size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '', compartment: '' },
   photo: { sha256: '', mime: 'image/jpeg', width: 0, height: 0, bytes: 0, local_only: false },
 }
 

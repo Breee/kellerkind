@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 // F10-04: a code that is not a label says why and offers the next steps.
 test('an unknown code says why and offers scan, type and search', async ({ page }) => {

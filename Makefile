@@ -68,6 +68,8 @@ https: $(CERTS)/server.crt
 	APP_PORT=$(APP_PORT) HTTP_PORT=$(HTTP_PORT) HTTPS_PORT=$(HTTPS_PORT) \
 	docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
 	@if [ -f $(CERTS)/mdns.pid ]; then kill `cat $(CERTS)/mdns.pid` 2>/dev/null || true; fi
+	@# Stop every stale publisher for this name (an old LAN_IP can outlive the pid file).
+	@pkill -f "^avahi-publish -a -R $(HTTPS_HOST) " 2>/dev/null || true
 	@setsid nohup avahi-publish -a -R $(HTTPS_HOST) $(LAN_IP) >/dev/null 2>&1 & echo $$! > $(CERTS)/mdns.pid
 	@echo "Kellerkind: $(HTTPS_URL) ($(LAN_IP)) — install $(CERTS)/ca.crt on each phone first"
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 test('own code at creation, change keeps the old label working, taken code is refused, icon shows', async ({ page }) => {
   await page.goto('/boxes')

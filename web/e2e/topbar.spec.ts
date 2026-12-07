@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // KK-UI-01: the top bar shows the brand once and is at most 56 px high on the phone.
 async function open(page: Page, household: string) {

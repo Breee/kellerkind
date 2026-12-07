@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator } from './test'
 import { addItem, addPlace, addRoom } from './helpers'
 
 // KK-UI-08: a name of 25 characters is read in full on the phone.

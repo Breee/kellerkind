@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator } from './test'
 
 // F08-01: save stays in reach in the box sheet, the symbols are folded and named.
 async function inView(locator: Locator) {

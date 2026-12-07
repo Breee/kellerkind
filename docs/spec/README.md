@@ -88,6 +88,7 @@ One installation = one household. Several people share the same inventory. Each 
 | [F19-plan.md](features/F19-plan.md) | 5 | Plan of a room from above and of a shelf from the front, as a grid of blocks |
 | [F20-item-types.md](features/F20-item-types.md) | 4 | Item types, add sheet that fills a box in one go, remembered barcodes |
 | [F21-tour.md](features/F21-tour.md) | 4 | Guided tour on first visit, replay in Konto |
+| [F22-compartments.md](features/F22-compartments.md) | 4 | Compartments in a box (freezer drawers); item names one |
 
 ## Decisions already taken
 

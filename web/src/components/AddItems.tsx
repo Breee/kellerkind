@@ -7,6 +7,7 @@ import { formatExpiry } from '@/lib/expiry'
 import { runWrite } from '@/lib/writes'
 import { normaliseSearch } from '@/lib/search'
 import { boxCode, locationPath } from '@/lib/paths'
+import { parseCompartments } from '@/lib/compartments'
 import { lookupBarcode, validBarcode } from '@/lib/lookup'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
@@ -39,6 +40,7 @@ interface Draft {
   kind: string
   opened: boolean
   tag: string
+  compartment: string
 }
 
 interface Saved { id: string; created: boolean; delta: number }
@@ -47,7 +49,7 @@ function emptyDraft(type: ItemType | null): Draft {
   return {
     name: '', quantity: '1', unit: 'pcs', expiry: '', barcode: '', notes: '', photo: null, size: '',
     person: type === 'clothes' ? localStorage.getItem('kk.lastPerson') ?? '' : '',
-    season: '', frozen_on: type === 'freezer' ? today() : '', kind: '', opened: false, tag: '',
+    season: '', frozen_on: type === 'freezer' ? today() : '', kind: '', opened: false, tag: '', compartment: '',
   }
 }
 
@@ -56,7 +58,8 @@ const filled = (draft: Draft) => Boolean(draft.name.trim() || draft.barcode.trim
 const chip = (active: boolean) =>
   `min-h-11 rounded-full border px-3 text-[12px] font-semibold ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`
 
-export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: ItemType | null; onClose: (added: string[]) => void }) {
+export function AddItems({ box, type: boxType, compartment: startCompartment = '', onClose }: { box: BoxRow; type: ItemType | null; compartment?: string; onClose: (added: string[]) => void }) {
+  const compartmentNames = parseCompartments(box.compartments)
   const t = useT()
   const locale = useLocale()
   const allItems = useReplicaList<ItemRow>('item', false)
@@ -64,7 +67,7 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
   const boxItems = items.filter((item) => item.box_id === box.id)
   // F20-02: the box's type is only the default; each item picks its own.
   const [type, setType] = useState<ItemType | null>(boxType)
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft(type))
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(type), compartment: startCompartment }))
   const [saved, setSaved] = useState<Saved[]>([])
   const touched = useRef<string[]>([])
   const [manual, setManual] = useState(() => localStorage.getItem('kk.addMode') === 'manual')
@@ -90,7 +93,8 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
   live.current = { draft, boxItems, allItems, items }
   const busy = useRef(Promise.resolve(true))
 
-  useEffect(() => { setType(boxType); setDraft(emptyDraft(boxType)) }, [boxType])
+  // Runs on mount too: keep the compartment the sheet was opened for.
+  useEffect(() => { setType(boxType); setDraft({ ...emptyDraft(boxType), compartment: startCompartment }) }, [boxType])
 
   const patch = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
 
@@ -138,7 +142,7 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
       notes: current.notes, photo_id: current.photo?.id ?? null, sort: rows.length,
       size: current.size.trim(), person: current.person.trim(), season: current.season, kind: current.kind,
       frozen_on: type === 'freezer' ? current.frozen_on || null : null, opened: current.opened, tag: current.tag.trim(),
-      item_type: type ?? '',
+      item_type: type ?? '', compartment: current.compartment,
     }
     const problem = validateItem(payload, liveItems, '')
     if (problem) { setError(t(problem)); return false }
@@ -294,6 +298,18 @@ export function AddItems({ box, type: boxType, onClose }: { box: BoxRow; type: I
               <Icon size={15} />{t(value ? (type === 'pantry' ? 'items.addModeManual' : 'items.addModeNoBarcode') : 'items.addModeScan')}
             </button>
           ))}
+        </div>
+      )}
+
+      {compartmentNames.length > 0 && (
+        <div className="mb-4">
+          <Field label={t('items.compartment')}>
+            <select className={inputClass} value={draft.compartment} data-testid="add-compartment"
+              onChange={(e) => patch({ compartment: e.target.value })}>
+              <option value="">{t('items.compartmentNone')}</option>
+              {compartmentNames.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </Field>
         </div>
       )}
 

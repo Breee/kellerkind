@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plu
 import { useLocale, useT, type MessageKey } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
+import { parseCompartments } from '@/lib/compartments'
 import { locationPath } from '@/lib/paths'
 import { planSpot, withShelfLayout } from '@/lib/plan'
 import { Whereabouts } from '@/components/Whereabouts'
@@ -144,10 +145,16 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [person, setPerson] = useState('')
   const [season, setSeason] = useState('')
   const [tag, setTag] = useState('')
+  const [compartment, setCompartment] = useState('')
   const [kind, setKind] = useState('')
   const [frozenOn, setFrozenOn] = useState('')
   const [opened, setOpened] = useState(false)
   const [adding, setAdding] = useState(false)
+  // The compartment a new article starts in (from a compartment's own add button).
+  const [addCompartment, setAddCompartment] = useState('')
+  // F22-07: drag an item onto another compartment of the box.
+  const [dragItem, setDragItem] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [added, setAdded] = useState<string[]>([])
   const [deleteItem, setDeleteItem] = useState<ItemRow | null>(null)
   const [barcodeHint, setBarcodeHint] = useState('')
@@ -194,6 +201,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setPerson(item.person)
     setSeason(item.season)
     setTag(item.tag)
+    setCompartment(item.compartment ?? '')
     setKind(item.kind)
     setFrozenOn(item.frozen_on ?? '')
     setOpened(item.opened)
@@ -225,13 +233,20 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     }
   }
 
+  // F22-07: moves an item to another compartment ('' = none) of the same box.
+  async function moveToCompartment(item: ItemRow, target: string) {
+    if ((item.compartment ?? '') === target) return
+    const message = await runWrite(() => writeEntity('item', { compartment: target }, item.id))
+    if (message) setError(message)
+  }
+
   async function saveItem(event: FormEvent) {
     event.preventDefault()
     const payload = {
       box_id: id, name: name.trim(), quantity: Number(quantity) || 0, unit,
       expiry: expiry || null, barcode: barcode.trim() || null, product_name: null, notes,
       photo_id: itemPhoto?.id ?? (itemPhotoRemoved ? null : itemPhotoSha),
-      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, frozen_on: frozenOn || null, opened, item_type: editType ?? '',
+      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, compartment, frozen_on: frozenOn || null, opened, item_type: editType ?? '',
       sort: itemId ? (items.find((item) => item.id === itemId)?.sort ?? boxItems.length) : boxItems.length,
     }
     const problem = validateItem(payload, items, itemId ?? '')
@@ -289,11 +304,49 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setConfirmCode(false)
   }
 
+  const compartmentNames = parseCompartments(box?.compartments)
   const extras = (item: ItemRow) => [
-    item.size, item.person, item.season && t(`season.${item.season}` as MessageKey), item.tag,
+    item.compartment, item.size, item.person, item.season && t(`season.${item.season}` as MessageKey), item.tag,
     item.kind && t(`kind.${item.kind}` as MessageKey), item.opened && t('items.opened'),
   ].filter(Boolean).join(' · ')
   const editItem = itemId ? boxItems.find((item) => item.id === itemId) : undefined
+  const renderItem = (item: ItemRow) => {
+    const level = expiryLevel(item.expiry)
+    return (
+      <div key={item.id} draggable={compartmentNames.length > 0} onDragStart={() => setDragItem(item.id)} onDragEnd={() => { setDragItem(null); setDropTarget(null) }}
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-3.5 md:flex-nowrap ${added.includes(item.id) ? 'bg-primary/[.07]' : ''} ${dragItem === item.id ? 'opacity-40' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
+              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-3 text-left md:basis-0">
+                {item.photo_id && <PhotoThumb sha={item.photo_id} />}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    {level !== 'none' && (
+                      <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
+                        className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
+                    )}
+                    <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-[13px] font-semibold" data-testid="item-name">{namePending(item) ? t('items.namePending') : item.name}</span>
+                  </span>
+                  {extras(item) && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground" data-testid="item-extras">{extras(item)}</span>}
+                  {item.expiry && (
+                    <span className={`code mt-1 block text-[10px] ${level === 'expired' ? 'text-destructive' : level === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
+                      {formatExpiry(item.expiry, locale)}
+                    </span>
+                  )}
+                </span>
+              </button>
+              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
+              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
+              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={16} /></button>
+              {compartmentNames.length > 0 && (
+                <select aria-label={t('items.moveTo')} data-testid="item-move" value={item.compartment ?? ''} onChange={(e) => void moveToCompartment(item, e.target.value)}
+                  className="min-h-11 max-w-[140px] rounded-full border border-white/[.12] bg-secondary px-2 text-[11px] text-muted-foreground">
+                  <option value="">{t('items.compartmentNone')}</option>
+                  {compartmentNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              )}
+              <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={16} /></button>
+            </div>
+    )
+  }
 
   return (
     <section className="page-wide flex flex-col px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
@@ -332,41 +385,53 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       <div className="mt-7 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
         <div className="flex gap-2">
-          <Button onClick={() => { setError(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
+          <Button onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
         </div>
       </div>
-      <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
-        {boxItems.length === 0 && <Empty icon="addItem" text={t('items.empty')} className="p-4" />}
-        {boxItems.map((item) => {
-          const level = expiryLevel(item.expiry)
-          return (
-            <div key={item.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-3.5 md:flex-nowrap ${added.includes(item.id) ? 'bg-primary/[.07]' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
-              <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-3 text-left md:basis-0">
-                {item.photo_id && <PhotoThumb sha={item.photo_id} />}
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    {level !== 'none' && (
-                      <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
-                        className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
-                    )}
-                    <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-[13px] font-semibold" data-testid="item-name">{namePending(item) ? t('items.namePending') : item.name}</span>
-                  </span>
-                  {extras(item) && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground" data-testid="item-extras">{extras(item)}</span>}
-                  {item.expiry && (
-                    <span className={`code mt-1 block text-[10px] ${level === 'expired' ? 'text-destructive' : level === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
-                      {formatExpiry(item.expiry, locale)}
-                    </span>
-                  )}
-                </span>
-              </button>
-              <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
-              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
-              <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={16} /></button>
-              <button aria-label={t('items.delete')} data-testid="item-delete-open" onClick={() => setDeleteItem(item)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"><Trash2 size={16} /></button>
-            </div>
-          )
-        })}
-      </Card>
+      {boxItems.length === 0 && <Card className="mt-3 overflow-hidden"><Empty icon="addItem" text={t('items.empty')} className="p-4" /></Card>}
+      {compartmentNames.length === 0 ? (
+        <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
+          {boxItems.map(renderItem)}
+        </Card>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2" data-testid="compartment-groups">
+          {[...compartmentNames, ''].map((name) => {
+            const rows = boxItems.filter((item) => (item.compartment ?? '') === name)
+            if (name === '' && rows.length === 0) return null
+            const title = name || t('items.compartmentNone')
+            return (
+              <details key={name || 'none'} open data-testid="compartment-group"
+                onDragOver={(e) => { if (dragItem) { e.preventDefault(); setDropTarget(name) } }}
+                onDragLeave={() => setDropTarget((current) => current === name ? null : current)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const moved = boxItems.find((item) => item.id === dragItem)
+                  setDropTarget(null); setDragItem(null)
+                  if (moved) void moveToCompartment(moved, name)
+                }}
+                className={`group overflow-hidden rounded-2xl border bg-card ${dropTarget === name ? 'border-primary' : 'border-white/[.08]'}`}>
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13px] font-semibold">
+                  <span className="flex items-center gap-2"><ChevronDown size={15} className="transition-transform group-open:rotate-180" />{title}</span>
+                  <span className="code text-[11px] text-muted-foreground">{rows.length}</span>
+                </summary>
+                <div className="divide-y divide-white/[.06] border-t border-white/[.06]">
+                  {rows.length === 0 ? (
+                    <div className="flex items-center justify-between gap-3 p-4">
+                      <p className="text-[12px] text-muted-foreground">{t('items.empty')}</p>
+                      {name && (
+                        <button type="button" data-testid="compartment-add-item" aria-label={`${t('items.add')}: ${name}`} onClick={() => { setError(''); setAddCompartment(name); setAdding(true) }}
+                          className="flex min-h-11 items-center gap-1 rounded-full border border-white/[.12] px-3 text-[12px] font-semibold text-primary">
+                          <Plus size={14} />{t('items.add')}
+                        </button>
+                      )}
+                    </div>
+                  ) : rows.map(renderItem)}
+                </div>
+              </details>
+            )
+          })}
+        </div>
+      )}
       <FormError>{!formOpen ? error : ''}</FormError>
       </div>
 
@@ -414,7 +479,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       )}
 
       {adding && (
-        <AddItems box={box} type={boxType} onClose={(ids) => { setAdded(ids); setAdding(false) }} />
+        <AddItems box={box} type={boxType} compartment={addCompartment} onClose={(ids) => { setAdded(ids); setAdding(false) }} />
       )}
 
       {deleteItem && (
@@ -481,6 +546,14 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                   </Field>
                 </div>
               </>
+            )}
+            {compartmentNames.length > 0 && (
+              <div className="mt-4"><Field label={t('items.compartment')}>
+                <select className={inputClass} value={compartment} data-testid="item-compartment" onChange={(e) => setCompartment(e.target.value)}>
+                  <option value="">{t('items.compartmentNone')}</option>
+                  {compartmentNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </Field></div>
             )}
             {type === 'things' && (
               <div className="mt-4"><Field label={t('items.tag')}><input className={inputClass} value={tag} onChange={(e) => setTag(e.target.value)} maxLength={40} /></Field></div>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { addPlace, addRoom, drillTo } from './helpers'
 
 test('box form uses a phone sheet for the location path picker', async ({ page }) => {
