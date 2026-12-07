@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "verify": {
+      "fallback_models": ["github-copilot/mai-code-2-flash", "github-copilot/claude-haiku-5.5"]
+    },
+    "review": {
+      "fallback_models": ["github-copilot/mai-code-2-flash", "github-copilot/claude-haiku-5.5"]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Kellerkind — Agent Rules
 
-Offline-first storage and pantry tracker: boxes with QR codes, scan to see the content.
+Offline-first storage and pantry tracker: boxes with QR codes, scan to see the content. Dev guide: `docs/development.md` (map, commands, gotchas). Code map: `docs/architecture.md`. Read both before you build or test.
 
 | Path | What |
 |---|---|
@@ -10,35 +10,29 @@ Offline-first storage and pantry tracker: boxes with QR codes, scan to see the c
 | `pocs/NN-name/` | Proofs of concept (run script, README with result) |
 | `.opencode/skills/project-management/` | Issue types, project fields, GOOD/DONE/PROOF/REVIEW workflow |
 
-## HARD RULE: spec first
+## Hard rules
 
-Behaviour is defined in `docs/spec/` before it is built. A change of behaviour changes the spec in the same commit series. A decision between options gets an ADR in `docs/adr/`.
+1. **Spec first.** Behaviour lives in `docs/spec/` and is defined before it is built. A behaviour change updates the spec in the same commit series. A choice between options gets an ADR in `docs/adr/`.
+2. **Never hack around limitations.** If a browser, library or tool limits you, stop. Do not disable checks, add retries that hide the error, or copy and patch library code. Then:
+   1. Add a `ai-docs/caveats.md` entry (C-number) with the exact symptom and versions.
+   2. Check upstream: a newer version that fixes it (try it in a PoC), else an open issue or PR (link it), else a bug report at `ai-docs/upstream/<project>-<slug>.md`.
+   3. Tell the user and let them decide. A documented config option needs user approval as an ADR first.
+3. **Research and PoC before building.** Read the docs of any library or tool you build on, and put the sources in the issue. Show it works in `pocs/NN-name/` before it goes into the app. This applies above all to offline storage, sync and QR scanning.
+4. **Issues are the truth.** Every work item has a GitHub issue before work starts, with one `type:` label (feature, enhancement, bug, security, caveat, upstream) and a Phase (plus Severity for bug, security, caveat). It is on project 4 (https://github.com/users/Breee/projects/4). Milestones are not used. Load the `project-management` skill before creating, starting or closing work.
+   - The issue body states **GOOD** (target quality bar) and **DONE** (checkable exit criteria).
+   - Commits use `<what> (#N)`. Push to `origin main` after each closed issue.
+   - Closing needs a **PROOF** comment (commits, exact commands, decisive output) and a **REVIEW** comment (subagent findings and how they were resolved).
+   - Status changes (blocked, postponed, moved, not planned) are reflected at once in project fields, the `status:blocked` label, and a comment with the reason.
 
-## HARD RULE: never hack around limitations
+## Efficiency
 
-If you hit a limitation that may be a bug or a design flaw in a browser, a library, a tool, or anything else:
+- Hand off noisy work to the project agents in `.opencode/agents/`: `verify` runs builds and tests and returns only counts and failures. `review` checks a change against the issue's GOOD/DONE, read-only.
+- Throttle builds and tests: `nice -n 19 taskset -c 0-3`.
+- Run `npm run build` before Playwright, because e2e tests the built bundle.
+- Run only the affected specs first, then the full suite once.
+- Filter output and read files in line ranges. Keep replies short.
 
-1. Stop. Do not work around it (no disabled checks, no retries that hide the error, no copied and patched library code).
-2. Write it down: `ai-docs/caveats.md` entry (C-number) with the exact symptom and versions.
-3. Look upstream, in this order, and write the result into the caveat:
-   1. Is there a newer version that fixes it? Read its release notes and try it in a PoC.
-   2. Else: is there an open issue or pull request that fixes it? Link it.
-   3. Else: write a submittable bug report: `ai-docs/upstream/<project>-<slug>.md` (upstream issue template, repro, expected vs actual, versions).
-4. Tell the user and let them decide. A documented, intended config option may only be used if the user approves it as a decision (new ADR in `docs/adr/`).
+## Live deploy (local)
 
-## HARD RULE: research and PoC before building
-
-1. Research first: read the docs of the library or tool before you build on it or say what it can or cannot do. Sources go into the issue.
-2. PoC second: show it works in `pocs/NN-name/` before it goes into the app. This applies above all to offline storage, sync and QR scanning.
-3. Only then build it into Kellerkind, from what the PoC showed.
-
-## HARD RULE: project management
-
-GitHub issues + GitHub Project **kellerkind** (https://github.com/users/Breee/projects/4) are the source of truth and must be up to date at all times. Milestones are not used. Load skill `project-management` before creating, starting, or closing work.
-
-1. Every work item has an issue before work starts: one `type:` label (feature, enhancement, bug, security, caveat, upstream; templates in `.github/ISSUE_TEMPLATE/`), added to the project with Phase (+ Severity for bug/security/caveat). No untracked work.
-2. Every issue states **GOOD** (the target behaviour/quality bar) and **DONE** (checkable exit criteria) in its body.
-3. Commits reference the issue: `<what> (#N)`. Push to `origin main` after every closed issue.
-4. Closing requires **PROOF**: a comment with commit(s) and the exact commands run + decisive output that show each DONE criterion met.
-5. Closing requires **REVIEW**: a subagent reviews the change/result against GOOD/DONE before closing; findings and their resolution go into the closing comment.
-6. Status changes (blocked, postponed, moved, not planned) are reflected immediately: project Status/Phase/Sprint, `status:blocked` label, comment with reason.
+- After app changes: `npm run build`, then `make https` from the repo root. This rebuilds and restarts the local instance at `https://kellerkind.local` (docker compose `up -d --build`, shared Traefik, mDNS/avahi).
+- Restart before verifying the running system. Check `GET /api/health`: a local build reports `"version":"dev"`, so a release tag there means the wrong image is running.
