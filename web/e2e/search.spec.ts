@@ -66,6 +66,7 @@ test('fuzzy search finds typos and umlaut-free spelling offline (F15-06)', async
   await addItem(page, 'Hafermilch')
 
   await page.goto('/search')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   const input = page.locator('[data-testid="search-input"]')
   await context.setOffline(true)
   await input.fill('Kichrebsen')

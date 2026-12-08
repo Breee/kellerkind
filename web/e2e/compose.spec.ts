@@ -23,6 +23,7 @@ test('compose stack: setup, login, box, scan route, offline edit, sync', async (
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
   const box = new URL(page.url()).pathname
 
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
   await addItem(page, 'Offline Brot')
   await context.setOffline(false)

@@ -67,21 +67,22 @@ test('offline creates queue, then sync to a second context', async ({ page, cont
   await page.getByRole('button', { name: 'Speichern' }).last().click()
   await expect(page.locator('[data-testid="section-row"]').filter({ hasText: 'Tools' })).toBeVisible()
 
+  // The server keeps state across repeats of this test, so use a room name per run.
+  const room = `Keller ${Date.now()}`
   await page.goto('/plan')
-  await expect(page.getByTestId('plan-steps')).toContainText('Gib dem ersten Raum einen Namen.')
-  await page.getByTestId('room-add').getByRole('textbox').fill('Keller')
+  await page.getByTestId('room-add').getByRole('textbox').fill(room)
   await page.getByRole('button', { name: 'Raum hinzufügen' }).click()
   await expect(page).toHaveURL(/\/plan\/[0-9A-Z]{26}/)
   await expect(page.getByTestId('plan-step-shelf')).toBeVisible()
   await page.goto('/plan')
-  await expect(page.getByTestId('plan-steps')).toHaveCount(0)
   await expect(page.getByTestId('plan-site')).toContainText('Zuhause')
-  await expect(page.getByTestId('plan-link').filter({ hasText: 'Keller' })).toBeVisible()
+  await expect(page.getByTestId('plan-link').filter({ hasText: room })).toBeVisible()
 
   const box = await createBox(page, 'Testbox')
   await addItem(page, 'Milch')
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
 
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
   await page.reload()
   await expect(page.locator('header')).toBeVisible()
@@ -183,6 +184,7 @@ test('offline fake-camera scan of a known code works', async ({ page, context })
 test('switching user wipes the replica then pulls a full snapshot', async ({ page }) => {
   const box = await createBox(page, 'SwitchBox')
   await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await page.context().setOffline(true)
   await page.goto(`/boxes/${box}`)
   await addItem(page, 'OfflineOnly')

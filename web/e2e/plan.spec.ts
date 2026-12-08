@@ -433,11 +433,14 @@ test('several blocks or boxes are picked with a frame or Shift + click and moved
 })
 
 test('a room has a size in cells: drawn in that proportion, not smaller than what stands in it', async ({ page, browser }) => {
-  await addRoom(page, 'Langkeller')
+  // The server keeps state across repeats: names are unique per run.
+  const room = `Langkeller ${Date.now()}`
+  const place = `Langregal ${Date.now()}`
+  await addRoom(page, room)
   const grid = page.getByTestId('plan-grid')
   await expect(grid).toHaveAttribute('data-grid', '12,12')
-  await addPlace(page, 'shelf', 'Langregal', 4, 2)
-  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '4,2,2,2')
+  await addPlace(page, 'shelf', place, 4, 2)
+  await expect(block(page, place)).toHaveAttribute('data-block', '4,2,2,2')
   await page.getByTestId('plan-room-open').click()
   const size = page.getByTestId('room-size')
   for (let i = 0; i < 6; i++) await size.getByRole('button', { name: 'Felder breit −' }).click()
@@ -452,10 +455,10 @@ test('a room has a size in cells: drawn in that proportion, not smaller than wha
   await expect(page.getByTestId('room-w')).toHaveText('6')
   await page.getByTestId('plan-room').getByRole('button', { name: 'Schließen' }).click()
   await expect(page.getByTestId('plan-room')).toHaveCount(0)
-  await drag(page, block(page, 'Langregal'), 5, 5)
-  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '4,2,2,2')
-  await drag(page, block(page, 'Langregal'), -4, 0)
-  await expect(block(page, 'Langregal')).toHaveAttribute('data-block', '0,2,2,2')
+  await drag(page, block(page, place), 5, 5)
+  await expect(block(page, place)).toHaveAttribute('data-block', '4,2,2,2')
+  await drag(page, block(page, place), -4, 0)
+  await expect(block(page, place)).toHaveAttribute('data-block', '0,2,2,2')
   await page.getByTestId('plan-room-open').click()
   await page.getByTestId('room-size').getByRole('button', { name: 'Felder breit −' }).click()
   await expect(grid).toHaveAttribute('data-grid', '5,4')
@@ -465,7 +468,7 @@ test('a room has a size in cells: drawn in that proportion, not smaller than wha
   await page.goto('/boxes')
   await page.getByRole('button', { name: 'Neue Box' }).click()
   await page.getByLabel('Name (optional)').fill('Langkiste')
-  await drillTo(page, 'Zuhause', 'Langkeller', 'Langregal')
+  await drillTo(page, 'Zuhause', room, place)
   await expect(page.getByTestId('where-room').locator('[data-grid]')).toHaveAttribute('data-grid', '5,4')
   await page.getByRole('button', { name: 'Speichern' }).click()
 
@@ -473,7 +476,7 @@ test('a room has a size in cells: drawn in that proportion, not smaller than wha
   const second = await other.newPage()
   await expect(async () => {
     await second.goto(page.url().replace(/\/boxes\/.*/, '/plan'))
-    await second.getByTestId('plan-link').filter({ hasText: 'Langkeller' }).click({ timeout: 5000 })
+    await second.getByTestId('plan-link').filter({ hasText: room }).click({ timeout: 5000 })
     await expect(second.getByTestId('plan-grid')).toHaveAttribute('data-grid', '5,4', { timeout: 3000 })
   }).toPass()
   await other.close()
