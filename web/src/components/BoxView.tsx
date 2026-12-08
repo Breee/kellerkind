@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/badge'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { QrImage } from '@/components/QrImage'
 import { BoxForm } from '@/components/BoxForm'
+import { itemIconPath, readViewMode, writeViewMode, type BoxViewMode } from '@/lib/boxview'
 import { Sheet } from '@/components/Sheet'
 import { Confirm } from '@/components/Confirm'
 import { AddItems } from '@/components/AddItems'
@@ -127,6 +128,13 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const locations = useMemo(() => withShelfLayout(storedLocations), [storedLocations])
   const photos = useReplicaList<PhotoRow>('photo')
   useEffect(() => { recordRecentBox(id) }, [id])
+  // F23-01: list or tiles, per device.
+  const [viewMode, setViewModeState] = useState<BoxViewMode>(() => readViewMode(typeof window === 'undefined' ? null : window.localStorage))
+  function setViewMode(mode: BoxViewMode) {
+    setViewModeState(mode)
+    writeViewMode(typeof window === 'undefined' ? null : window.localStorage, mode)
+  }
+
   const [editing, setEditing] = useState(false)
   const [itemId, setItemId] = useState<string | null>(null)
   const [editType, setEditType] = useState<ItemType | null>(null)
@@ -348,6 +356,22 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     )
   }
 
+  // F23-02: a tile is one item: icon, name, quantity. Tap opens the item.
+  const renderTiles = (rows: ItemRow[]) => (
+    <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="item-tiles">
+      {rows.map((item) => (
+        <li key={item.id}>
+          <button type="button" onClick={() => startItem(item)} data-testid="item-tile"
+            className="flex h-full min-h-11 w-full flex-col items-center gap-2 rounded-2xl border border-white/[.08] bg-card p-4 text-center">
+            <img src={itemIconPath(item, boxType)} alt="" className="size-12 text-foreground" />
+            <span className="line-clamp-2 break-words text-[13px] font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
+            <span className="code text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
     <section className="page-wide flex flex-col px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
       <div className="order-1 lg:col-start-1 lg:row-start-1">
@@ -385,14 +409,25 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       <div className="mt-7 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
         <div className="flex gap-2">
+          <div role="group" aria-label={t('items.viewLabel')} className="flex rounded-full border border-white/[.12] p-0.5">
+            {(['list', 'tiles'] as const).map((mode) => (
+              <button key={mode} type="button" aria-pressed={viewMode === mode} data-testid={`view-${mode}`}
+                onClick={() => setViewMode(mode)}
+                className={`min-h-11 rounded-full px-3 text-[11px] font-semibold ${viewMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
+                {mode === 'list' ? t('items.viewList') : t('items.viewTiles')}
+              </button>
+            ))}
+          </div>
           <Button data-tour="item-add" onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
         </div>
       </div>
       {boxItems.length === 0 && <Card className="mt-3 overflow-hidden"><Empty icon="addItem" text={t('items.empty')} className="p-4" /></Card>}
       {compartmentNames.length === 0 ? (
+        viewMode === 'tiles' ? renderTiles(boxItems) : (
         <Card className="mt-3 divide-y divide-white/[.06] overflow-hidden">
           {boxItems.map(renderItem)}
         </Card>
+        )
       ) : (
         <div className="mt-3 flex flex-col gap-2" data-testid="compartment-groups">
           {[...compartmentNames, ''].map((name) => {
@@ -425,7 +460,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                         </button>
                       )}
                     </div>
-                  ) : rows.map(renderItem)}
+                  ) : viewMode === 'tiles' ? renderTiles(rows) : rows.map(renderItem)}
                 </div>
               </details>
             )
