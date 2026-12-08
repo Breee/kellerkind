@@ -28,7 +28,7 @@ import { Badge } from '@/components/ui/badge'
 import { Field, FormActions, FormError, inputClass } from '@/components/forms'
 import { QrImage } from '@/components/QrImage'
 import { BoxForm } from '@/components/BoxForm'
-import { itemIconPath, readViewMode, writeViewMode, type BoxViewMode } from '@/lib/boxview'
+import { tileIconPath, quantityStep, parseQuantity, readViewMode, writeViewMode, type BoxViewMode } from '@/lib/boxview'
 import { Sheet } from '@/components/Sheet'
 import { Confirm } from '@/components/Confirm'
 import { AddItems } from '@/components/AddItems'
@@ -97,6 +97,30 @@ function UnknownCode({ code }: { code: string }) {
 // F23: tiles use only the app palette (index.css): dark surface, lime icon, off-white label.
 function tileSurface(): string {
   return 'bg-secondary border border-white/[.08]'
+}
+
+// Item icon as a CSS mask: an <img> does not inherit currentColor, so the icon would stay black.
+function ItemIcon({ item, boxType, className, testId }: { item: ItemRow; boxType: ItemType | null; className: string; testId?: string }) {
+  const url = `url(${tileIconPath(item, boxType)})`
+  return (
+    <span aria-hidden="true" data-testid={testId} className={className}
+      style={{ maskImage: url, WebkitMaskImage: url, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center' }} />
+  )
+}
+
+// Editable quantity: +/- use the unit step; typing saves on blur or Enter.
+function QuantityField({ item, locale, onCommit }: { item: ItemRow; locale: string; onCommit: (value: string) => void }) {
+  const t = useT()
+  const unit = item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit
+  return (
+    <label className="code flex min-w-16 flex-col items-center text-[11px] text-primary">
+      <input type="text" inputMode="decimal" aria-label={t('items.quantity')} data-testid="item-quantity" defaultValue={item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB')}
+        onBlur={(e) => onCommit(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        className="w-16 rounded-md bg-transparent text-center text-primary focus:bg-secondary focus:outline-none" />
+      <span className="text-[10px] text-muted-foreground">{unit}</span>
+    </label>
+  )
 }
 
 export function BoxView({ id, code }: { id?: string; code?: string }) {
@@ -283,8 +307,16 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setBarcodeScan(false)
   }
 
-  async function step(item: ItemRow, delta: number) {
-    await runWrite(() => writeEntity('item', { quantity: Math.max(0, item.quantity + delta) }, item.id))
+  async function step(item: ItemRow, direction: -1 | 1) {
+    await runWrite(() => writeEntity('item', { quantity: Math.max(0, item.quantity + direction * quantityStep(item.unit)) }, item.id))
+  }
+
+  // Typed quantity: saved on blur or Enter when it is a valid number and changed.
+  async function commitQuantity(item: ItemRow, value: string) {
+    const next = parseQuantity(value)
+    if (next === null) return
+    if (next === item.quantity) return
+    await runWrite(() => writeEntity('item', { quantity: next }, item.id))
   }
 
   async function moveItem(item: ItemRow, target: string) {
@@ -329,7 +361,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       <div key={item.id} draggable={compartmentNames.length > 0} onDragStart={() => setDragItem(item.id)} onDragEnd={() => { setDragItem(null); setDropTarget(null) }}
         className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-3.5 md:flex-nowrap ${added.includes(item.id) ? 'bg-primary/[.07]' : ''} ${dragItem === item.id ? 'opacity-40' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
               <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-3 text-left md:basis-0">
-                {item.photo_id && <PhotoThumb sha={item.photo_id} />}
+                {item.photo_id ? <PhotoThumb sha={item.photo_id} /> : <ItemIcon item={item} boxType={boxType} className="size-9 shrink-0 bg-primary" />}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     {level !== 'none' && (
@@ -347,7 +379,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                 </span>
               </button>
               <button aria-label={t('items.stepDown')} onClick={() => void step(item, -1)} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Minus size={16} /></button>
-              <span className="code min-w-12 text-center text-[11px] text-primary">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
+              <QuantityField key={`${item.id}-${item.quantity}`} item={item} locale={locale} onCommit={(value) => void commitQuantity(item, value)} />
               <button aria-label={t('items.stepUp')} onClick={() => void step(item, 1)} className="flex size-11 items-center justify-center rounded-full border border-white/[.1] text-muted-foreground"><Plus size={16} /></button>
               {compartmentNames.length > 0 && (
                 <select aria-label={t('items.moveTo')} data-testid="item-move" value={item.compartment ?? ''} onChange={(e) => void moveToCompartment(item, e.target.value)}
@@ -369,8 +401,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           <button type="button" onClick={() => startItem(item)} data-testid="item-tile"
             className={`flex h-full min-h-11 w-full flex-col items-center gap-2 rounded-2xl p-4 text-center text-foreground ${tileSurface()}`}>
             {/* A CSS mask, not <img>: an <img> does not inherit currentColor, so the icon would stay black. */}
-            <span aria-hidden="true" data-testid="item-tile-icon" className="size-12 bg-primary"
-              style={{ maskImage: `url(${itemIconPath(item, boxType)})`, WebkitMaskImage: `url(${itemIconPath(item, boxType)})`, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center' }} />
+            <ItemIcon item={item} boxType={boxType} className="size-12 bg-primary" testId="item-tile-icon" />
             <span className="line-clamp-2 break-words text-[13px] font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
             <span className="code text-[11px] text-muted-foreground">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
           </button>
