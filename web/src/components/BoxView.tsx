@@ -94,16 +94,9 @@ function UnknownCode({ code }: { code: string }) {
   )
 }
 
-// F23, Bring-style tiles: a muted solid colour per item type, white icon and label.
-const TILE_COLOUR: Record<string, string> = {
-  pantry: 'bg-[#2a9d8f]',
-  freezer: 'bg-[#457b9d]',
-  clothes: 'bg-[#e76f51]',
-  things: 'bg-[#6d597a]',
-  supplies: 'bg-[#bc6c25]',
-}
-function tileColour(item: ItemRow, boxType: ItemType | null): string {
-  return TILE_COLOUR[itemItemType(item, boxType) ?? ''] ?? 'bg-[#4a5560]'
+// F23: tiles use only the app palette (index.css): dark surface, lime icon, off-white label.
+function tileSurface(): string {
+  return 'bg-secondary border border-white/[.08]'
 }
 
 export function BoxView({ id, code }: { id?: string; code?: string }) {
@@ -374,12 +367,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       {rows.map((item) => (
         <li key={item.id}>
           <button type="button" onClick={() => startItem(item)} data-testid="item-tile"
-            className={`flex h-full min-h-11 w-full flex-col items-center gap-2 rounded-2xl p-4 text-center text-white ${tileColour(item, boxType)}`}>
+            className={`flex h-full min-h-11 w-full flex-col items-center gap-2 rounded-2xl p-4 text-center text-foreground ${tileSurface()}`}>
             {/* A CSS mask, not <img>: an <img> does not inherit currentColor, so the icon would stay black. */}
-            <span aria-hidden="true" data-testid="item-tile-icon" className="size-14 bg-white"
+            <span aria-hidden="true" data-testid="item-tile-icon" className="size-12 bg-primary"
               style={{ maskImage: `url(${itemIconPath(item, boxType)})`, WebkitMaskImage: `url(${itemIconPath(item, boxType)})`, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center' }} />
             <span className="line-clamp-2 break-words text-[13px] font-semibold">{namePending(item) ? t('items.namePending') : item.name}</span>
-            <span className="code text-[11px] text-white/80">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
+            <span className="code text-[11px] text-muted-foreground">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
           </button>
         </li>
       ))}
