@@ -71,10 +71,22 @@ test('fuzzy search finds typos and umlaut-free spelling offline (F15-06)', async
   await context.setOffline(true)
   await input.fill('Kichrebsen')
   await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Kichererbsen' }).first()).toBeVisible()
+  await expect(page.getByTestId('search-approximate').first()).toHaveText('Ähnlich')
   await input.fill('Oel')
   await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Olivenöl' }).first()).toBeVisible()
   await input.fill('Milch Hafer')
   await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Hafermilch' }).first()).toBeVisible()
+})
+
+// F15-06, #78: an empty result offers "Neu anlegen" with the typed text as the box name.
+test('an empty search offers Neu anlegen with the query as the box name (F15-06)', async ({ page }) => {
+  await page.goto('/search')
+  const query = `Wintersachen ${Date.now()}`
+  await page.locator('[data-testid="search-input"]').fill(query)
+  await page.getByTestId('search-create').click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
+  await expect(page.getByRole('heading', { name: new RegExp(query) })).toBeVisible()
 })
 
 // F15-04, #44

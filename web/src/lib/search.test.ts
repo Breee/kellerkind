@@ -94,3 +94,15 @@ describe('fuzzy search (F15-06)', () => {
     expect(find('Kühlschrank')).toEqual([])
   })
 })
+
+describe('approximate hits (F15-06)', () => {
+  it('marks typo hits as approximate and exact hits as not', () => {
+    const boxes = [box('b1', 'Keller')]
+    const items = [item('i1', 'Kichererbsen', 'b1'), item('i2', 'Kichererbsen Dose', 'b1')]
+    const exact = searchReplica('Kichererbsen', items, boxes, [], []).items
+    expect(exact.every((result) => result.approximate === false)).toBe(true)
+    const typo = searchReplica('Kichrebsen', items, boxes, [], []).items
+    expect(typo.length).toBeGreaterThan(0)
+    expect(typo.every((result) => result.approximate === true)).toBe(true)
+  })
+})

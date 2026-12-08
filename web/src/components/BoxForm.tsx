@@ -20,15 +20,15 @@ import { boxItemType } from '@/lib/itemtypes'
 import { cleanCompartments, compartmentProblem, parseCompartments, serialiseCompartments, MAX_COMPARTMENTS } from '@/lib/compartments'
 
 export function BoxForm({
-  box, codeId, onDone,
-}: { box?: BoxRow; codeId?: string; onDone?: () => void }) {
+  box, codeId, onDone, initialName,
+}: { box?: BoxRow; codeId?: string; onDone?: () => void; initialName?: string }) {
   const t = useT()
   const navigate = useNavigate()
   const sections = useReplicaList<SectionRow>('section')
   const locations = useReplicaList<LocationRow>('location')
   const boxes = useReplicaList<BoxRow>('box')
   const codes = useReplicaList<CodeRow>('code', false)
-  const [name, setName] = useState(box?.name ?? '')
+  const [name, setName] = useState(box?.name ?? initialName ?? '')
   const [sectionId, setSectionId] = useState(box?.section_id ?? '')
   const [locationId, setLocationId] = useState(box?.location_id ?? '')
   const [notes, setNotes] = useState(box?.notes ?? '')

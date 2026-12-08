@@ -589,6 +589,8 @@ export const de = {
   'search.prompt': 'Tippe einen Namen, Code, Barcode oder eine Notiz.',
   'search.items': 'Artikel',
   'search.boxes': 'Boxen',
+  'search.createNew': 'Neu anlegen: „{name}“',
+  'search.approximate': 'Ähnlich',
   'search.empty': 'Keine Treffer auf diesem Gerät.',
   // F16 print
   'print.hint': 'Jede Box bekommt ein Etikett mit QR-Code. Scannen öffnet die Box.',

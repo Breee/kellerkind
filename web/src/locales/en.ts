@@ -591,6 +591,8 @@ export const en = {
   'search.prompt': 'Type a name, code, barcode or note.',
   'search.items': 'Items',
   'search.boxes': 'Boxes',
+  'search.createNew': 'Create new: “{name}”',
+  'search.approximate': 'Similar',
   'search.empty': 'No results on this device.',
   // F16 print
   'print.hint': 'Every box gets a label with a QR code. Scanning it opens the box.',

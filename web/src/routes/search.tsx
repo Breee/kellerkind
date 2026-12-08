@@ -9,6 +9,8 @@ import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 import { Card } from '@/components/ui/card'
 import { Empty } from '@/components/Empty'
+import { BoxForm } from '@/components/BoxForm'
+import { Sheet } from '@/components/Sheet'
 import { KindIcon } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/search')({
@@ -22,6 +24,7 @@ function SearchScreen() {
   const codes = useReplicaList<CodeRow>('code', false)
   const locations = useReplicaList<LocationRow>('location', false)
   const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
 
   const results = useMemo(
     () => searchReplica(query, items, boxes, codes, locations),
@@ -48,6 +51,7 @@ function SearchScreen() {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-semibold">
           {result.name}{result.kind === 'box' && result.code && result.code !== result.name ? <span className="code ml-2 text-[10px] text-muted-foreground">{result.code}</span> : null}
+          {result.approximate && <span className="pill ml-2 bg-white/[.07] text-[10px] text-muted-foreground" data-testid="search-approximate">{t('search.approximate')}</span>}
         </span>
         {where(result) && (
           <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -82,7 +86,18 @@ function SearchScreen() {
       )}
 
       {!emptyQuery && total === 0 && (
-        <Empty icon="search" text={t('search.empty')} />
+        <>
+          <Empty icon="search" text={t('search.empty')} />
+          {/* F15-06: create a box named after the query, so a missing item can be filed at once */}
+          <button type="button" className="cta mt-2" data-testid="search-create" onClick={() => setCreating(true)}>
+            {t('search.createNew', { name: query.trim() })}
+          </button>
+        </>
+      )}
+      {creating && (
+        <Sheet title={t('boxes.new')} onClose={() => setCreating(false)}>
+          <BoxForm initialName={query.trim()} onDone={() => setCreating(false)} />
+        </Sheet>
       )}
 
       {results.items.length > 0 && (
@@ -101,7 +116,7 @@ function SearchScreen() {
         <Card className="divide-y divide-white/[.06] overflow-hidden" data-testid="search-recents">
           {recents.map((box) => {
             const code = boxCode(codes, box.id)?.code ?? null
-            return row({ kind: 'box', id: box.id, name: box.name || code || '', code, location: locationPath(box.location_id, locations).join(' / ') })
+            return row({ kind: 'box', approximate: false, id: box.id, name: box.name || code || '', code, location: locationPath(box.location_id, locations).join(' / ') })
           })}
         </Card>
       )}

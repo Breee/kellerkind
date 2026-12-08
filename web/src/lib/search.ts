@@ -10,6 +10,8 @@ export function normaliseSearch(value: string): string {
 
 export interface ItemResult {
   kind: 'item'
+  /** true when the hit is a fuzzy (typo, compound, umlaut) match, not an exact substring (F15-06) */
+  approximate: boolean
   id: string
   name: string
   boxId: string
@@ -19,6 +21,7 @@ export interface ItemResult {
 
 export interface BoxResult {
   kind: 'box'
+  approximate: boolean
   id: string
   name: string
   code: string | null
@@ -44,17 +47,17 @@ export function searchReplica(
   const liveItems = items.filter((item) => !item.deleted_at)
   const itemText = (item: ItemRow) => [item.name, item.notes, item.barcode, item.product_name]
     .filter(Boolean).map(String).join(' ')
-  const itemResult = (item: ItemRow): ItemResult => {
+  const itemResult = (item: ItemRow, approximate: boolean): ItemResult => {
     const box = boxFor(item.box_id)
     return {
-      kind: 'item', id: item.id, name: item.name, boxId: item.box_id,
+      kind: 'item', approximate, id: item.id, name: item.name, boxId: item.box_id,
       boxName: box?.name || codeFor(item.box_id) || '', location: pathFor(box),
     }
   }
   const liveBoxes = boxes.filter((box) => !box.deleted_at)
   const boxText = (box: BoxRow) => [box.name, box.notes, codeFor(box.id)].filter(Boolean).map(String).join(' ')
-  const boxResult = (box: BoxRow): BoxResult => ({
-    kind: 'box', id: box.id, name: box.name || codeFor(box.id) || '',
+  const boxResult = (box: BoxRow, approximate: boolean): BoxResult => ({
+    kind: 'box', approximate, id: box.id, name: box.name || codeFor(box.id) || '',
     code: codeFor(box.id), location: pathFor(box),
   })
 
@@ -71,8 +74,10 @@ export function searchReplica(
   const boxIds = [...liveBoxes.filter(exactBox).map((box) => box.id),
     ...boxIndex.search(query).filter((id) => !liveBoxes.some((box) => box.id === id && exactBox(box)))]
 
-  const foundItems = [...new Set(itemIds)].map((id) => itemResult(itemById.get(id)!))
-  const foundBoxes = [...new Set(boxIds)].map((id) => boxResult(boxById.get(id)!))
+  const exactItemIds = new Set(liveItems.filter(exactItem).map((item) => item.id))
+  const foundItems = [...new Set(itemIds)].map((id) => itemResult(itemById.get(id)!, !exactItemIds.has(id)))
+  const exactBoxIds = new Set(liveBoxes.filter(exactBox).map((box) => box.id))
+  const foundBoxes = [...new Set(boxIds)].map((id) => boxResult(boxById.get(id)!, !exactBoxIds.has(id)))
 
   return { items: foundItems, boxes: foundBoxes }
 }
