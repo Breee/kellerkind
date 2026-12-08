@@ -58,6 +58,24 @@ test('replica search is diacritics-insensitive, grouped and offline-ready', asyn
   await expect(page).toHaveURL(new RegExp(`/boxes/${id}$`))
 })
 
+// F15-06, #78: typos, umlaut-free spelling and word order, offline.
+test('fuzzy search finds typos and umlaut-free spelling offline (F15-06)', async ({ page, context }) => {
+  await createBox(page, 'Keller')
+  await addItem(page, 'Kichererbsen')
+  await addItem(page, 'Olivenöl')
+  await addItem(page, 'Hafermilch')
+
+  await page.goto('/search')
+  const input = page.locator('[data-testid="search-input"]')
+  await context.setOffline(true)
+  await input.fill('Kichrebsen')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Kichererbsen' }).first()).toBeVisible()
+  await input.fill('Oel')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Olivenöl' }).first()).toBeVisible()
+  await input.fill('Milch Hafer')
+  await expect(page.locator('[data-testid="search-result"]').filter({ hasText: 'Hafermilch' }).first()).toBeVisible()
+})
+
 // F15-04, #44
 test('recents: a box without a name shows its code, and no dash for a missing place', async ({ page }) => {
   const { code } = await createBox(page, '')

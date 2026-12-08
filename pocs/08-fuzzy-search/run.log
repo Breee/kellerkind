@@ -1,0 +1,20 @@
+own q-gram  minisearch  kind               query
+ok   ok   typo               Kichrebsen
+MISS MISS synonym-miss       Haferdrink
+ok   ok   word-order         Milch Hafer
+ok   MISS umlaut-free        Oel
+ok   ok   umlaut             Öl
+ok   ok   plural             Ei
+ok   ok   dative-plural      Eiern
+ok   ok   exact              Campingkocher
+ok   ok   typo-dropped       Campingkocer
+ok   ok   split-compound     Stirn Lampe
+ok   ok   exact              Stirnlampe
+ok   ok   ue-transliteration Spuelmittel
+ok   ok   prefix             Toilett
+ok   ok   ß-ss-umlaut        weisse Bohnen
+ok   ok   typo               Spagetti
+ok   ok   location-word      Dachboden
+top-3 hits: own 15/16, minisearch 14/16
+5000 items: own build 16 ms, minisearch build 38 ms
+query avg ms: own 0.119, minisearch 0.397

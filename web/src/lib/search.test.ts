@@ -59,3 +59,38 @@ describe('search normalisation and grouping', () => {
     expect(result.boxes).toHaveLength(0)
   })
 })
+
+describe('fuzzy search (F15-06)', () => {
+  const boxes = [box('b1', 'Keller'), box('b2', 'Dachboden')]
+  const items = [
+    item('i1', 'Kichererbsen', 'b1'),
+    item('i2', 'Hafermilch', 'b1'),
+    item('i3', 'Campingkocher', 'b2'),
+    item('i4', 'Stirnlampe', 'b2'),
+    item('i5', 'Eier', 'b1'),
+    item('i6', 'Olivenöl', 'b1'),
+    item('i7', 'Spülmittel', 'b1'),
+  ]
+  const find = (query: string) => searchReplica(query, items, boxes, [], []).items.map((result) => result.name)
+
+  it('finds a typo', () => {
+    expect(find('Kichrebsen')).toEqual(['Kichererbsen'])
+    expect(find('Campingkocer')).toEqual(['Campingkocher'])
+  })
+
+  it('finds plurals and word-order compounds', () => {
+    expect(find('Ei')).toEqual(['Eier'])
+    expect(find('Milch Hafer')).toEqual(['Hafermilch'])
+    expect(find('Stirn Lampe')).toEqual(['Stirnlampe'])
+  })
+
+  it('folds umlauts both ways', () => {
+    expect(find('Oel')).toEqual(['Olivenöl'])
+    expect(find('spuelmittel')).toEqual(['Spülmittel'])
+  })
+
+  it('keeps exact hits first and does not match unrelated words', () => {
+    expect(find('Eier')[0]).toBe('Eier')
+    expect(find('Kühlschrank')).toEqual([])
+  })
+})

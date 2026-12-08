@@ -1,0 +1,6 @@
+{
+  "name": "poc-08-fuzzy-search",
+  "private": true,
+  "type": "module",
+  "dependencies": { "minisearch": "7.2.0" }
+}

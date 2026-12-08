@@ -1,4 +1,5 @@
 import { boxCode, locationPath } from './paths'
+import { buildFuzzyIndex } from './fuzzy'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 
 // F15-03: case- and diacritics-insensitive substring. NFD splits `ö` into `o`
@@ -40,32 +41,38 @@ export function searchReplica(
   const codeFor = (boxId: string) => boxCode(codes, boxId)?.code ?? null
   const pathFor = (box: BoxRow | undefined) => locationPath(box?.location_id ?? null, locations).join(' / ')
 
-  const foundItems: ItemResult[] = items
-    .filter((item) => !item.deleted_at)
-    .filter((item) => {
-      const haystack = [item.name, item.notes, item.barcode, item.product_name]
-        .filter(Boolean).map((part) => normaliseSearch(String(part))).join(' ')
-      return haystack.includes(needle)
-    })
-    .map((item) => {
-      const box = boxFor(item.box_id)
-      return {
-        kind: 'item' as const, id: item.id, name: item.name, boxId: item.box_id,
-        boxName: box?.name || codeFor(item.box_id) || '', location: pathFor(box),
-      }
-    })
+  const liveItems = items.filter((item) => !item.deleted_at)
+  const itemText = (item: ItemRow) => [item.name, item.notes, item.barcode, item.product_name]
+    .filter(Boolean).map(String).join(' ')
+  const itemResult = (item: ItemRow): ItemResult => {
+    const box = boxFor(item.box_id)
+    return {
+      kind: 'item', id: item.id, name: item.name, boxId: item.box_id,
+      boxName: box?.name || codeFor(item.box_id) || '', location: pathFor(box),
+    }
+  }
+  const liveBoxes = boxes.filter((box) => !box.deleted_at)
+  const boxText = (box: BoxRow) => [box.name, box.notes, codeFor(box.id)].filter(Boolean).map(String).join(' ')
+  const boxResult = (box: BoxRow): BoxResult => ({
+    kind: 'box', id: box.id, name: box.name || codeFor(box.id) || '',
+    code: codeFor(box.id), location: pathFor(box),
+  })
 
-  const foundBoxes: BoxResult[] = boxes
-    .filter((box) => !box.deleted_at)
-    .filter((box) => {
-      const haystack = [box.name, box.notes, codeFor(box.id)]
-        .filter(Boolean).map((part) => normaliseSearch(String(part))).join(' ')
-      return haystack.includes(needle)
-    })
-    .map((box) => ({
-      kind: 'box' as const, id: box.id, name: box.name || codeFor(box.id) || '',
-      code: codeFor(box.id), location: pathFor(box),
-    }))
+  // Exact (F15-03 substring) hits come first; fuzzy hits follow, never hiding exact ones (F15-06).
+  const itemIndex = buildFuzzyIndex(liveItems.map((item) => ({ id: item.id, text: itemText(item) })))
+  const boxIndex = buildFuzzyIndex(liveBoxes.map((box) => ({ id: box.id, text: boxText(box) })))
+  const itemById = new Map(liveItems.map((item) => [item.id, item]))
+  const boxById = new Map(liveBoxes.map((box) => [box.id, box]))
+  const exactItem = (item: ItemRow) => normaliseSearch(itemText(item)).includes(needle)
+  const exactBox = (box: BoxRow) => normaliseSearch(boxText(box)).includes(needle)
+
+  const itemIds = [...liveItems.filter(exactItem).map((item) => item.id),
+    ...itemIndex.search(query).filter((id) => !liveItems.some((item) => item.id === id && exactItem(item)))]
+  const boxIds = [...liveBoxes.filter(exactBox).map((box) => box.id),
+    ...boxIndex.search(query).filter((id) => !liveBoxes.some((box) => box.id === id && exactBox(box)))]
+
+  const foundItems = [...new Set(itemIds)].map((id) => itemResult(itemById.get(id)!))
+  const foundBoxes = [...new Set(boxIds)].map((id) => boxResult(boxById.get(id)!))
 
   return { items: foundItems, boxes: foundBoxes }
 }
