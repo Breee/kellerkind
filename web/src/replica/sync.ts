@@ -211,6 +211,12 @@ export async function syncNow(): Promise<'synced' | 'skipped' | 'offline' | 'err
         channel?.postMessage({ type: 'sync-done' })
         return 'synced'
       } catch (error) {
+        // A request that fails because the browser went offline is not a sync fault:
+        // the queue stays as it is and the offline badge explains it.
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setStatus({ state: 'offline' })
+          return 'offline'
+        }
         const state = error instanceof SyncFailure ? error.state : 'degraded'
         setStatus({ state })
         if (state !== 'auth' && state !== 'app_version' && state !== 'quota') scheduleRetry()

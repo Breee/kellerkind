@@ -88,7 +88,7 @@ test('offline creates queue, then sync to a second context', async ({ page, cont
   await expect(page.locator('header')).toBeVisible()
   await addItem(page, 'Brot offline')
   expect(await count(page, 'mutations')).toBeGreaterThan(0)
-  await expect(page.locator('header span[title]')).toBeVisible()
+  await expect(page.getByTestId('pending-bubble')).toBeVisible()
 
   await context.setOffline(false)
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)

@@ -117,7 +117,7 @@ function QuantityField({ item, locale, onCommit }: { item: ItemRow; locale: stri
       <input type="text" inputMode="decimal" aria-label={t('items.quantity')} data-testid="item-quantity" defaultValue={item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB')}
         onBlur={(e) => onCommit(e.currentTarget.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        className="w-16 rounded-md bg-transparent text-center text-primary focus:bg-secondary focus:outline-none" />
+        className="min-h-11 w-16 rounded-md bg-transparent text-center text-primary focus:bg-secondary focus:outline-none" />
       <span className="text-[10px] text-muted-foreground">{unit}</span>
     </label>
   )

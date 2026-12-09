@@ -5,7 +5,7 @@ import { instanceQuery } from '@/lib/queries'
 import { useT } from '@/lib/i18n'
 import type { Me } from '@/lib/auth'
 import { useOnline } from '@/lib/online'
-import { usePendingCount } from '@/lib/pending'
+import { PendingQueue } from '@/components/PendingQueue'
 import { Badge } from '@/components/ui/badge'
 import { InstallButton } from '@/components/InstallButton'
 import logo from '@/assets/brand/logo-on-dark.svg'
@@ -13,7 +13,6 @@ import logo from '@/assets/brand/logo-on-dark.svg'
 export function Topbar({ me }: { me: Me | null }) {
   const t = useT()
   const online = useOnline()
-  const pending = usePendingCount()
   const { data: instance } = useQuery(instanceQuery)
   const household = (instance?.household_name || me?.householdName || '').trim()
   const named = household !== '' && household.toLowerCase() !== 'kellerkind'
@@ -38,14 +37,7 @@ export function Topbar({ me }: { me: Me | null }) {
             {t('app.offline')}
           </Badge>
         )}
-        {pending > 0 && (
-          <span
-            className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
-            title={t('app.pending', { count: pending })}
-          >
-            {pending}
-          </span>
-        )}
+        <PendingQueue />
       </div>
     </header>
   )

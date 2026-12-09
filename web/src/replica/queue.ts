@@ -21,3 +21,8 @@ export async function acknowledge(seqs: number[]): Promise<void> {
   for (const seq of seqs) await tx.store.delete(seq)
   await tx.done
 }
+
+// Everything still waiting to be pushed, oldest first (the offline queue list).
+export async function queuedChanges(): Promise<Mutation[]> {
+  return (await dbPromise).getAll('mutations').then((all) => all.sort((a, b) => a.client_seq - b.client_seq))
+}
