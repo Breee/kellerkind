@@ -151,3 +151,12 @@ test('the manifest is the built one: scan start, dark theme, scan-mark icons', a
   ])
   for (const path of ['/favicon.svg', '/favicon.ico', '/favicon-32.png', '/icons/apple-touch-icon.png']) expect((await request.get(path)).ok()).toBe(true)
 })
+
+test('desktop rail ends with a sign-out button that returns to /login (#71)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/boxes')
+  const logout = page.getByTestId('logout')
+  await expect(logout).toBeVisible()
+  await logout.click()
+  await expect(page).toHaveURL(/\/login/)
+})
