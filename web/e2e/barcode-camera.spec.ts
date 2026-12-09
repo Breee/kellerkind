@@ -51,6 +51,6 @@ test('the add sheet scans a tin into a review modal, adds it with a checkmark an
   await expect(page.getByTestId('item-sheet')).toHaveCount(0)
   await expect(page.getByTestId('item-row')).toHaveCount(1)
   await expect(page.getByTestId('item-row')).toContainText('Hafermilch')
-  await expect(page.getByTestId('item-row')).toContainText('2')
+  await expect(page.getByTestId('item-row').getByTestId('item-quantity')).toHaveValue('2')
 })
 
