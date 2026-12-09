@@ -269,6 +269,7 @@ test('5. admin creates a user, shows a setup link and edits the household', asyn
   await page.getByRole('switch', { name: 'alice aktivieren' }).click()
 
   await page.goto('/more/settings')
+  await page.locator('#household_name').fill('')
   await page.locator('#household_name').fill('Test Home')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect.poll(async () => {
