@@ -167,7 +167,7 @@ const defaults: Record<Entity, Record<string, unknown>> = {
   location: { parent_id: null, name: '', kind: 'room', sort: 0, plan_x: 0, plan_y: 0, plan_w: 0, plan_h: 0, icon: '', grid_w: 0, grid_h: 0 },
   code: { code: '', box_id: null, batch_id: null, retired_at: null, created_at: '' },
   box: { name: '', section_id: null, location_id: null, notes: '', photo_id: null, icon: '', item_type: '', placed_at: '', compartments: '[]' },
-  item: { box_id: '', name: '', quantity: 1, unit: 'pcs', expiry: null, barcode: null, product_name: null, notes: '', photo_id: null, sort: 0, size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '', compartment: '' },
+  item: { box_id: '', name: '', quantity: 1, unit: 'pcs', expiry: null, barcode: null, product_name: null, notes: '', photo_id: null, sort: 0, size: '', person: '', season: '', frozen_on: null, kind: '', opened: false, tag: '', item_type: '', compartment: '', icon: '' },
   photo: { sha256: '', mime: 'image/jpeg', width: 0, height: 0, bytes: 0, local_only: false },
 }
 

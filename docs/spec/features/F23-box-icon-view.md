@@ -11,4 +11,8 @@ Inspired by the Bring! shopping list app: items can be shown as large tiles with
 
 ## Known limits
 
-- F23-04 (choosing an icon per item) is not built. It needs an item field and a server change, which is a separate issue.
+- Icons are matched to names by a keyword list (German and English). Names outside the list fall back to the type icon until the user picks one (F23-04).
+
+## Data
+
+`items.icon` (migration 010): file name from `web/public/icons` without `.svg`, at most 64 characters. `''` = automatic: the name suggestion, then the type icon. Synced like every item field and works offline.

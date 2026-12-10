@@ -83,3 +83,10 @@ describe('quantity stepper and typed quantity', () => {
     expect(parseQuantity('-1')).toBeNull()
   })
 })
+
+describe('chosen item icon (F23-04)', () => {
+  it('a chosen icon wins over the name suggestion and the type icon', () => {
+    expect(tileIconPath({ name: 'Spaghetti', item_type: 'pantry', icon: 'cookie' }, null)).toBe('/icons/cookie.svg')
+    expect(tileIconPath({ name: 'Spaghetti', item_type: 'pantry', icon: '' }, null)).toBe('/icons/spaghetti.svg')
+  })
+})

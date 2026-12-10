@@ -1,3 +1,4 @@
+import { IconPicker } from './IconPicker'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, GripVertical, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Search, Trash2 } from 'lucide-react'
@@ -183,6 +184,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [season, setSeason] = useState('')
   const [tag, setTag] = useState('')
   const [compartment, setCompartment] = useState('')
+  const [itemIcon, setItemIcon] = useState('')
   const [kind, setKind] = useState('')
   const [frozenOn, setFrozenOn] = useState('')
   const [opened, setOpened] = useState(false)
@@ -241,6 +243,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setSeason(item.season)
     setTag(item.tag)
     setCompartment(item.compartment ?? '')
+    setItemIcon(item.icon ?? '')
     setKind(item.kind)
     setFrozenOn(item.frozen_on ?? '')
     setOpened(item.opened)
@@ -285,7 +288,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       box_id: id, name: name.trim(), quantity: Number(quantity) || 0, unit,
       expiry: expiry || null, barcode: barcode.trim() || null, product_name: null, notes,
       photo_id: itemPhoto?.id ?? (itemPhotoRemoved ? null : itemPhotoSha),
-      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, compartment, frozen_on: frozenOn || null, opened, item_type: editType ?? '',
+      size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, compartment, frozen_on: frozenOn || null, opened, item_type: editType ?? '', icon: itemIcon,
       sort: itemId ? (items.find((item) => item.id === itemId)?.sort ?? boxItems.length) : boxItems.length,
     }
     const problem = validateItem(payload, items, itemId ?? '')
@@ -638,6 +641,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               ))}
             </div>
             <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
+            <IconPicker value={itemIcon} preview={tileIconPath({ name, item_type: editType ?? '', icon: itemIcon }, boxType)} onChange={setItemIcon} />
             <div className="mt-4 flex gap-2">
               <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
               <div className="flex-1">

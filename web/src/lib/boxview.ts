@@ -138,7 +138,10 @@ export function suggestIcon(name: string, boxType: ItemType | null = null): stri
 }
 
 // F23-03: the tile icon. A name suggestion wins, then the item-type icon, then the fallback.
-export function tileIconPath(item: Pick<ItemRow, 'item_type' | 'name'>, boxType: ItemType | null): string {
+export function tileIconPath(item: Pick<ItemRow, 'item_type' | 'name'> & { icon?: string }, boxType: ItemType | null): string {
+  // F23-04: a chosen icon wins over the name suggestion and the type icon.
+  const chosen = (item.icon ?? '').trim()
+  if (chosen) return `/icons/${chosen}.svg`
   return suggestIcon(item.name ?? '', boxType) ?? itemIconPath(item, boxType)
 }
 

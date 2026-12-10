@@ -591,11 +591,16 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if len([]rune(compartment)) > 40 {
 			return nil, invalid("Compartment must be at most 40 characters.")
 		}
+		// F23-04: the chosen tile icon, a file name from the bundled set. '' = derive it.
+		itemIcon := str("icon")
+		if len([]rune(itemIcon)) > 64 {
+			return nil, invalid("Item icon is too long.")
+		}
 		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit, "compartment": compartment,
 			"expiry": expiry, "barcode": nullable(barcode), "product_name": nullable(product),
 			"notes": notes, "photo_id": nullable(photo), "sort": intVal("sort"),
 			"size": size, "person": person, "season": season, "frozen_on": frozen,
-			"kind": kind, "opened": boolVal("opened"), "tag": tag, "item_type": itemType}
+			"kind": kind, "opened": boolVal("opened"), "tag": tag, "item_type": itemType, "icon": itemIcon}
 
 	case EntityPhoto:
 		sha := strings.ToLower(strings.TrimSpace(str("sha256")))

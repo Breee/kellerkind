@@ -78,6 +78,8 @@ export interface ItemRow extends CommonRow {
   item_type: string
   /** Name of one of the box's compartments, '' = none (KK-DM-06). */
   compartment: string
+  /** Chosen tile icon file name, '' = derived from name and type (F23-04). */
+  icon: string
 }
 
 export interface PhotoRow extends CommonRow {
