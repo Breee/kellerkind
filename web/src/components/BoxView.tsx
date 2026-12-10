@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, GripVertical, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Search, Trash2 } from 'lucide-react'
 import { useLocale, useT, type MessageKey } from '@/lib/i18n'
 import { expiryLevel, formatExpiry } from '@/lib/expiry'
 import { useOnline } from '@/lib/online'
@@ -192,6 +192,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   // F22-07: drag an item onto another compartment of the box.
   const [dragItem, setDragItem] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
+  // F22-08: multiselect for moving several items to one compartment.
+  const [selected, setSelected] = useState<string[]>([])
   const [added, setAdded] = useState<string[]>([])
   const [deleteItem, setDeleteItem] = useState<ItemRow | null>(null)
   const [barcodeHint, setBarcodeHint] = useState('')
@@ -355,11 +357,47 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     item.kind && t(`kind.${item.kind}` as MessageKey), item.opened && t('items.opened'),
   ].filter(Boolean).join(' · ')
   const editItem = itemId ? boxItems.find((item) => item.id === itemId) : undefined
+  // F22-07: touch drag. HTML5 drag events never fire on a touch screen, so the
+  // grip drives the move with pointer events and elementFromPoint hit testing.
+  const groupAt = (x: number, y: number): string | null => {
+    const group = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-compartment]') as HTMLElement | null
+    return group ? group.dataset.compartment ?? '' : null
+  }
+  const startTouchDrag = (event: React.PointerEvent<HTMLElement>, item: ItemRow) => {
+    if (event.pointerType === 'mouse') return
+    event.preventDefault()
+    const grip = event.currentTarget
+    grip.setPointerCapture(event.pointerId)
+    setDragItem(item.id)
+    const move = (moved: PointerEvent) => setDropTarget(groupAt(moved.clientX, moved.clientY))
+    const end = (ended: PointerEvent) => {
+      grip.removeEventListener('pointermove', move)
+      grip.removeEventListener('pointerup', end)
+      grip.removeEventListener('pointercancel', end)
+      const name = groupAt(ended.clientX, ended.clientY)
+      setDragItem(null)
+      setDropTarget(null)
+      if (name !== null) void moveToCompartment(item, name)
+    }
+    grip.addEventListener('pointermove', move)
+    grip.addEventListener('pointerup', end)
+    grip.addEventListener('pointercancel', end)
+  }
+
   const renderItem = (item: ItemRow) => {
     const level = expiryLevel(item.expiry)
     return (
       <div key={item.id} draggable={compartmentNames.length > 0} onDragStart={() => setDragItem(item.id)} onDragEnd={() => { setDragItem(null); setDropTarget(null) }}
         className={`flex flex-wrap items-center gap-x-3 gap-y-1 p-3.5 md:flex-nowrap ${added.includes(item.id) ? 'bg-primary/[.07]' : ''} ${dragItem === item.id ? 'opacity-40' : ''}`} data-testid="item-row" data-new={added.includes(item.id) || undefined}>
+              {compartmentNames.length > 0 && (
+                <span role="button" tabIndex={-1} data-testid="item-grip" aria-label={t('items.drag')} onPointerDown={(e) => startTouchDrag(e, item)}
+                  className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground"><GripVertical size={16} /></span>
+              )}
+              {compartmentNames.length > 0 && (
+                <input type="checkbox" data-testid="item-select" aria-label={t('items.select')} checked={selected.includes(item.id)}
+                  onChange={(e) => setSelected((list) => e.target.checked ? [...list, item.id] : list.filter((id) => id !== item.id))}
+                  className="size-6 shrink-0 accent-[#c8f54a]" />
+              )}
               <button aria-label={t('items.edit')} onClick={() => startItem(item)} className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-3 text-left md:basis-0">
                 {item.photo_id ? <PhotoThumb sha={item.photo_id} /> : <ItemIcon item={item} boxType={boxType} className="size-9 shrink-0 bg-primary" />}
                 <span className="min-w-0 flex-1">
@@ -473,7 +511,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
             if (name === '' && rows.length === 0) return null
             const title = name || t('items.compartmentNone')
             return (
-              <details key={name || 'none'} open data-testid="compartment-group"
+              <details key={name || 'none'} open data-testid="compartment-group" data-compartment={name}
                 onDragOver={(e) => { if (dragItem) { e.preventDefault(); setDropTarget(name) } }}
                 onDragLeave={() => setDropTarget((current) => current === name ? null : current)}
                 onDrop={(e) => {
@@ -503,6 +541,28 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
               </details>
             )
           })}
+        </div>
+      )}
+      {selected.length > 0 && (
+        <div role="region" aria-label={t('items.selection')} data-testid="selection-bar"
+          className="sticky bottom-20 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/40 bg-secondary p-3 shadow-lg lg:bottom-4">
+          <span className="text-[13px] font-semibold" data-testid="selection-count">{t('items.selected', { count: selected.length })}</span>
+          <select aria-label={t('items.moveSelected')} data-testid="selection-move" value="" className="min-h-11 flex-1 rounded-full border border-white/[.12] bg-secondary px-3 text-[13px]"
+            onChange={async (e) => {
+              const target = e.target.value
+              if (!target) return
+              for (const id of selected) {
+                const item = boxItems.find((row) => row.id === id)
+                if (item) await moveToCompartment(item, target === '__none' ? '' : target)
+              }
+              setSelected([])
+            }}>
+            <option value="">{t('items.moveSelected')}</option>
+            <option value="__none">{t('items.compartmentNone')}</option>
+            {compartmentNames.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <button type="button" data-testid="selection-clear" onClick={() => setSelected([])}
+            className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-muted-foreground">{t('items.clearSelection')}</button>
         </div>
       )}
       <FormError>{!formOpen ? error : ''}</FormError>

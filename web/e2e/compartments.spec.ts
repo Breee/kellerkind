@@ -63,3 +63,33 @@ test('an item moves between compartments by the move menu', async ({ page }) => 
   await expect(groupOf(page, 'Schublade')).toContainText('Erbsen')
   await expect(groupOf(page, 'Fach 1')).not.toContainText('Erbsen')
 })
+
+// F22-08: pick several items and move them in one go.
+test('multiselect moves several items into a compartment at once', async ({ page }) => {
+  await createFreezerBox(page, 'Sammelfach')
+  await addItem(page, 'Erbsen')
+  await addItem(page, 'Spinat')
+  const rows = page.getByTestId('item-row')
+  await rows.filter({ hasText: 'Erbsen' }).getByTestId('item-select').check()
+  await rows.filter({ hasText: 'Spinat' }).getByTestId('item-select').check()
+  await expect(page.getByTestId('selection-count')).toHaveText('2 ausgewählt')
+  await page.getByTestId('selection-move').selectOption('Fach 1')
+  await expect(page.getByTestId('selection-bar')).toHaveCount(0)
+  const group = groupOf(page, 'Fach 1')
+  await expect(group.getByTestId('item-row')).toHaveCount(2)
+})
+
+// F22-07: the grip moves an item by touch, where HTML5 drag events never fire.
+test('the grip drags an item into another compartment by touch', async ({ page }) => {
+  await createFreezerBox(page, 'Griff')
+  await addItem(page, 'Erbsen')
+  const grip = page.getByTestId('item-row').filter({ hasText: 'Erbsen' }).getByTestId('item-grip')
+  const target = groupOf(page, 'Schublade').locator('summary')
+  const from = (await grip.boundingBox())!
+  const to = (await target.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await grip.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: from.x + 5, clientY: from.y + 5 })
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2)
+  await grip.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: to.x + to.width / 2, clientY: to.y + to.height / 2 })
+  await expect(groupOf(page, 'Schublade').getByTestId('item-row')).toHaveCount(1)
+})
