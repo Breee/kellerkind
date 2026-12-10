@@ -125,10 +125,12 @@
 
 .sheet {
   position: fixed; inset: auto 0 0 0; margin: 0 auto; padding: 0;
-  width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto;
+  width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   border: 1px solid rgb(255 255 255 / .1); border-bottom: 0;
   border-radius: 24px 24px 0 0; background: var(--card); color: var(--foreground);
 }
+/* No background scroll while a sheet is open. */
+html:has(dialog.sheet[open]) { overflow: hidden; }
 .sheet::backdrop { background: rgb(0 0 0 / .65); backdrop-filter: blur(3px); }
 .sheet-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
 /* F08-01: save and cancel stay at the bottom edge of the box sheet. */

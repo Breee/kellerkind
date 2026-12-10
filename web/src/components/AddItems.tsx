@@ -270,9 +270,10 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </div>
       )}
 
-      {confirm === null && <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap" role="group" aria-label={t('sections.itemType')}>
+      {confirm === null && <div className="mb-4 grid grid-cols-5 gap-1.5" role="group" aria-label={t('sections.itemType')}>
         {ITEM_TYPES.map((value) => (
-          <button key={value} type="button" data-testid={`item-type-${value}`} aria-pressed={type === value} className={chip(type === value)}
+          <button key={value} type="button" data-testid={`item-type-${value}`} aria-pressed={type === value}
+            className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-0.5 py-2 text-[10px] font-semibold leading-tight ${type === value ? 'border-primary bg-primary text-primary-foreground' : 'border-white/[.12] text-muted-foreground'}`}
             onClick={() => {
               if (value === type) return
               // Keep what is typed; only the fields of the old type start over.
@@ -283,7 +284,9 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
               setType(value)
               setError('')
             }}>
-            {t(`itemType.${value}` as MessageKey)}
+            <span aria-hidden="true" className="size-5 shrink-0 bg-current"
+              style={{ maskImage: `url(/icons/type_${value}.svg)`, WebkitMaskImage: `url(/icons/type_${value}.svg)`, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />
+            <span className="max-w-full truncate">{t(`itemType.${value}` as MessageKey)}</span>
           </button>
         ))}
       </div>}
