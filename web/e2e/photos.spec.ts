@@ -1,11 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from './test'
 import { dirname, resolve } from 'node:path'
+import { randomInt } from 'node:crypto'
+import { deflateSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixture = resolve(here, 'fixtures', 'photo.jpg')
 const fixture2 = resolve(here, 'fixtures', 'photo2.jpg')
-const fixture3 = resolve(here, 'fixtures', 'photo3.jpg')
 const heic = resolve(here, 'fixtures', 'fake.heic')
 
 async function createBox(page: Page, name: string): Promise<string> {
@@ -76,11 +77,52 @@ test('photo is downscaled, EXIF-stripped, uploaded and fetched by a second devic
   await second.close()
 })
 
+
+// A small PNG of one unique colour, so every run hashes to its own photo row.
+function uniquePhoto(): { name: string; mimeType: string; buffer: Buffer } {
+  const width = 8
+  const height = 8
+  const colour = [randomInt(256), randomInt(256), randomInt(256)]
+  const raw = Buffer.concat(Array.from({ length: height }, () =>
+    Buffer.concat([Buffer.from([0]), ...Array.from({ length: width }, () => Buffer.from(colour))])))
+  const chunk = (type: string, body: Buffer): Buffer => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length, 0)
+    head.write(type, 4, 'ascii')
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), body])), 0)
+    return Buffer.concat([head, body, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
+  ])
+  return { name: 'offline.png', mimeType: 'image/png', buffer: png }
+}
+
+function crc32(data: Buffer): number {
+  let crc = 0xffffffff
+  for (const byte of data) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
 test('offline photo is cached locally, queued, then uploaded', async ({ page, browser, context }) => {
   const box = await createBox(page, 'OfflineFoto')
   await context.setOffline(true)
   const field = page.locator('[data-testid="photo-field"]').first()
-  await field.locator('[data-testid="photo-input"]').setInputFiles(fixture3)
+  // Unique pixels per run. saveEntityPhoto reuses a photo row with the same
+  // sha256 (the server rejects a second row for one hash), and the sha is taken
+  // from the re-encoded JPEG. A shared fixture would therefore reuse a row left
+  // over from an earlier run, already uploaded, and the local marker never shows.
+  await field.locator('[data-testid="photo-input"]').setInputFiles(uniquePhoto())
   await expect(field.locator('[data-testid="photo-image"]')).toBeVisible()
   await expect(field.locator('[data-testid="photo-local"]')).toBeVisible()
   expect(await pending(page)).toBeGreaterThan(0)
