@@ -103,8 +103,8 @@ function BoxCover({ photoId, icon }: { photoId?: string | null; icon?: string })
   const url = usePhotoUrl(photoId)
   if (url) return <img src={url} alt="" data-testid="box-cover" className="h-[132px] w-full object-cover" />
   return (
-    <div className="flex h-[132px] items-center justify-center bg-[#1d2025] text-primary">
-      <EntityIcon name={icon} fallback={Grid2X2} size={48} strokeWidth={1.2} />
+    <div className="flex h-[84px] items-center justify-center bg-[#1d2025] text-primary">
+      <EntityIcon name={icon} fallback={Grid2X2} size={34} strokeWidth={1.2} />
     </div>
   )
 }

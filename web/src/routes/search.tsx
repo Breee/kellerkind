@@ -15,6 +15,7 @@ import { KindIcon } from '@/components/PlaceKind'
 
 export const Route = createFileRoute('/search')({
   component: SearchScreen,
+  validateSearch: (search: Record<string, unknown>): { q?: string } => (typeof search.q === 'string' && search.q ? { q: search.q } : {}),
 })
 
 function SearchScreen() {
@@ -23,7 +24,7 @@ function SearchScreen() {
   const boxes = useReplicaList<BoxRow>('box', false)
   const codes = useReplicaList<CodeRow>('code', false)
   const locations = useReplicaList<LocationRow>('location', false)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(Route.useSearch().q ?? '')
   const [creating, setCreating] = useState(false)
 
   const results = useMemo(

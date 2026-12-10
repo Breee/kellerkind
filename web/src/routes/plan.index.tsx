@@ -96,7 +96,7 @@ function PlacesScreen() {
   )
 
   const roomForm = (key: string, site: string | null) => (
-    <form onSubmit={(event) => void addRoom(event, key, site)} className="flex gap-2 border-t border-white/[.06] p-3" data-testid="room-add">
+    <form onSubmit={(event) => void addRoom(event, key, site)} className="flex flex-col gap-2 border-t border-white/[.06] p-3 sm:flex-row" data-testid="room-add">
       <input className={inputClass} value={name(key)} maxLength={80} aria-label={t('plan.roomName')} placeholder={t('plan.roomName')}
         onChange={(event) => setName(key, event.target.value)} />
       <Button type="submit" className="shrink-0"><Plus size={16} />{t('plan.addRoom')}</Button>

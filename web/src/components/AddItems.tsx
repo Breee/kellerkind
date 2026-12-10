@@ -253,7 +253,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
 
   return (
     <Sheet title={t(`itemType.${type}` as MessageKey)} onClose={() => void done()} testId="item-sheet">
-      {saved.length > 0 && (
+      {confirm === null && saved.length > 0 && (
         <div className="mb-4 max-h-32 divide-y divide-white/[.06] overflow-y-auto rounded-2xl border border-white/[.08] px-3" data-testid="saved-list">
           {saved.map((entry, index) => {
             const item = items.find((row) => row.id === entry.id)
@@ -270,7 +270,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('sections.itemType')}>
+      {confirm === null && <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap" role="group" aria-label={t('sections.itemType')}>
         {ITEM_TYPES.map((value) => (
           <button key={value} type="button" data-testid={`item-type-${value}`} aria-pressed={type === value} className={chip(type === value)}
             onClick={() => {
@@ -286,9 +286,9 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
             {t(`itemType.${value}` as MessageKey)}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {usesBarcode(type) && (
+      {confirm === null && usesBarcode(type) && (
         <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="group" aria-label={t('items.addMode')}>
           {([['scan', false, ScanBarcode], ['manual', true, Pencil]] as const).map(([mode, value, Icon]) => (
             <button key={mode} type="button" data-testid={`add-mode-${mode}`} aria-pressed={manual === value}
@@ -304,7 +304,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </div>
       )}
 
-      {compartmentNames.length > 0 && (
+      {confirm === null && compartmentNames.length > 0 && (
         <div className="mb-4">
           <Field label={t('items.compartment')}>
             <select className={inputClass} value={draft.compartment} data-testid="add-compartment"
@@ -316,7 +316,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </div>
       )}
 
-      {scanning && (
+      {confirm === null && scanning && (
         <div className={`mb-4 rounded-[22px] transition-shadow ${flash ? 'shadow-[0_0_0_3px_var(--primary)]' : ''}`} data-testid="item-scanner">
           <Scanner mode="barcode" autoStart compact paused={review !== null} onDetected={detected} />
         </div>
@@ -375,20 +375,21 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </Sheet>
       )}
 
-      {confirm !== null && (
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-primary/40 p-3" data-testid="save-confirm" role="status">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" data-testid="saved-check">
-            <Check size={18} strokeWidth={3} />
+      {confirm !== null ? (
+        <div className="flex flex-col items-center py-6 text-center" data-testid="save-confirm" role="status">
+          <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground" data-testid="saved-check">
+            <Check size={34} strokeWidth={3} />
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold">{t('scan.added')}: {confirm}</p>
-            <p className="text-[12px] text-muted-foreground" data-testid="saved-sync">{online ? t('items.savedOnline') : t('items.savedQueued')}</p>
+          <p className="mt-3 text-[16px] font-semibold">{t('scan.added')}</p>
+          <p className="mt-1 max-w-full truncate text-[13px] text-muted-foreground">{confirm}</p>
+          <p className="mt-1 text-[12px] text-muted-foreground" data-testid="saved-sync">{online ? t('items.savedOnline') : t('items.savedQueued')}</p>
+          <p className="mt-6 text-[13px]">{t('scan.anotherQ')}</p>
+          <div className="mt-3 grid w-full gap-2">
+            <Button type="button" data-testid="save-another" onClick={() => setConfirm(null)}>{t('scan.anotherYes')}</Button>
+            <Button type="button" variant="outline" data-testid="save-done" onClick={() => void done()}>{t('scan.anotherNo')}</Button>
           </div>
-          <button type="button" data-testid="save-dismiss" aria-label={t('items.dismissSaved')} onClick={() => setConfirm(null)}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground">×</button>
         </div>
-      )}
-
+      ) : (
       <form onSubmit={(event) => void save(event)}>
         <div ref={card} data-testid="draft-card" className="rounded-2xl border border-white/[.1] p-4">
           {photoFirst(type) && (
@@ -565,6 +566,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
           <Button type="submit" className="w-full" data-testid="add-save">{t(photoFirst(type) ? 'items.next' : 'items.save')}</Button>
         </div>
       </form>
+      )}
     </Sheet>
   )
 }

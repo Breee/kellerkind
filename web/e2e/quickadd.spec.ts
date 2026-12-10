@@ -40,10 +40,16 @@ test('pantry: scanner first, typing is remembered, the sheet stays open, undo re
   await sheet.getByTestId('draft-plus').click()
   await sheet.getByTestId('date-1y').click()
   await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-check')).toBeVisible()
+  await expect(sheet.getByTestId('draft-card')).toHaveCount(0) // nothing new until asked
+  await sheet.getByTestId('save-another').click()
   await expect(sheet.getByTestId('saved-list')).toContainText('Bohnen')
   await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('')
   await sheet.getByLabel('Name', { exact: true }).fill('Linsen')
   await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-check')).toBeVisible()
+  await expect(sheet.getByTestId('draft-card')).toHaveCount(0) // nothing new until asked
+  await sheet.getByTestId('save-another').click()
   await expect(sheet.getByTestId('undo')).toHaveCount(2)
   await sheet.getByTestId('saved-list').locator('div', { hasText: 'Linsen' }).getByTestId('undo').click()
   await expect(sheet.getByTestId('undo')).toHaveCount(1)
@@ -152,11 +158,13 @@ test('supplies: opened is kept; a section decides the type', async ({ page }) =>
   await expect(page.getByTestId('confirm')).toHaveCount(0)
 })
 
-test('an item is deleted from its row after a confirm', async ({ page }) => {
+test('an item is deleted via select mode after a confirm', async ({ page }) => {
   await createBox(page, 'DeleteRow')
   await addItem(page, 'Weg damit')
   await expect(page.getByTestId('item-row')).toHaveCount(1)
-  await page.getByTestId('item-delete-open').click()
+  await page.getByTestId('select-mode').click()
+  await page.getByTestId('item-select').check()
+  await page.getByTestId('selection-delete').click()
   await page.getByTestId('item-delete-confirm').click()
   await expect(page.getByTestId('item-row')).toHaveCount(0)
 })
@@ -188,6 +196,9 @@ test('the search button next to the name says where it is already stored', async
   await sheet.getByTestId('name-search').click()
   await expect(sheet.getByTestId('name-hits')).toContainText('Noch nirgends eingelagert.')
   await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-check')).toBeVisible()
+  await expect(sheet.getByTestId('draft-card')).toHaveCount(0) // nothing new until asked
+  await sheet.getByTestId('save-another').click()
   await expect(sheet.getByTestId('saved-list')).toContainText('Quinoa')
   await expect(name).toHaveValue('')
   await name.fill('quin')
@@ -213,6 +224,9 @@ test('jam and socks in one box, each with its own fields', async ({ page }) => {
   await sheet.getByLabel('Name', { exact: true }).fill('Marmelade')
   await sheet.getByTestId('date-1y').click()
   await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-check')).toBeVisible()
+  await expect(sheet.getByTestId('draft-card')).toHaveCount(0) // nothing new until asked
+  await sheet.getByTestId('save-another').click()
   await expect(sheet.getByTestId('saved-list')).toContainText('Marmelade')
 
   await sheet.getByLabel('Name', { exact: true }).fill('Socken')
@@ -223,6 +237,9 @@ test('jam and socks in one box, each with its own fields', async ({ page }) => {
   await sheet.getByLabel('Größe').fill('42')
   await sheet.getByTestId('season-winter').click()
   await sheet.getByTestId('add-save').click()
+  await expect(sheet.getByTestId('saved-check')).toBeVisible()
+  await expect(sheet.getByTestId('draft-card')).toHaveCount(0) // nothing new until asked
+  await sheet.getByTestId('save-another').click()
   await expect(sheet.getByTestId('saved-list')).toContainText('Socken')
   await expect(sheet.getByTestId('item-type-clothes')).toHaveAttribute('aria-pressed', 'true')
   await closeAdd(page)

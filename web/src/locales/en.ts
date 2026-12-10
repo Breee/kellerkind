@@ -534,6 +534,8 @@ export const en = {
   'items.icon': 'Icon',
   'items.iconAuto': 'Automatic',
   'items.iconSearch': 'Search icons',
+  'items.selectMode': 'Select',
+  'items.selectDone': 'Done',
   'items.drag': 'Drag item',
   'items.selection': 'Selection',
   'items.selected': '{count} selected',

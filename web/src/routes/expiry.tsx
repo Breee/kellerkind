@@ -63,16 +63,16 @@ function ExpiryScreen() {
       </Link>
       <p className="eyebrow mb-2">{t('route.expiry.eyebrow')}</p>
       <h1 className="display-title">{t('route.expiry.title')}<span className="text-primary">.</span></h1>
-      <p className="mt-2 text-sm text-muted-foreground">
+      {groups.count > 0 && <p className="mt-2 text-sm text-muted-foreground">
         {t('expiry.count', { count: groups.count })}
-      </p>
+      </p>}
 
       {groups.count === 0 && <Empty icon="saved" text={t('expiry.empty')} className="mt-6" />}
-      <div className="mt-6">
+      {groups.count > 0 && <div className="mt-6">
         {group(t('expiry.expired'), groups.expired)}
         {group(t('expiry.soon'), groups.soon)}
-      </div>
-      <p className="rounded-2xl bg-card p-4 text-[11px] leading-relaxed text-muted-foreground">{t('expiry.hint')}</p>
+      </div>}
+      <p className="mt-6 rounded-2xl bg-card p-4 text-[11px] leading-relaxed text-muted-foreground">{t('expiry.hint')}</p>
     </section>
   )
 }

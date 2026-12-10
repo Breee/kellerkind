@@ -31,7 +31,7 @@ test('long names wrap to two lines and the section chips stay on the screen', as
   expect(await whole(row.getByTestId('item-name'))).toBe(true)
   const name = await row.getByTestId('item-name').boundingBox()
   const step = await row.getByRole('button', { name: 'Menge verringern' }).boundingBox()
-  expect(step!.y).toBeGreaterThanOrEqual(name!.y + name!.height)
+  expect(step!.x).toBeGreaterThanOrEqual(name!.x + name!.width)
 
   await page.goto('/boxes')
   const card = page.getByTestId('box-name').filter({ hasText: 'Weihnachtsdeko und Kerzen' })

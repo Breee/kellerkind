@@ -532,6 +532,8 @@ export const de = {
   'items.icon': 'Symbol',
   'items.iconAuto': 'Automatisch',
   'items.iconSearch': 'Symbol suchen',
+  'items.selectMode': 'Auswählen',
+  'items.selectDone': 'Fertig',
   'items.drag': 'Artikel ziehen',
   'items.selection': 'Auswahl',
   'items.selected': '{count} ausgewählt',

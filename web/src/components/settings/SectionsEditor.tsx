@@ -117,7 +117,7 @@ export function SectionsEditor() {
                 <span className="text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>
                 {section.archived_at && <span className="text-[10px] uppercase">{t('sections.archived')}</span>}
               </span>
-              <button aria-label={t('sections.edit')} onClick={() => startEdit(section)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-primary"><Pencil size={16} /></button>
+              <button aria-label={t('sections.edit')} onClick={() => startEdit(section)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><Pencil size={16} /></button>
               <button aria-label={t('sections.more', { name: section.name })} data-testid="section-more" onClick={() => { setError(''); setMenu(section.id) }}
                 className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"><Ellipsis size={18} /></button>
               {menu === section.id && (
