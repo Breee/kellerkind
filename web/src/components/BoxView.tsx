@@ -444,9 +444,9 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       </div>
 
       <div className="order-3 lg:col-start-1 lg:row-start-2">
-      <div className="mt-7 flex items-center justify-between gap-3">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
-        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-wrap justify-end gap-2">
           <div role="group" aria-label={t('items.viewLabel')} className="flex rounded-full border border-white/[.12] p-0.5">
             {(['list', 'tiles'] as const).map((mode) => (
               <button key={mode} type="button" aria-pressed={viewMode === mode} data-testid={`view-${mode}`}

@@ -46,7 +46,7 @@ test('an empty compartment has its own add button; the article form has a compar
   await expect(sheet.getByTestId('add-compartment')).toHaveValue('Schublade')
   await sheet.getByTestId('add-mode-manual').click()
   await sheet.getByLabel('Name', { exact: true }).fill('Fischstäbchen')
-  await sheet.getByTestId('add-done').click()
+  await sheet.getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(groupOf(page, 'Schublade')).toContainText('Fischstäbchen')
 })
 
@@ -57,7 +57,7 @@ test('an item moves between compartments by the move menu', async ({ page }) => 
   await sheet.getByTestId('add-mode-manual').click()
   await sheet.getByLabel('Name', { exact: true }).fill('Erbsen')
   await sheet.getByTestId('add-compartment').selectOption('Fach 1')
-  await sheet.getByTestId('add-done').click()
+  await sheet.getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(groupOf(page, 'Fach 1')).toContainText('Erbsen')
   await page.getByTestId('item-move').selectOption('Schublade')
   await expect(groupOf(page, 'Schublade')).toContainText('Erbsen')

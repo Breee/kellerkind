@@ -17,7 +17,7 @@ export async function openAdd(page: Page, { type = 'pantry', manual = true }: Ad
 }
 
 export async function closeAdd(page: Page): Promise<void> {
-  await page.getByTestId('add-done').click()
+  await page.getByTestId('item-sheet').getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(page.getByTestId('item-sheet')).toHaveCount(0)
 }
 
@@ -62,7 +62,7 @@ export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer'
   await pressed.click()
   await page.getByTestId('plan-rename').fill(name)
   await page.getByTestId('plan-rename').press('Enter')
-  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(page.getByTestId('plan-block').filter({ hasText: name })).toBeVisible()
 }
 

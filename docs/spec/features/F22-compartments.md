@@ -32,3 +32,9 @@ The freezer "Eisfach" has the compartments "Fach 1" and "Schublade". The fish go
 - [ ] Item sheet selects a compartment of its box
 - [ ] Server rejects more than 12 compartments or duplicates (tests: `internal/inventory`)
 - [ ] e2e: a freezer with two compartments; an item goes into one and shows it
+
+## Moving items (#81)
+- F22-07 In the list view an item can be dragged onto a compartment group. Touch works too: press and hold the row's grip, then drag. Scrolling a row without the grip still scrolls.
+- F22-08 Multiselect: a checkbox on each row selects it. With one or more selected, a bar shows "N ausgewählt" and a compartment picker that moves all selected items together. "Auswahl aufheben" clears the selection.
+- F22-09 The native select (`item-move`) stays as the keyboard and screen-reader path. Drag and multiselect add to it, they do not replace it.
+- F22-10 Moving several items is one local write per item, queued like any other edit, and works offline.

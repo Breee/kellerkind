@@ -9,6 +9,7 @@ import { normaliseSearch } from '@/lib/search'
 import { boxCode, locationPath } from '@/lib/paths'
 import { parseCompartments } from '@/lib/compartments'
 import { lookupBarcode, validBarcode } from '@/lib/lookup'
+import { useOnline } from '@/lib/online'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
 import {
@@ -76,6 +77,9 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
   // The scanned item waiting for review, and whether it has been added.
   const [review, setReview] = useState<Draft | null>(null)
   const [added, setAdded] = useState(false)
+  // Set after a manual save: the confirmation with the checkmark, then add another or done.
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const online = useOnline()
   const [error, setError] = useState('')
   const card = useRef<HTMLDivElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -218,12 +222,11 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    const name = live.current.draft.name
     const ok = await queue(() => commit(live.current.draft))
     if (!ok) return
     reset()
-    if (photoFirst(type!) && matchMedia('(pointer: coarse)').matches) {
-      card.current?.querySelector<HTMLInputElement>('[data-testid="photo-input"]')?.click()
-    } else if (!scanning) nameInput.current?.focus()
+    setConfirm(name || t('items.namePending'))
   }
 
   async function done() {
@@ -361,6 +364,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
               </span>
               <p className="mt-3 text-[16px] font-semibold">{t('scan.added')}</p>
               <p className="mt-1 text-[12px] text-muted-foreground">{review.name || review.barcode}</p>
+              <p className="mt-1 text-[12px] text-muted-foreground" data-testid="added-sync">{online ? t('items.savedOnline') : t('items.savedQueued')}</p>
               <p className="mt-6 text-[13px]">{t('scan.anotherQ')}</p>
               <div className="mt-3 grid w-full gap-2">
                 <Button type="button" data-testid="another-yes" onClick={addAnother}>{t('scan.anotherYes')}</Button>
@@ -369,6 +373,20 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
             </div>
           )}
         </Sheet>
+      )}
+
+      {confirm !== null && (
+        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-primary/40 p-3" data-testid="save-confirm" role="status">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" data-testid="saved-check">
+            <Check size={18} strokeWidth={3} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold">{t('scan.added')}: {confirm}</p>
+            <p className="text-[12px] text-muted-foreground" data-testid="saved-sync">{online ? t('items.savedOnline') : t('items.savedQueued')}</p>
+          </div>
+          <button type="button" data-testid="save-dismiss" aria-label={t('items.dismissSaved')} onClick={() => setConfirm(null)}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground">×</button>
+        </div>
       )}
 
       <form onSubmit={(event) => void save(event)}>
@@ -543,9 +561,8 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
           )}
         </div>
         <FormError>{error}</FormError>
-        <div className="mt-4 flex gap-2">
-          <Button type="submit" className="flex-1" data-testid="add-save">{t(photoFirst(type) ? 'items.next' : 'items.save')}</Button>
-          <Button type="button" variant="outline" data-testid="add-done" onClick={() => void done()}>{t('items.done')}</Button>
+        <div className="mt-4">
+          <Button type="submit" className="w-full" data-testid="add-save">{t(photoFirst(type) ? 'items.next' : 'items.save')}</Button>
         </div>
       </form>
     </Sheet>
