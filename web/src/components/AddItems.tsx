@@ -418,8 +418,8 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
             </div>
             <button type="button" data-testid="name-search" aria-label={t('items.findStored')} aria-pressed={looking}
               disabled={normaliseSearch(draft.name).length < 2} onClick={() => setLooking((value) => !value)}
-              className="flex size-14 shrink-0 items-center justify-center rounded-full border border-white/[.12] disabled:opacity-40 aria-pressed:border-primary aria-pressed:text-primary">
-              <Search size={18} />
+              className="flex h-14 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/[.12] disabled:opacity-40 aria-pressed:border-primary aria-pressed:text-primary">
+              <Search size={16} /><span className="text-[10px] font-semibold leading-none">{t('items.findShort')}</span>
             </button>
           </div>
           {looking && (

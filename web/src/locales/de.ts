@@ -512,6 +512,7 @@ export const de = {
   'itemType.supplies': 'Verbrauch',
   'itemType.suppliesHint': 'Farbe, Reiniger, Batterien – angebrochen oder nicht.',
   'sections.itemType': 'Art der Artikel',
+  'items.findShort': 'Schon da?',
   'items.findStored': 'Schon eingelagert? Suchen',
   'items.findNone': 'Noch nirgends eingelagert.',
   'items.findHit': '{name} ({quantity}) liegt in',

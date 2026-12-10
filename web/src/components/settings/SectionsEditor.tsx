@@ -111,7 +111,8 @@ export function SectionsEditor() {
           const blocked = validateDelete('section', section.id, sections, boxes)
           return (
             <div key={section.id} className="flex items-center gap-x-3 px-4 py-2" data-testid="section-row">
-              <span className="size-3 shrink-0 rounded-full" style={{ background: section.color }} />
+              <span aria-hidden="true" data-testid="section-type-icon" className="size-6 shrink-0 bg-primary"
+                style={{ maskImage: `url(/icons/type_${isItemType(section.item_type) ? section.item_type : 'things'}.svg)`, WebkitMaskImage: `url(/icons/type_${isItemType(section.item_type) ? section.item_type : 'things'}.svg)`, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />
               <span className={`flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-[13px] font-semibold ${section.archived_at ? 'text-muted-foreground' : ''}`}>
                 <span className="min-w-0 break-words">{section.name}</span>
                 <span className="text-[11px] font-normal text-muted-foreground">{t(`itemType.${isItemType(section.item_type) ? section.item_type : 'things'}`)}</span>

@@ -142,3 +142,38 @@
   .sheet { inset: 0; margin: auto; height: fit-content; border-bottom: 1px solid rgb(255 255 255 / .1); border-radius: 24px; }
 }
 @media print { .sheet { display: none; } }
+
+/* Selects follow the app palette. Chromium's customizable select also styles the
+   option list; other browsers keep their native list but get the same closed look. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c8f54a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.75rem !important;
+}
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: flex; align-items: center; }
+  select > button { display: contents; }
+  select::picker-icon { display: none; }
+  ::picker(select) {
+    margin-top: 6px;
+    border: 1px solid rgb(255 255 255 / .1);
+    border-radius: 18px;
+    background: #16181c;
+    padding: 6px;
+    box-shadow: 0 16px 40px rgb(0 0 0 / .55);
+  }
+  select option {
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8e8e3;
+  }
+  select option::checkmark { display: none; }
+  select option:hover, select option:focus-visible { background: rgb(255 255 255 / .06); }
+  select option:checked { background: rgb(200 245 74 / .14); color: #c8f54a; }
+}

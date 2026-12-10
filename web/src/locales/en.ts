@@ -514,6 +514,7 @@ export const en = {
   'itemType.supplies': 'Supplies',
   'itemType.suppliesHint': 'Paint, cleaner, batteries – opened or not.',
   'sections.itemType': 'Kind of items',
+  'items.findShort': 'Stored?',
   'items.findStored': 'Already stored? Search',
   'items.findNone': 'Not stored anywhere yet.',
   'items.findHit': '{name} ({quantity}) is in',
