@@ -566,7 +566,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
         </div>
         <FormError>{error}</FormError>
         <div className="mt-4">
-          <Button type="submit" className="w-full" data-testid="add-save">{t(photoFirst(type) ? 'items.next' : 'items.save')}</Button>
+          <Button type="submit" className="w-full" data-testid="add-save">{t('items.save')}</Button>
         </div>
       </form>
       )}

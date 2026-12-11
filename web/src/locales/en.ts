@@ -560,7 +560,6 @@ export const en = {
   'items.date1y': '+1 year',
   'items.more': 'More',
   'items.less': 'Less',
-  'items.next': 'Next',
   'items.done': 'Done',
   'items.viewList': 'List',
   'items.viewTiles': 'Tiles',

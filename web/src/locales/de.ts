@@ -558,7 +558,6 @@ export const de = {
   'items.date1y': '+1 Jahr',
   'items.more': 'Mehr',
   'items.less': 'Weniger',
-  'items.next': 'Nächstes',
   'items.done': 'Fertig',
   'items.viewList': 'Liste',
   'items.viewTiles': 'Kacheln',
