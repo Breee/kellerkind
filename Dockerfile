@@ -1,5 +1,5 @@
 # Build stages cross-compile on the build machine, so other architectures need
-# no emulation. Base digests are pinned; golang matches go.mod (go 1.26.11).
+# no emulation. Base digests are pinned; golang matches go.mod (go 1.26.12).
 FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS frontend
 WORKDIR /app/web
 COPY web/package*.json ./

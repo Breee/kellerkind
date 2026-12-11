@@ -1,6 +1,6 @@
 module github.com/Breee/kellerkind
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/descope/virtualwebauthn v1.0.5
