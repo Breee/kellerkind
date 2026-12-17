@@ -4,8 +4,8 @@ import { ArrowLeft, Package, Printer, QrCode } from 'lucide-react'
 import { errorMessage } from '@/lib/api'
 import { mintStockCodes } from '@/lib/codes'
 import {
-  MARGIN_MM, MAX_LABELS, PAPERS, PAPER_IDS, SIZES, SIZE_IDS,
-  clampColumns, maxColumns, paginate, rowsPerPage, type PaperId, type SizeId,
+  DEFAULT_SHEET_GRID, MAX_LABELS, PAPERS, PAPER_IDS, SIZE_IDS,
+  clampColumns, maxColumns, paginate, rowsPerPage, sheetLayout, type PaperId, type SheetGrid, type SizeId,
 } from '@/lib/labels'
 import { useT } from '@/lib/i18n'
 import { useReplicaList } from '@/replica/hooks'
@@ -31,6 +31,7 @@ function PrintScreen() {
   const [size, setSize] = useState<SizeId>('m')
   const [perRow, setPerRow] = useState(99)
   const [amount, setAmount] = useState(maxColumns('a4', 'm') * rowsPerPage('a4', 'm'))
+  const [sheetGrid, setSheetGrid] = useState<SheetGrid>({ ...DEFAULT_SHEET_GRID })
   const [reuse, setReuse] = useState(true)
   const [chosen, setChosen] = useState<string[]>([])
   // Codes fixed for the print job; while set, the sheet no longer follows the replica.
@@ -41,9 +42,29 @@ function PrintScreen() {
   const frame = useRef<HTMLDivElement>(null)
 
   const columns = clampColumns(paper, size, perRow)
-  const cell = SIZES[size]
-  const sheet = PAPERS[paper]
+  const sheet = PAPERS[size === 'sheet' ? 'a4' : paper]
+  const layout = sheetLayout(size === 'sheet' ? 'a4' : paper, size, sheetGrid, columns)
+  const cell = layout.cell
   const count = Math.min(Math.max(1, Math.round(amount) || 1), MAX_LABELS)
+
+  function selectSize(id: SizeId) {
+    if (id === 'sheet') {
+      setPerRow(sheetGrid.columns)
+      if (size !== 'sheet') setAmount(sheetGrid.columns * sheetGrid.rows)
+    }
+    setSize(id)
+  }
+
+  function setGridValue(key: keyof SheetGrid, value: number) {
+    const next = { ...sheetGrid, [key]: value }
+    setSheetGrid(next)
+    if (key === 'columns' || key === 'rows') setAmount(next.columns * next.rows)
+  }
+
+  const sheetFields = [
+    ['widthMm', 'print.sheetWidth'], ['heightMm', 'print.sheetHeight'],
+    ['columns', 'print.sheetColumns'], ['rows', 'print.sheetRows'],
+  ] as const
 
   const unused = useMemo(() => codes
     .filter((row) => !row.box_id && !row.retired_at && !row.deleted_at)
@@ -63,7 +84,7 @@ function PrintScreen() {
     }))
   }, [source, chosen, boxes, codes, job, reuse, unused, count, t])
 
-  const pages = paginate(labels, paper, size, columns)
+  const pages = layout.valid ? paginate(labels, size === 'sheet' ? 'a4' : paper, size, columns, sheetGrid) : []
 
   useEffect(() => { setJob(null) }, [source, reuse, count])
 
@@ -157,30 +178,45 @@ function PrintScreen() {
         <p className="eyebrow mb-2 mt-6">{t('print.size')}</p>
         <div className="flex flex-wrap gap-2">
           {SIZE_IDS.map((id) => (
-            <button key={id} data-testid={`print-size-${id}`} aria-pressed={size === id} className={chip(size === id)} onClick={() => setSize(id)}>{t(`print.size.${id}`)}</button>
+            <button key={id} data-testid={`print-size-${id}`} aria-pressed={size === id} className={chip(size === id)} onClick={() => selectSize(id)}>{t(`print.size.${id}`)}</button>
           ))}
         </div>
 
-        <p className="eyebrow mb-2 mt-5">{t('print.perRow')}</p>
-        <div className="flex flex-wrap gap-2">
-          {Array.from({ length: maxColumns(paper, size) }, (_, index) => index + 1).map((value) => (
-            <button key={value} data-testid={`print-per-row-${value}`} aria-pressed={columns === value} className={chip(columns === value)} onClick={() => setPerRow(value)}>{value}</button>
-          ))}
-        </div>
-
-        <p className="eyebrow mb-2 mt-5">{t('print.paper')}</p>
-        <div className="flex flex-wrap gap-2">
-          {PAPER_IDS.map((id) => (
-            <button key={id} data-testid={`print-paper-${id}`} aria-pressed={paper === id} className={chip(paper === id)} onClick={() => setPaper(id)}>{t(`print.paper.${id}`)}</button>
-          ))}
-        </div>
+        {size === 'sheet' ? (
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            {sheetFields.map(([key, label]) => (
+              <label key={key} className="text-[11px] text-muted-foreground">
+                <span className="mb-2 block">{t(label)}</span>
+                <input type="number" inputMode="numeric" min={key === 'heightMm' ? 15 : key === 'widthMm' ? 10 : 1} max={key === 'widthMm' || key === 'heightMm' ? 100 : key === 'columns' ? 10 : 20} step={key === 'widthMm' || key === 'heightMm' ? .1 : 1}
+                  data-testid={`print-sheet-${key}`} value={sheetGrid[key] || ''} onChange={(event) => setGridValue(key, Number(event.target.value))}
+                  className="h-12 w-full rounded-2xl border border-white/[.09] bg-secondary px-4 text-sm text-foreground" />
+              </label>
+            ))}
+            {!layout.valid && <p role="alert" className="col-span-2 text-[11px] text-destructive">{t('print.sheetInvalid')}</p>}
+          </div>
+        ) : (
+          <>
+            <p className="eyebrow mb-2 mt-5">{t('print.perRow')}</p>
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: maxColumns(paper, size) }, (_, index) => index + 1).map((value) => (
+                <button key={value} data-testid={`print-per-row-${value}`} aria-pressed={columns === value} className={chip(columns === value)} onClick={() => setPerRow(value)}>{value}</button>
+              ))}
+            </div>
+            <p className="eyebrow mb-2 mt-5">{t('print.paper')}</p>
+            <div className="flex flex-wrap gap-2">
+              {PAPER_IDS.map((id) => (
+                <button key={id} data-testid={`print-paper-${id}`} aria-pressed={paper === id} className={chip(paper === id)} onClick={() => setPaper(id)}>{t(`print.paper.${id}`)}</button>
+              ))}
+            </div>
+          </>
+        )}
 
         <p className="mt-6 text-[11px] text-muted-foreground" data-testid="print-summary">
           {labels.length === 0 ? t('print.noBoxes')
             : t('print.summary', { count: labels.length, pages: pages.length, width: cell.widthMm, height: cell.heightMm })}
         </p>
         {error && <p role="alert" className="mt-2 text-[11px] text-destructive">{error}</p>}
-        <Button className="cta mt-3" data-testid="print-button" disabled={busy || labels.length === 0} onClick={() => void print()}>
+        <Button className="cta mt-3" data-testid="print-button" disabled={busy || labels.length === 0 || !layout.valid} onClick={() => void print()}>
           <Printer size={17} /> {busy ? t('print.preparing') : t('action.print')}
         </Button>
       </div>
@@ -189,8 +225,8 @@ function PrintScreen() {
         <div className="print-preview flex flex-col gap-3" data-testid="print-sheet" style={{ zoom }}>
           {pages.map((page, index) => (
             <div key={index} className="print-page shadow-lg" data-testid="print-page" style={{
-              width: `${sheet.widthMm}mm`, height: `${sheet.heightMm}mm`, padding: `${MARGIN_MM}mm`,
-              gridTemplateColumns: `repeat(${columns}, ${cell.widthMm}mm)`, gridAutoRows: `${cell.heightMm}mm`,
+              width: `${sheet.widthMm}mm`, height: `${sheet.heightMm}mm`, padding: `${layout.verticalMm}mm ${layout.horizontalMm}mm`,
+              gridTemplateColumns: `repeat(${layout.columns}, ${cell.widthMm}mm)`, gridAutoRows: `${cell.heightMm}mm`,
               ['--qr' as string]: `${cell.qrMm}mm`,
             }}>
               {page.map((label) => (
