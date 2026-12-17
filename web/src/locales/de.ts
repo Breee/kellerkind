@@ -466,6 +466,7 @@ export const de = {
   'scan.torch': 'Taschenlampe',
   'scan.last': 'Zuletzt gescannt',
   'scan.unused': 'Dieser Code ist noch unbenutzt. Erstelle eine Box dafür.',
+  'scan.unknownCreate': 'Dieser Code ist noch keiner Box zugeordnet. Erstelle eine Box dafür.',
   'scan.again': 'Weiter scannen',
   'scan.start': 'Kamera starten',
   'scan.idle': 'Die Kamera läuft nur, solange du scannst.',

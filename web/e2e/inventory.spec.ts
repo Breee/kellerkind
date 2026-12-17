@@ -168,6 +168,14 @@ test('fake camera on an unused code opens the create-box sheet', async ({ page }
   await expect(page.locator('[data-testid="create-box-sheet"]')).toContainText(CODE)
 })
 
+test('fake camera on an unknown code opens the create-box sheet with that code', async ({ page }) => {
+  await page.goto('/scan')
+  await page.getByTestId('scan-start').click()
+  await expect(page).toHaveURL(/\/b\/7K3M9QX2AB$/, { timeout: 30_000 })
+  await expect(page.getByTestId('create-box-sheet')).toContainText(CODE)
+  await expect(page.getByTestId('own-code')).toHaveValue(CODE)
+})
+
 test('offline fake-camera scan of a known code works', async ({ page, context }) => {
   const box = await createBox(page, 'CellarBox')
   await putCode(page, box)

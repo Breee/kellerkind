@@ -9,17 +9,17 @@ Every box has one current code: a word slug that is easy to remember (`IGEL-BIRN
 ## Requirements
 
 - F09-01 `POST /api/codes/batch` `{count:1–104}` with optional `locale` (`de`|`en`, picks the word list) creates unused codes (admin or member). There is no separate "request codes" screen: the print page (F16-04) calls it.
-- F09-02 First scan of unused code (F10) creates a box bound to it.
+- F09-02 First scan of an unused or valid unknown code (F10) creates a box bound to that exact code.
 - F09-03 Creating a box without a code takes one unused stock code, or generates one if stock is empty.
 - F09-04 A code cannot move to another box. Replace label: new code, old `retired_at`; both open the box; UI on retired: "Altes Etikett, ersetzt".
 - F09-05 Render QR in-app (high error correction) with lime on ink, quiet zone, code text under it.
-- F09-06 Unknown code online: "Kein Kellerkind-Etikett".
+- F09-06 A malformed or unrelated code: "Kein Kellerkind-Etikett".
 - F09-07 Print single label: box page → print (F16).
 - F09-08 Code format: 3–32 characters, letters A–Z, digits, single hyphens, stored upper case, unique in the household. Generated codes are two nouns from the word list of the user's language plus a number 100–999. The box form has a "Code" field: empty takes a stock or generated code; typed text is normalised (upper case, ä→AE ö→OE ü→UE ß→SS, other characters → hyphen). A malformed or taken code is refused with a message. Changing the code of an existing box retires the old code (F09-04) and adds the new one; the old label still opens the box.
 
 ## Offline
 
-Scanning a code already in the replica works. Unused stock on this device can be assigned. A code that only exists on the server is unknown until pull.
+Scanning a code already in the replica works. Unused stock and valid unknown codes can be assigned offline. If another device assigns the same code first, sync resolves the conflict as described below.
 
 ## Edge cases
 

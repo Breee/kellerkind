@@ -1,37 +1,68 @@
 import { expect, test } from './test'
 
-// F10-04: a code that is not a label says why and offers the next steps.
-test('an unknown code says why and offers scan, type and search', async ({ page }) => {
-  await page.goto('/b/NICHT-DA-999')
+function freshCode(): string {
+  return `TEST-${crypto.randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()}`
+}
+
+async function expectAssignedCode(page: import('@playwright/test').Page, code: string, name: string) {
+  await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}$/)
+  await expect(page.getByRole('heading', { name: new RegExp(name) })).toBeVisible()
+  await expect(page.locator('span.code').filter({ hasText: new RegExp(`^${code}$`) }).first()).toBeVisible()
+  await page.goto(`/b/${code}`)
+  await expect(page.getByRole('heading', { name: new RegExp(name) })).toBeVisible()
+  await expect(page.getByTestId('unknown-code')).toHaveCount(0)
+}
+
+// F10-03: a freshly printed label can be used before its code is in the replica.
+test('a valid unknown code creates a box with that exact code', async ({ page }) => {
+  const code = freshCode()
+  await page.goto(`/b/${code}`)
+  const sheet = page.getByTestId('create-box-sheet')
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toContainText(code)
+  await expect(page.getByTestId('own-code')).toHaveValue(code)
+  await expect(sheet).toContainText('noch keiner Box zugeordnet')
+  await page.getByLabel('Name (optional)').fill('Testetikett')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expectAssignedCode(page, code, 'Testetikett')
+})
+
+test('a valid unknown code also creates a box offline', async ({ page, context }) => {
+  const code = freshCode()
+  await page.goto('/scan')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await context.setOffline(true)
+  await page.goto(`/b/${code}`)
+  await expect(page.getByTestId('create-box-sheet')).toBeVisible()
+  await page.getByLabel('Name (optional)').fill('Offline-Etikett')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expectAssignedCode(page, code, 'Offline-Etikett')
+})
+
+// F10-04: an invalid code says why and offers scan, type and search.
+test('an invalid code says why and offers scan, type and search', async ({ page }) => {
+  await page.goto('/b/ab')
   const card = page.getByTestId('unknown-code')
   await expect(card).toContainText('Kein Kellerkind-Etikett')
-  await expect(card).toContainText('NICHT-DA-999')
+  await expect(card).toContainText('AB')
   await expect(page.getByTestId('unknown-why')).toContainText('gehört zu keiner Box')
 
   await page.getByTestId('unknown-type').click()
   const field = page.getByTestId('unknown-manual').getByLabel('Code eingeben')
   await expect(field).toBeFocused()
-  await field.fill('ab')
+  await field.fill('a')
   await field.press('Enter')
   await expect(page.getByTestId('unknown-manual').getByRole('alert')).not.toBeEmpty()
-  await expect(page).toHaveURL(/\/b\/NICHT-DA-999$/)
+  await expect(page).toHaveURL(/\/b\/ab$/)
   await field.fill('auch-nicht-123')
   await field.press('Enter')
   await expect(page).toHaveURL(/\/b\/AUCH-NICHT-123$/)
-  await expect(page.getByTestId('unknown-code')).toContainText('AUCH-NICHT-123')
+  await expect(page.getByTestId('create-box-sheet')).toContainText('AUCH-NICHT-123')
 
+  await page.goto('/b/ab')
   await page.getByTestId('unknown-search').click()
   await expect(page).toHaveURL(/\/search$/)
   await page.goBack()
   await page.getByTestId('unknown-scan').click()
   await expect(page).toHaveURL(/\/scan$/)
-})
-
-test('an unknown code without network says that the device does not have it', async ({ page, context }) => {
-  await page.goto('/b/NICHT-DA-999')
-  await expect(page.getByTestId('unknown-code')).toBeVisible()
-  await context.setOffline(true)
-  await expect(page.getByTestId('unknown-code')).toContainText('Ohne Netz')
-  await expect(page.getByTestId('unknown-why')).toContainText('sobald du Netz hast')
-  for (const id of ['unknown-scan', 'unknown-type', 'unknown-search']) await expect(page.getByTestId(id)).toBeVisible()
 })

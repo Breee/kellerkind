@@ -468,6 +468,7 @@ export const en = {
   'scan.torch': 'Torch',
   'scan.last': 'Recent scans',
   'scan.unused': 'This code is unused. Create a box for it.',
+  'scan.unknownCreate': 'This code is not assigned to a box yet. Create a box for it.',
   'scan.again': 'Scan again',
   'scan.start': 'Start camera',
   'scan.idle': 'The camera only runs while you scan.',

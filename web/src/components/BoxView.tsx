@@ -130,15 +130,15 @@ export function BoxView({ id, code }: { id?: string; code?: string }) {
   const matchedCode = code ? codes.find((row) => row.code === code) : undefined
   const boxId = id ?? matchedCode?.box_id
 
-  if (code && !matchedCode) return <UnknownCode key={code} code={code} />
+  if (code && !matchedCode && !isValidCode(code)) return <UnknownCode key={code} code={code} />
   if (!boxId) {
     return (
       <section className="px-5 pb-28 pt-6" data-testid="create-box-sheet">
         <Link to="/scan" className="mb-5 inline-flex min-h-11 items-center gap-2 text-[12px] text-muted-foreground"><ArrowLeft size={15} /> {t('scan.again')}</Link>
         <h1 className="display-title">{t('scan.createBox')}<span className="text-primary">.</span></h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">{t('scan.unused')}</p>
-        <p className="code mt-3 inline-block rounded-full border border-white/[.12] px-3 py-1.5 text-primary">{matchedCode?.code}</p>
-        <Card className="mt-5 p-5"><BoxForm codeId={matchedCode?.id} /></Card>
+        <p className="mt-2 text-[13px] text-muted-foreground">{t(matchedCode ? 'scan.unused' : 'scan.unknownCreate')}</p>
+        <p className="code mt-3 inline-block rounded-full border border-white/[.12] px-3 py-1.5 text-primary">{matchedCode?.code ?? code}</p>
+        <Card className="mt-5 p-5"><BoxForm key={code} codeId={matchedCode?.id} initialCode={matchedCode ? undefined : code} /></Card>
       </section>
     )
   }

@@ -65,11 +65,9 @@ Inventory writes from the SPA go through sync, not through per-entity CRUD, so t
 
 `GET /b/{code}` is not under `/api`. It serves the SPA. The SPA route:
 
-- online + known code → box page
-- online + unused code → "Create box" (member)
-- online + unknown → "Not a Kellerkind label"
-- offline + replica has it → box page
-- offline + unknown → "No network, this code is not on this device yet"
+- known code → box page
+- unused or valid unknown code → "Create box" with that exact code (member), online or offline
+- malformed or unrelated code → "Not a Kellerkind label"
 
 ## KK-API-05 — Versioning
 

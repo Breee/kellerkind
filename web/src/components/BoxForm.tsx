@@ -20,8 +20,8 @@ import { boxItemType } from '@/lib/itemtypes'
 import { cleanCompartments, compartmentProblem, parseCompartments, serialiseCompartments, MAX_COMPARTMENTS } from '@/lib/compartments'
 
 export function BoxForm({
-  box, codeId, onDone, initialName,
-}: { box?: BoxRow; codeId?: string; onDone?: () => void; initialName?: string }) {
+  box, codeId, onDone, initialName, initialCode,
+}: { box?: BoxRow; codeId?: string; onDone?: () => void; initialName?: string; initialCode?: string }) {
   const t = useT()
   const navigate = useNavigate()
   const sections = useReplicaList<SectionRow>('section')
@@ -42,7 +42,7 @@ export function BoxForm({
   const activeCode = codes.find((code) => code.id === codeId)
   const currentCode = box ? codes.find((code) => code.box_id === box.id && !code.retired_at && !code.deleted_at) : undefined
   const [icon, setIcon] = useState(box?.icon ?? '')
-  const [ownCode, setOwnCode] = useState(currentCode?.code ?? '')
+  const [ownCode, setOwnCode] = useState(currentCode?.code ?? initialCode ?? '')
 
   async function save(event: FormEvent) {
     event.preventDefault()
