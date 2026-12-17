@@ -40,17 +40,13 @@ test('a valid unknown code also creates a box offline', async ({ page, context }
   await expectAssignedCode(page, code, 'Offline-Etikett')
 })
 
-test('a configured-origin QR creates offline after a cold start', async ({ page, context }) => {
+test('a localhost label QR creates offline after a cold start', async ({ page, context }) => {
   const code = freshCode()
   await page.goto('/scan')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-  await page.evaluate(() => {
-    if (localStorage.getItem('kellerkind-public-origin') !== 'http://localhost:8092') throw new Error('public origin missing')
-    localStorage.setItem('kellerkind-public-origin', 'https://labels.kellerkind.test')
-  })
   await context.setOffline(true)
   await page.reload()
-  const png = await QRCode.toBuffer(`https://labels.kellerkind.test/b/${code}`, { width: 400, margin: 4 })
+  const png = await QRCode.toBuffer(`https://kellerkind.localhost/b/${code}`, { width: 400, margin: 4 })
   await page.getByTestId('scan-file').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: png })
   await expect(page.getByTestId('own-code')).toHaveValue(code)
   await page.getByLabel('Name (optional)').fill('Kaltstart')
@@ -73,9 +69,9 @@ test('an invalid code says why and offers scan, type and search', async ({ page 
   await field.press('Enter')
   await expect(page.getByTestId('unknown-manual').getByRole('alert')).not.toBeEmpty()
   await expect(page).toHaveURL(/\/b\/ab$/)
-  await field.fill('https://example.com/b/ABC')
+  await field.fill('https://example.com/not-a-label')
   await field.press('Enter')
-  await expect(page.getByTestId('unknown-code')).toContainText('https://example.com/b/ABC')
+  await expect(page.getByTestId('unknown-code')).toContainText('https://example.com/not-a-label')
   await expect(page.getByTestId('unknown-code')).toContainText('Kein Kellerkind-Etikett')
   await page.getByTestId('unknown-type').click()
   await page.getByTestId('unknown-manual').getByRole('textbox').fill('no label here')
@@ -96,7 +92,7 @@ test('an invalid code says why and offers scan, type and search', async ({ page 
   await expect(page).toHaveURL(/\/scan$/)
 })
 
-test('a rejected QR cannot collide with a box code and stays unrelated offline', async ({ page, context }) => {
+test('an unrelated QR cannot collide with a box code and stays unrelated offline', async ({ page, context }) => {
   await page.goto('/b/INVALID')
   await page.getByLabel('Name (optional)').fill('Echter Code')
   await page.getByRole('button', { name: 'Speichern' }).click()
@@ -104,9 +100,9 @@ test('a rejected QR cannot collide with a box code and stays unrelated offline',
   await page.goto('/scan')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
-  const png = await QRCode.toBuffer('https://example.com/b/INVALID', { width: 400, margin: 4 })
+  const png = await QRCode.toBuffer('https://example.com/other/INVALID', { width: 400, margin: 4 })
   await page.getByTestId('scan-file').setInputFiles({ name: 'foreign.png', mimeType: 'image/png', buffer: png })
-  await expect(page.getByTestId('unknown-code')).toContainText('https://example.com/b/INVALID')
+  await expect(page.getByTestId('unknown-code')).toContainText('https://example.com/other/INVALID')
   await expect(page.getByTestId('unknown-code')).toContainText('Kein Kellerkind-Etikett')
   await expect(page.getByRole('heading', { name: /Echter Code/ })).toHaveCount(0)
 })

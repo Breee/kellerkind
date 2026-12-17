@@ -1,25 +1,31 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { parsePayload, setPublicOrigin } from './scan'
+import { describe, expect, it } from 'vitest'
+import { parsePayload } from './scan'
 
 const origin = 'https://kellerkind.wachter.sh'
 
-afterEach(() => setPublicOrigin(origin))
-
 describe('QR payload parsing', () => {
   it('accepts bare codes and exact Kellerkind label URLs', () => {
-    setPublicOrigin(origin)
     expect(parsePayload('  igel-birne-427 ')).toBe('IGEL-BIRNE-427')
     expect(parsePayload(`${origin}/b/IGEL-BIRNE-427`)).toBe('IGEL-BIRNE-427')
-    expect(parsePayload('https://other.local/b/IGEL-BIRNE-427', 'qr', 'https://other.local')).toBe('IGEL-BIRNE-427')
+    expect(parsePayload('https://other.local/b/IGEL-BIRNE-427')).toBe('IGEL-BIRNE-427')
     expect(parsePayload(`${origin}/b/igel-birne-427`)).toBe('IGEL-BIRNE-427')
   })
 
-  it('rejects foreign URLs, look-alike paths and unrelated text', () => {
-    expect(parsePayload('https://example.com/b/IGEL-BIRNE-427')).toBeNull()
+  it('accepts an exact label path on any HTTP host', () => {
+    expect(parsePayload('https://kellerkind.localhost/b/IGEL-BIRNE-427')).toBe('IGEL-BIRNE-427')
+    expect(parsePayload('http://kellerkind.localhost/b/IGEL-BIRNE-427')).toBe('IGEL-BIRNE-427')
+    expect(parsePayload('https://example.com/b/IGEL-BIRNE-427')).toBe('IGEL-BIRNE-427')
+  })
+
+  it('rejects look-alike paths and unrelated text', () => {
     expect(parsePayload(`prefix ${origin}/b/IGEL-BIRNE-427`)).toBeNull()
     expect(parsePayload(`${origin}/other/b/IGEL-BIRNE-427`)).toBeNull()
     expect(parsePayload(`${origin}/b/IGEL-BIRNE-427/extra`)).toBeNull()
     expect(parsePayload(`${origin}/b/IGEL-BIRNE-427?next=box`)).toBeNull()
+    expect(parsePayload(`${origin}/b/IGEL-BIRNE-427#box`)).toBeNull()
+    expect(parsePayload(`${origin}/b/IGEL%2DBIRNE%2D427`)).toBeNull()
+    expect(parsePayload(`${origin}/b/AB`)).toBeNull()
+    expect(parsePayload(`${origin}/b/A--B`)).toBeNull()
     expect(parsePayload('javascript:/b/IGEL-BIRNE-427')).toBeNull()
   })
 
