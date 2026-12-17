@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = join(root, "fixtures");
-const TEXT = "https://kellerkind.local/b/7K3M9QX2AB";
+const TEXT = process.env.QR_URL ?? "http://localhost:8092/b/7K3M9QX2AB";
 
 function ffmpeg(args, label) {
   const r = spawnSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", ...args], {

@@ -13,7 +13,7 @@ Every box has one current code: a word slug that is easy to remember (`IGEL-BIRN
 - F09-03 Creating a box without a code takes one unused stock code, or generates one if stock is empty.
 - F09-04 A code cannot move to another box. Replace label: new code, old `retired_at`; both open the box; UI on retired: "Altes Etikett, ersetzt".
 - F09-05 Render QR in-app (high error correction) with lime on ink, quiet zone, code text under it.
-- F09-06 A malformed or unrelated code: "Kein Kellerkind-Etikett".
+- F09-06 A malformed or unrelated code: "Kein Kellerkind-Etikett". A URL QR is accepted only for the exact `/b/{code}` path on the configured `BASE_URL` origin or the current app origin; foreign origins, look-alike paths, query strings and arbitrary text are unrelated.
 - F09-07 Print single label: box page → print (F16).
 - F09-08 Code format: 3–32 characters, letters A–Z, digits, single hyphens, stored upper case, unique in the household. Generated codes are two nouns from the word list of the user's language plus a number 100–999. The box form has a "Code" field: empty takes a stock or generated code; typed text is normalised (upper case, ä→AE ö→OE ü→UE ß→SS, other characters → hyphen). A malformed or taken code is refused with a message. Changing the code of an existing box retires the old code (F09-04) and adds the new one; the old label still opens the box.
 

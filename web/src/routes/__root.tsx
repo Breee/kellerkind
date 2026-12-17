@@ -12,6 +12,7 @@ import { initLocale, useT } from '@/lib/i18n'
 import { initReplica } from '@/replica/db'
 import { ensureSyncLoop } from '@/replica/hooks'
 import { checkUserSwitch } from '@/replica/sync'
+import { setPublicOrigin } from '@/lib/scan'
 import { SyncBanners } from '@/components/SyncBanners'
 import { useAutoNames } from '@/lib/autoname'
 import { Topbar } from '@/components/layout/Topbar'
@@ -24,12 +25,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const me = await getIdentity(context.queryClient)
     const guestRoute = location.pathname === '/login' || location.pathname.startsWith('/setup/')
     // Signed-out pages use the instance default from health, not the build-time one.
-    const healthDefault = guestRoute
-      ? await api
-          .get<{ default_locale?: string }>('/health')
-          .then((r) => r.default_locale)
-          .catch(() => undefined)
-      : undefined
+    const health = await api
+      .get<{ default_locale?: string; base_url?: string }>('/health')
+      .catch(() => undefined)
+    setPublicOrigin(health?.base_url)
+    const healthDefault = guestRoute ? health?.default_locale : undefined
     initLocale(me?.locale, healthDefault ?? import.meta.env.VITE_DEFAULT_LOCALE)
 
     if (guestRoute) {

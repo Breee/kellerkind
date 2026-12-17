@@ -10,8 +10,12 @@ export const Route = createFileRoute('/scan')({
 function ScanScreen() {
   const t = useT()
   const navigate = useNavigate()
-  const onDetected = useCallback((code: string) => {
-    void navigate({ to: '/b/$code', params: { code } })
+  const onDetected = useCallback((code: string | null, payload?: string) => {
+    void navigate({
+      to: '/b/$code',
+      params: { code: code ?? '-' },
+      search: { payload },
+    })
   }, [navigate])
 
   return (

@@ -22,7 +22,8 @@ import { EntityIcon } from '@/lib/icons'
 import { boxCode } from '@/lib/paths'
 import { LookupError, lookupBarcode, validBarcode } from '@/lib/lookup'
 import { PhotoField } from '@/components/PhotoField'
-import { Scanner, parsePayload } from '@/components/Scanner'
+import { Scanner } from '@/components/Scanner'
+import { parsePayload } from '@/lib/scan'
 import { Card, CardText, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -49,7 +50,7 @@ function PhotoThumb({ sha }: { sha: string }) {
 }
 
 // F10-04: says why the code is not known and what to do next.
-function UnknownCode({ code }: { code: string }) {
+function UnknownCode({ code, unrelated = false }: { code: string; unrelated?: boolean }) {
   const t = useT()
   const online = useOnline()
   const navigate = useNavigate()
@@ -60,17 +61,25 @@ function UnknownCode({ code }: { code: string }) {
   function open(event: FormEvent) {
     event.preventDefault()
     const typed = normalizeCode(manual)
-    const next = parsePayload(manual) ?? (isValidCode(typed) ? typed : null)
-    if (!next) { setError(t('validation.code')); return }
-    void navigate({ to: '/b/$code', params: { code: next } })
+    const uriLike = /^[a-z][a-z\d+.-]*:/i.test(manual.trim())
+    const codeLike = /^[A-Z0-9ÄÖÜẞ-]+$/i.test(manual.trim())
+    const next = uriLike ? parsePayload(manual) : parsePayload(manual) ?? (codeLike && isValidCode(typed) ? typed : null)
+    if (!next) {
+      const value = manual.trim()
+      if (!/^[A-Z0-9-]+$/i.test(value)) {
+        void navigate({ to: '/b/$code', params: { code: '-' }, search: { payload: value } })
+      } else setError(t('validation.code'))
+      return
+    }
+    void navigate({ to: '/b/$code', params: { code: next }, search: { payload: undefined } })
   }
 
   return (
     <section className="px-5 pb-28 pt-6">
       <Card className="p-5" data-testid="unknown-code" role="alert">
-        <CardTitle>{online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
+        <CardTitle>{unrelated || online ? t('codes.unknown') : t('codes.offlineUnknown')}</CardTitle>
         <CardText className="code mt-2">{code}</CardText>
-        <CardText className="mt-3" data-testid="unknown-why">{t(online ? 'codes.unknownWhy' : 'codes.offlineWhy')}</CardText>
+        <CardText className="mt-3" data-testid="unknown-why">{t(unrelated || online ? 'codes.unknownWhy' : 'codes.offlineWhy')}</CardText>
       </Card>
       <Link to="/scan" className="cta mt-5" data-testid="unknown-scan"><ScanLine size={17} /> {t('scan.again')}</Link>
       {typing ? (
@@ -124,13 +133,14 @@ function QuantityField({ item, locale, onCommit }: { item: ItemRow; locale: stri
   )
 }
 
-export function BoxView({ id, code }: { id?: string; code?: string }) {
+export function BoxView({ id, code, unknownPayload }: { id?: string; code?: string; unknownPayload?: string }) {
   const t = useT()
   const codes = useReplicaList<CodeRow>('code', false)
   const matchedCode = code ? codes.find((row) => row.code === code) : undefined
   const boxId = id ?? matchedCode?.box_id
 
-  if (code && !matchedCode && !isValidCode(code)) return <UnknownCode key={code} code={code} />
+  if (unknownPayload) return <UnknownCode key={unknownPayload} code={unknownPayload} unrelated />
+  if (code && !matchedCode && !isValidCode(code)) return <UnknownCode key={code} code={code} unrelated />
   if (!boxId) {
     return (
       <section className="px-5 pb-28 pt-6" data-testid="create-box-sheet">
@@ -788,7 +798,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
           )}
           {barcodeScan && (
             <Sheet title={t('barcode.scan')} onClose={() => setBarcodeScan(false)} testId="barcode-scanner">
-              <Scanner mode="barcode" autoStart onDetected={(code) => { setBarcodeScan(false); void runLookup(code) }} />
+              <Scanner mode="barcode" autoStart onDetected={(code) => { if (code) { setBarcodeScan(false); void runLookup(code) } }} />
             </Sheet>
           )}
         </Sheet>

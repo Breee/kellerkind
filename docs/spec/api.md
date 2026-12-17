@@ -99,7 +99,7 @@ Implemented routes:
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/health` | `{ "ok": true, "version": "dev", "default_locale": "de", "passkeys_available": bool }` — unauthenticated; locale is the instance default, not the account locale; `passkeys_available` is false when `BASE_URL` has an IP host |
+| GET | `/api/health` | `{ "ok": true, "version": "dev", "default_locale": "de", "base_url": "https://kellerkind.example", "passkeys_available": bool }` — unauthenticated; locale is the instance default, not the account locale; `base_url` is the public origin used to recognise QR labels; `passkeys_available` is false when `BASE_URL` has an IP host |
 | GET | `/api/me` | `{ "authenticated": bool, "id", "username", "display_name", "role", "locale", "permissions": [...], "has_password": bool, "has_totp": bool, "has_passkey": bool, "passkeys_available": bool, "two_factor_setup_required": bool }` (unauthenticated: `authenticated: false`, empty permissions, `passkeys_available` reflects the server) |
 | POST | `/api/login` | same shape as `/api/me`, plus `{ "totp": "<6 digits>" }` on follow-up when `totp_required`. The only second step after a password is TOTP; a passkey is a complete login by itself and is never offered as a second step |
 | POST | `/api/logout` | `{ "success": true }` |

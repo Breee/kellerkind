@@ -171,13 +171,19 @@ test('an item is deleted via select mode after a confirm', async ({ page }) => {
 
 test('a picture of a QR code opens its code screen', async ({ page }) => {
   await page.goto('/scan')
-  const png = await QRCode.toBuffer('https://kellerkind.local/b/ABCDEFGH12', { width: 400, margin: 4 })
+  const png = await QRCode.toBuffer(`${new URL(page.url()).origin}/b/ABCDEFGH12`, { width: 400, margin: 4 })
   await page.getByTestId('scan-file').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: png })
   await expect(page).toHaveURL(/\/b\/ABCDEFGH12$/)
   await page.goto('/scan')
   const blank = await QRCode.toBuffer('no label here', { width: 200 })
   await page.getByTestId('scan-file').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: blank })
-  await expect(page.getByTestId('scan-file-error')).toBeVisible()
+  await expect(page.getByTestId('unknown-code')).toContainText('no label here')
+  await page.goto('/scan')
+  const foreign = await QRCode.toBuffer('https://example.com/b/ABCDEFGH12', { width: 400, margin: 4 })
+  await page.getByTestId('scan-file').setInputFiles({ name: 'foreign.png', mimeType: 'image/png', buffer: foreign })
+  await expect(page.getByTestId('unknown-code')).toContainText('https://example.com/b/ABCDEFGH12')
+  await expect(page.getByTestId('unknown-code')).toContainText('Kein Kellerkind-Etikett')
+  await expect(page.getByTestId('create-box-sheet')).toHaveCount(0)
 })
 
 test('the search button next to the name says where it is already stored', async ({ page }) => {

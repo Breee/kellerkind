@@ -15,7 +15,7 @@ func TestHealthLocaleAndAccountLocaleFlow(t *testing.T) {
 	h := newHarness(t, "admin", "")
 	anon := newClient(t)
 	health := call(t, anon, http.MethodGet, h.ts.URL+"/api/health", nil, nil)
-	if health.status != http.StatusOK || health.json["default_locale"] != "de" {
+	if health.status != http.StatusOK || health.json["default_locale"] != "de" || health.json["base_url"] != "http://example.test" {
 		t.Fatalf("health: %d %v", health.status, health.json)
 	}
 	admin := h.admin(t)

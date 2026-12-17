@@ -27,12 +27,12 @@ export default defineConfig({
   projects: [
     {
       name: "normal",
-      metadata: { variant: "normal", expected: "https://kellerkind.local/b/7K3M9QX2AB" },
+      metadata: { variant: "normal", expected: process.env.QR_URL ?? "http://localhost:8092/b/7K3M9QX2AB" },
       use: { launchOptions: { args: cameraArgs("qr.mjpeg") } },
     },
     {
       name: "dim",
-      metadata: { variant: "dim", expected: "https://kellerkind.local/b/7K3M9QX2AB" },
+      metadata: { variant: "dim", expected: process.env.QR_URL ?? "http://localhost:8092/b/7K3M9QX2AB" },
       use: { launchOptions: { args: cameraArgs("qr-dim.mjpeg") } },
     },
   ],

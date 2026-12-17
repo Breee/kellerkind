@@ -117,7 +117,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "version": version.Version, "default_locale": locale,
+			"ok": true, "version": version.Version, "default_locale": locale, "base_url": cfg.Origin(),
 			"passkeys_available": passkeys.Available(),
 		})
 	})

@@ -321,7 +321,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
 
       {confirm === null && scanning && (
         <div className={`mb-4 rounded-[22px] transition-shadow ${flash ? 'shadow-[0_0_0_3px_var(--primary)]' : ''}`} data-testid="item-scanner">
-          <Scanner mode="barcode" autoStart compact paused={review !== null} onDetected={detected} />
+          <Scanner mode="barcode" autoStart compact paused={review !== null} onDetected={(code) => { if (code) detected(code) }} />
         </div>
       )}
 

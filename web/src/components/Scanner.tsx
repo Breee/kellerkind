@@ -5,7 +5,7 @@ import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import { useT } from '@/lib/i18n'
 import { addScan } from '@/replica/db'
 import { useReplicaList, useScans } from '@/replica/hooks'
-import { isValidCode } from '@/replica/validation'
+import { parsePayload } from '@/lib/scan'
 import type { CodeRow } from '@/replica/types'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -26,18 +26,9 @@ export const wasmReady = Promise.resolve(
   }),
 )
 
-export function parsePayload(text: string, mode: 'qr' | 'barcode' = 'qr'): string | null {
-  const value = text.trim().toUpperCase()
-  if (mode === 'barcode') return /^\d{8}$|^\d{12}$|^\d{13}$/.test(value) ? value : null
-  const fromUrl = value.match(/\/B\/([0-9A-Z-]{3,32})(?:[^0-9A-Z-]|$)/)
-  if (fromUrl && isValidCode(fromUrl[1])) return fromUrl[1]
-  if (isValidCode(value)) return value
-  return null
-}
-
 export function Scanner({
   onDetected, mode = 'qr', autoStart = false, compact = false, paused = false,
-}: { onDetected: (code: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean; paused?: boolean }) {
+}: { onDetected: (code: string | null, payload?: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean; paused?: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
@@ -99,7 +90,10 @@ export function Scanner({
             if (hits.length > 0) {
               const code = parsePayload(hits[0].text, mode)
               const now = Date.now()
-              if (code && !isPaused.current && (code !== last.current || now - lastAt.current > 3000)) {
+              if (!code && mode === 'qr' && !isPaused.current) {
+                stop()
+                detected.current(null, hits[0].text)
+              } else if (code && !isPaused.current && (code !== last.current || now - lastAt.current > 3000)) {
                 last.current = code
                 lastAt.current = now
                 clearTimeout(idle)
@@ -139,7 +133,11 @@ export function Scanner({
   function submitManual(event: FormEvent) {
     event.preventDefault()
     const code = parsePayload(manual, mode)
-    if (!code) { setStatus('error'); return }
+    if (!code) {
+      if (mode === 'qr' && !/^[A-Z0-9-]+$/i.test(manual.trim())) onDetected(null, manual.trim())
+      else setStatus('error')
+      return
+    }
     if (mode === 'qr') void addScan(code)
     onDetected(code)
   }
@@ -154,7 +152,12 @@ export function Scanner({
         tryHarder: true, tryDenoise: true, maxNumberOfSymbols: 1,
       })
       const code = hits.length > 0 ? parsePayload(hits[0].text, mode) : null
-      if (!code) { setEnabled(false); setFileError(true); return }
+      if (!code) {
+        setEnabled(false)
+        if (mode === 'qr' && hits.length > 0) onDetected(null, hits[0].text)
+        else setFileError(true)
+        return
+      }
       setFileError(false)
       if (mode === 'qr') void addScan(code)
       onDetected(code)
@@ -224,7 +227,7 @@ export function Scanner({
           <p className="eyebrow mb-3">{t('scan.last')}</p>
           <div className="flex gap-3 overflow-x-auto pb-1">
             {scans.map((scan) => (
-              <button key={scan.id} onClick={() => navigate({ to: '/b/$code', params: { code: scan.code } })}
+              <button key={scan.id} onClick={() => navigate({ to: '/b/$code', params: { code: scan.code }, search: { payload: undefined } })}
                 className="min-w-[130px] rounded-2xl border border-white/[.07] bg-card p-3 text-left">
                 <span className="code block text-[11px] text-primary">{scan.code}</span>
                 <span className="mt-1 block text-[10px] text-muted-foreground">{new Date(scan.at).toLocaleTimeString()}</span>
