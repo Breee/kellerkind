@@ -110,11 +110,11 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 		mutation.ActorID = identity.ID
 
 		var appliedSeq sql.NullInt64
-		var reason, winnerAt, winnerBy string
+		var reason, winnerAt, winnerBy, message string
 		err := tx.QueryRowContext(r.Context(),
-			`SELECT applied_seq, reason, winner_updated_at, winner_by
+			`SELECT applied_seq, reason, winner_updated_at, winner_by, message
 			 FROM mutations WHERE client_id = ? AND client_seq = ?`, req.ClientID, mutation.ClientSeq).
-			Scan(&appliedSeq, &reason, &winnerAt, &winnerBy)
+			Scan(&appliedSeq, &reason, &winnerAt, &winnerBy, &message)
 		if err != nil && err != sql.ErrNoRows {
 			httpx.Internal(w, err)
 			return
@@ -127,7 +127,7 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 			} else {
 				response.Conflicts = append(response.Conflicts, Conflict{
 					ClientSeq: mutation.ClientSeq, EntityID: mutation.EntityID,
-					Reason: reason, WinnerUpdatedAt: winnerAt, WinnerBy: winnerBy,
+					Reason: reason, WinnerUpdatedAt: winnerAt, WinnerBy: winnerBy, Message: message,
 				})
 			}
 			continue
@@ -146,15 +146,16 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 			response.Conflicts = append(response.Conflicts, Conflict{
 				ClientSeq: mutation.ClientSeq, EntityID: mutation.EntityID,
 				Reason: reason, WinnerUpdatedAt: outcome.winnerAt, WinnerBy: outcome.winnerBy,
+				Message: outcome.message,
 			})
 		}
 		_, err = tx.ExecContext(r.Context(),
 			`INSERT INTO mutations (client_id, client_seq, entity, entity_id, op, payload, occurred_at,
-			 actor_id, applied_seq, reason, winner_updated_at, winner_by)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 actor_id, applied_seq, reason, winner_updated_at, winner_by, message)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			req.ClientID, mutation.ClientSeq, mutation.Entity, mutation.EntityID, mutation.Op,
 			string(mutation.Payload), mutation.OccurredAt, mutation.ActorID, applied,
-			reason, outcome.winnerAt, outcome.winnerBy)
+			reason, outcome.winnerAt, outcome.winnerBy, outcome.message)
 		if err != nil {
 			httpx.Internal(w, err)
 			return
@@ -177,6 +178,15 @@ type outcome struct {
 	seq      int64
 	winnerAt string
 	winnerBy string
+	message  string
+}
+
+func rejectionMessage(err error) string {
+	var r rejection
+	if errors.As(err, &r) {
+		return r.msg
+	}
+	return "The server rejected this change."
 }
 
 func (h *Handler) apply(ctx context.Context, tx *sql.Tx, m Mutation) (outcome, string, error) {
@@ -213,11 +223,11 @@ func (h *Handler) apply(ctx context.Context, tx *sql.Tx, m Mutation) (outcome, s
 		}
 		fields, err = validateUpsert(ctx, tx, m.Entity, m.EntityID, fieldMap(raw), row, exists, when, m.ActorID)
 		if err != nil {
-			return outcome{winnerAt: stringAt(row, "updated_at"), winnerBy: stringAt(row, "updated_by")}, reasonOf(err), nil
+			return outcome{winnerAt: stringAt(row, "updated_at"), winnerBy: stringAt(row, "updated_by"), message: rejectionMessage(err)}, reasonOf(err), nil
 		}
 	} else {
 		if err := validateDelete(ctx, tx, m.Entity, m.EntityID, row, exists); err != nil {
-			return outcome{winnerAt: stringAt(row, "updated_at"), winnerBy: stringAt(row, "updated_by")}, reasonOf(err), nil
+			return outcome{winnerAt: stringAt(row, "updated_at"), winnerBy: stringAt(row, "updated_by"), message: rejectionMessage(err)}, reasonOf(err), nil
 		}
 	}
 

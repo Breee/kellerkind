@@ -29,6 +29,12 @@ func (h *Handler) HandleLookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		if errors.Is(err, ErrRateLimited) {
+			w.Header().Set("Retry-After", "60")
+			httpx.WriteError(w, http.StatusServiceUnavailable, "rate_limited",
+				"Product lookup is limited to 10 new products per minute. Try again shortly.")
+			return
+		}
 		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUpstream,
 			"The product lookup is temporarily unavailable.")
 		return

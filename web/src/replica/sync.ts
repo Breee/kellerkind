@@ -4,7 +4,7 @@ import { api, ApiError } from '@/lib/api'
 import { t, type MessageKey } from '@/lib/i18n'
 import {
   applyServerRow, confirmUserSwitch, getClientId, getCursor, getPendingSwitch,
-  setCursor,
+  getSyncError, setCursor, setSyncError,
 } from './db'
 import { acknowledge, pendingCount, pendingMutations } from './queue'
 import { uploadPendingPhotos } from '@/lib/photos'
@@ -28,6 +28,7 @@ export interface Status {
   lastSync: string | null
   conflict: ConflictNotice | null
   switchUser: string | null
+  errorDetails: string | null
 }
 
 let status: Status = {
@@ -37,6 +38,7 @@ let status: Status = {
   lastSync: null,
   conflict: null,
   switchUser: null,
+  errorDetails: null,
 }
 const listeners = new Set<() => void>()
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null
@@ -67,6 +69,11 @@ function setStatus(patch: Partial<Status>): void {
 
 export function setSyncState(state: SyncState): void {
   setStatus({ state })
+}
+
+export async function dismissSyncError(): Promise<void> {
+  await setSyncError(null)
+  setStatus({ errorDetails: null, state: 'ok' })
 }
 
 export function dismissConflict(): void {
@@ -112,10 +119,15 @@ const entityKeys: Record<Entity, MessageKey> = {
 
 async function reportConflicts(
   conflicts: PushConflict[], bySeq: Map<number, Entity>,
-): Promise<void> {
+): Promise<string> {
+  const rejected: string[] = []
   for (const conflict of conflicts) {
-    const name = conflict.winner_by ? await winnerName(conflict.winner_by) : t('sync.member')
     const entity = bySeq.get(conflict.client_seq) ?? 'box'
+    if (conflict.reason !== 'lww') {
+      rejected.push(t('sync.rejected', { entity: t(entityKeys[entity]), message: conflict.message || conflict.reason }))
+      continue
+    }
+    const name = conflict.winner_by ? await winnerName(conflict.winner_by) : t('sync.member')
     setStatus({
       conflict: {
         id: `${conflict.client_seq}`,
@@ -123,6 +135,7 @@ async function reportConflicts(
       },
     })
   }
+  return rejected.join('\n')
 }
 
 class SyncFailure extends Error {
@@ -132,7 +145,8 @@ class SyncFailure extends Error {
   }
 }
 
-async function pushAll(): Promise<void> {
+async function pushAll(): Promise<string> {
+  const rejectedAll: string[] = []
   // Bytes first, then the rows that reference them (KK-SYNC-06).
   try {
     await uploadPendingPhotos()
@@ -145,7 +159,7 @@ async function pushAll(): Promise<void> {
   }
   while (true) {
     const batch = await pendingMutations(MAX_BATCH)
-    if (batch.length === 0) return
+    if (batch.length === 0) return rejectedAll.join('\n')
     let response: { applied: number[]; cursor: number; conflicts: PushConflict[] }
     try {
       response = await api.post('/sync/push', { client_id: getClientId(), mutations: batch })
@@ -158,9 +172,10 @@ async function pushAll(): Promise<void> {
     }
     const acked = new Set([...response.applied, ...response.conflicts.map((c) => c.client_seq)])
     await acknowledge(batch.filter((m) => acked.has(m.client_seq)).map((m) => m.client_seq))
-    await reportConflicts(response.conflicts, new Map(batch.map((m) => [m.client_seq, m.entity])))
+    const rejected = await reportConflicts(response.conflicts, new Map(batch.map((m) => [m.client_seq, m.entity])))
     if (response.cursor > 0) await setCursor(response.cursor)
-    if (acked.size < batch.length) return // server refused some; do not spin
+    if (rejected) rejectedAll.push(rejected)
+    if (acked.size < batch.length) return rejectedAll.join('\n') // server refused some; do not spin
   }
 }
 
@@ -204,10 +219,12 @@ export async function syncNow(): Promise<'synced' | 'skipped' | 'offline' | 'err
     return navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
       if (!lock) return 'skipped'
       try {
-        await pushAll()
+        const rejected = await pushAll()
+        if (rejected) await setSyncError(rejected)
+        const persistedError = await getSyncError()
         await pullAll()
         backoff = 1000
-        setStatus({ state: 'ok', lastSync: new Date().toISOString() })
+        setStatus({ state: persistedError ? 'degraded' : 'ok', errorDetails: persistedError, lastSync: new Date().toISOString() })
         channel?.postMessage({ type: 'sync-done' })
         return 'synced'
       } catch (error) {
@@ -218,7 +235,16 @@ export async function syncNow(): Promise<'synced' | 'skipped' | 'offline' | 'err
           return 'offline'
         }
         const state = error instanceof SyncFailure ? error.state : 'degraded'
-        setStatus({ state })
+        const detail = error instanceof ApiError
+          ? `${error.message} (HTTP ${error.status}${error.code ? `, ${error.code}` : ''})`
+          : error instanceof Error ? error.message : String(error)
+        const previousError = await getSyncError()
+        const previousLines = previousError?.split('\n') ?? []
+        const errorDetails = previousLines.includes(detail)
+          ? previousError!
+          : [...previousLines, detail].slice(-20).join('\n')
+        await setSyncError(errorDetails)
+        setStatus({ state, errorDetails })
         if (state !== 'auth' && state !== 'app_version' && state !== 'quota') scheduleRetry()
         return 'error'
       } finally {
@@ -261,6 +287,9 @@ export function startSyncLoop(): () => void {
   const interval = setInterval(() => {
     if (!document.hidden && navigator.onLine) void syncNow()
   }, 60_000)
+  void getSyncError().then((errorDetails) => {
+    if (errorDetails) setStatus({ state: 'degraded', errorDetails })
+  })
   void refresh()
   void syncNow()
   return () => {

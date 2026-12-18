@@ -223,6 +223,26 @@ func TestValidationRejections(t *testing.T) {
 	}
 }
 
+func TestRejectedMutationHasMessageAndDoesNotBlockBatch(t *testing.T) {
+	th := newHarness(t)
+	server, cookie, _ := th.pushServer(t)
+	client := newID()
+	box := newID()
+	validBox := mutationSeq(1, EntityBox, box, "upsert", stamp(0), map[string]any{"name": "Synced box"})
+	invalidItem := mutationSeq(2, EntityItem, newID(), "upsert", stamp(0), map[string]any{"box_id": "bad", "name": "Local only"})
+	validItem := mutationSeq(3, EntityItem, newID(), "upsert", stamp(0), map[string]any{"box_id": box, "name": "Synced item"})
+	result := th.postPush(t, server, cookie, map[string]any{"client_id": client, "mutations": []Mutation{invalidItem, validBox, validItem}})
+	if result.status != http.StatusOK || len(result.push.Applied) != 2 || len(result.push.Conflicts) != 1 {
+		t.Fatalf("push: %d %+v", result.status, result.push)
+	}
+	if got := result.push.Conflicts[0]; got.ClientSeq != 2 || got.Reason != "invalid" || got.Message != "An item needs a valid box_id." {
+		t.Fatalf("rejection: %+v", got)
+	}
+	if got := stringAt(th.row(t, EntityItem, validItem.EntityID), "name"); got != "Synced item" {
+		t.Fatalf("later mutation blocked: %q", got)
+	}
+}
+
 func TestDuplicateNamesRejected(t *testing.T) {
 	th := newHarness(t)
 	th.apply(t, mutation(EntitySection, newID(), "upsert", stamp(0), map[string]any{"name": "Food"}))
@@ -602,7 +622,8 @@ func TestRejectedMutationReplayIsConflictAgain(t *testing.T) {
 		t.Fatalf("replay: %d %+v", second.status, second.push)
 	}
 	if second.push.Conflicts[0].Reason != first.push.Conflicts[0].Reason ||
-		second.push.Conflicts[0].ClientSeq != first.push.Conflicts[0].ClientSeq {
+		second.push.Conflicts[0].ClientSeq != first.push.Conflicts[0].ClientSeq ||
+		second.push.Conflicts[0].Message == "" || second.push.Conflicts[0].Message != first.push.Conflicts[0].Message {
 		t.Fatalf("conflict changed: %+v vs %+v", first.push.Conflicts, second.push.Conflicts)
 	}
 	var logs int

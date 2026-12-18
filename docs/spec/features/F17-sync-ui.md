@@ -8,7 +8,7 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 - F17-02 Pull on: app focus, `online` event, every 60s while visible and online.
 - F17-03 Push on: mutation, debounce 500 ms, and the same triggers as pull.
 - F17-04 Session expired (server 401): login screen, queue preserved and pushed after sign-in. Offline without network: replica stays open.
-- F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name).
+- F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name). A server-rejected change leaves the local row intact, displays the exact server reason, and does not block later queued changes. Error details are selectable, durable across reloads until dismissed, and have a copy button; they contain no credentials or mutation payloads.
 - F17-06 409 app_version: sticky banner, stop retry until reload after update.
 - F17-07 IndexedDB quota: refuse photos first, then writes; banner.
 - F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot. The confirm writes the current user's id, not the previous account's.

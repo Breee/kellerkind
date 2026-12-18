@@ -13,7 +13,7 @@ export function validBarcode(value: string): boolean {
 }
 
 export class LookupError extends Error {
-  constructor(readonly code: 'not_found' | 'upstream_unavailable' | 'invalid', message: string) {
+  constructor(readonly code: 'not_found' | 'upstream_unavailable' | 'invalid' | 'rate_limited', message: string) {
     super(message)
     this.name = 'LookupError'
   }
@@ -39,12 +39,16 @@ export async function lookupBarcode(barcode: string): Promise<ProductLookup> {
   } finally {
     clearTimeout(timer)
   }
+  const data = await response.json().catch(() => null) as (Partial<ProductLookup> & { error?: string }) | null
   if (response.status === 404) throw new LookupError('not_found', 'barcode.notFound')
   if (!response.ok) {
+    if (response.status === 503 && data?.error === 'rate_limited') {
+      throw new LookupError('rate_limited', 'barcode.rateLimited')
+    }
     if (response.status === 400) throw new LookupError('invalid', 'barcode.invalid')
     throw new LookupError('upstream_unavailable', 'barcode.unavailable')
   }
-  const data = await response.json() as Partial<ProductLookup>
+  if (!data) throw new LookupError('upstream_unavailable', 'barcode.unavailable')
   if (typeof data.product_name !== 'string') {
     throw new LookupError('upstream_unavailable', 'barcode.unavailable')
   }

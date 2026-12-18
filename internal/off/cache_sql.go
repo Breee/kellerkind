@@ -54,6 +54,8 @@ func (c *SQLCache) Get(barcode string) (Entry, bool) {
 	case "found":
 	case "not_found":
 		entry.Err = ErrNotFound
+	case "rate_limited":
+		entry.Err = ErrRateLimited
 	case "error":
 		entry.Err = errCached
 	default:
@@ -70,6 +72,9 @@ func (c *SQLCache) Put(barcode string, entry Entry) {
 	case errors.Is(entry.Err, ErrNotFound):
 		status = "not_found"
 		expires = entry.Expires.UTC().Format(time.RFC3339)
+	case errors.Is(entry.Err, ErrRateLimited):
+		status = "rate_limited"
+		nextTry = entry.NextTry.UTC().Format(time.RFC3339)
 	case entry.Err != nil:
 		status = "error"
 		nextTry = entry.NextTry.UTC().Format(time.RFC3339)

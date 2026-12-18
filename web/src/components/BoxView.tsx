@@ -281,7 +281,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       }
     } catch (cause) {
       setBarcodeHint(cause instanceof LookupError
-        ? t(cause.code === 'not_found' ? 'barcode.notFound' : cause.code === 'invalid' ? 'barcode.invalid' : 'barcode.unavailable')
+        ? t(cause.code === 'not_found' ? 'barcode.notFound' : cause.code === 'invalid' ? 'barcode.invalid' : cause.code === 'rate_limited' ? 'barcode.rateLimited' : 'barcode.unavailable')
         : t('barcode.unavailable'))
     }
   }

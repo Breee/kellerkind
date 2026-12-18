@@ -1,14 +1,18 @@
 import { Link } from '@tanstack/react-router'
-import { AlertTriangle, CloudOff, Database, RefreshCw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, CloudOff, Copy, Database, RefreshCw, X } from 'lucide-react'
+import { copyText } from '@/lib/clipboard'
 import { useT } from '@/lib/i18n'
 import { useSyncStatus, usePendingCount } from '@/replica/hooks'
-import { acceptUserSwitch, dismissConflict, dismissSwitch } from '@/replica/sync'
+import { acceptUserSwitch, dismissConflict, dismissSwitch, dismissSyncError } from '@/replica/sync'
 import { Button } from '@/components/ui/button'
 
 export function SyncBanners({ meId }: { meId: string }) {
   const t = useT()
   const status = useSyncStatus()
   const pending = usePendingCount()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { setCopied(false) }, [status.errorDetails])
 
   return (
     <div className="print:hidden fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 flex-col gap-2 md:bottom-6">
@@ -37,8 +41,19 @@ export function SyncBanners({ meId }: { meId: string }) {
         </div>
       )}
       {status.state === 'degraded' && (
-        <div className="card flex items-center gap-2 p-3 text-[11px] text-muted-foreground">
-          <RefreshCw size={14} /> {t('sync.degraded')}
+        <div data-testid="sync-degraded" role="alert" className="card space-y-2 border-warning/30 p-4 text-[12px]">
+          <p className="flex items-start gap-2 font-semibold"><RefreshCw className="mt-0.5 shrink-0" size={16} />{t('sync.degraded')}</p>
+          {status.errorDetails && (
+            <>
+              <pre data-testid="sync-error-details" className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-[11px] select-text">{status.errorDetails}</pre>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => void copyText(status.errorDetails!).then(setCopied)}>
+                  <Copy size={14} />{copied ? t('sync.copied') : t('sync.copy')}
+                </Button>
+                <Button variant="ghost" aria-label={t('sync.dismissError')} onClick={() => void dismissSyncError()}><X size={16} /></Button>
+              </div>
+            </>
+          )}
         </div>
       )}
       {status.state === 'quota' && (

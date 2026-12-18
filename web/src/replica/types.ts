@@ -125,6 +125,7 @@ export interface PushConflict {
   reason: string
   winner_updated_at: string
   winner_by: string
+  message: string
 }
 
 export interface ServerPage {

@@ -47,8 +47,9 @@ Server:
    loser info) so replays are identical.
 7. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`. `applied` lists
    every `client_seq` that actually changed a row, also ones seen before. `conflicts` lists every
-   rejected or losing seq, also on replay. The client removes from its queue every seq that appears
-   in **either** list; both are acknowledgements.
+   rejected or losing seq, also on replay, with a human-readable server `message`. The client removes
+   from its queue every seq that appears in **either** list; both are acknowledgements. It keeps local
+   rows, shows rejected changes with their exact reason, and continues with later mutations.
 
 Max 200 mutations per request. Client loops until queue empty.
 
@@ -127,7 +128,7 @@ Server may drop mutations and tombstones older than 90 days and below a `sync_cu
 `cursor` is the current global `server_seq`. A mutation that lost or was rejected appears once in
 `conflicts` — including on replay, with the original reason — and never in `applied`. The client removes
 both applied and conflicted seqs from its queue; both are acknowledgements.
-Conflict shape: `{ "client_seq", "entity_id", "reason", "winner_updated_at", "winner_by" }`, where
+Conflict shape: `{ "client_seq", "entity_id", "reason", "winner_updated_at", "winner_by", "message" }`, where
 `reason` is `lww` (older write lost), `invalid` (format/range), `conflict` (uniqueness, reference or
 delete rule) or `limit` (entity count v1). For non-LWW rejections the winner fields are empty unless a
 row exists; the client learns the authoritative state from the pull that follows every push.

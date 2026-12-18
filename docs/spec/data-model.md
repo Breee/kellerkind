@@ -147,7 +147,7 @@ Blob bytes live in IndexedDB (client) and `photos/{sha256}.jpg` (server). Max 8 
 | `occurred_at` | client time of the edit |
 | `actor_id` | user ULID from the pushing session; a client-sent value is ignored |
 | `applied_seq` | server_seq assigned, null for a rejected mutation |
-| `reason`, `winner_updated_at`, `winner_by` | persisted rejection outcome, so a replay answers with the same conflict |
+| `reason`, `winner_updated_at`, `winner_by`, `message` | persisted rejection outcome, so a replay answers with the same conflict and actionable reason |
 
 Primary key on server: `(client_id, client_seq)` — push is idempotent.
 

@@ -141,6 +141,101 @@ test('LWW conflict toast names the winner and keeps the queue moving', async ({ 
   await expect.poll(() => count(page, 'mutations')).toBe(0)
 })
 
+test('rejected item does not block later writes and has copyable details', async ({ page, context, browser }) => {
+  const box = await createBox(page, `Rejected ${Date.now()}`)
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await context.setOffline(true)
+  await page.goto(`/boxes/${box}`)
+  await addItem(page, `Keep after rejection ${Date.now()}`)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const info = await new Promise<{ client: string; seq: number }>((resolve, reject) => {
+      const tx = db.transaction('meta', 'readonly')
+      const client = tx.objectStore('meta').get('client_id')
+      const seq = tx.objectStore('meta').get('nextSeq')
+      tx.oncomplete = () => resolve({ client: (client.result as { value: string }).value, seq: Number((seq.result as { value: number }).value) })
+      tx.onerror = () => reject(tx.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['mutations', 'meta'], 'readwrite')
+      tx.objectStore('mutations').put({
+        client_seq: info.seq, client_id: info.client, entity: 'item', entity_id: '01ZZZZZZZZZZZZZZZZZZZZZZZZ',
+        op: 'upsert', payload: { box_id: 'invalid', name: 'Invalid item', quantity: 1, unit: 'pcs' },
+        occurred_at: new Date().toISOString(),
+      })
+      tx.objectStore('meta').put({ key: 'nextSeq', value: info.seq + 1 })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  })
+  await context.setOffline(false)
+  await expect(page.getByTestId('sync-degraded')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('sync-error-details')).toContainText('Artikel: An item needs a valid box_id.')
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Fehlerdetails kopieren' }).click()
+  await expect(page.getByRole('button', { name: 'Fehlerdetails kopiert.' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Artikel: An item needs a valid box_id.')
+  await page.reload()
+  await expect(page.getByTestId('sync-error-details')).toContainText('Artikel: An item needs a valid box_id.')
+  await page.getByRole('button', { name: 'Synchronisierungsfehler ausblenden' }).click()
+  await expect(page.getByTestId('sync-degraded')).not.toBeVisible()
+  await page.reload()
+  await expect(page.getByTestId('sync-degraded')).not.toBeVisible()
+  const second = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const page2 = await second.newPage()
+  await page2.goto(`/boxes/${box}`)
+  await expect(page2.getByTestId('item-row')).toContainText('Keep after rejection')
+  await second.close()
+})
+
+test('a rejection in the first batch does not stop mutation 201', async ({ page, context, browser }) => {
+  const box = await createBox(page, `Batch ${Date.now()}`)
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await context.setOffline(true)
+  await page.goto(`/boxes/${box}`)
+  await page.evaluate(async (boxId) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const info = await new Promise<{ client: string; seq: number }>((resolve, reject) => {
+      const tx = db.transaction('meta', 'readonly')
+      const client = tx.objectStore('meta').get('client_id')
+      const seq = tx.objectStore('meta').get('nextSeq')
+      tx.oncomplete = () => resolve({ client: (client.result as { value: string }).value, seq: Number((seq.result as { value: number }).value) })
+      tx.onerror = () => reject(tx.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['mutations', 'meta'], 'readwrite')
+      const mutations = tx.objectStore('mutations')
+      const now = new Date().toISOString()
+      const id = (n: number) => `01TEST${String(n).padStart(20, '0')}`.slice(0, 26)
+      mutations.put({ client_seq: info.seq++, client_id: info.client, entity: 'item', entity_id: id(1), op: 'upsert', payload: { box_id: 'invalid', name: 'Invalid first batch', quantity: 1, unit: 'pcs' }, occurred_at: now })
+      for (let n = 0; n < 199; n++) mutations.put({ client_seq: info.seq++, client_id: info.client, entity: 'item', entity_id: id(n + 2), op: 'upsert', payload: { box_id: boxId, name: `Filler ${n}`, quantity: 1, unit: 'pcs' }, occurred_at: now })
+      mutations.put({ client_seq: info.seq++, client_id: info.client, entity: 'item', entity_id: id(201), op: 'upsert', payload: { box_id: boxId, name: 'After batch boundary', quantity: 1, unit: 'pcs' }, occurred_at: now })
+      tx.objectStore('meta').put({ key: 'nextSeq', value: info.seq })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  }, box)
+  await context.setOffline(false)
+  await expect(page.getByTestId('sync-error-details')).toContainText('An item needs a valid box_id.', { timeout: 30_000 })
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  const second = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const page2 = await second.newPage()
+  await page2.goto(`/boxes/${box}`)
+  await expect(page2.getByTestId('item-row').filter({ hasText: 'After batch boundary' })).toBeVisible()
+  await second.close()
+})
+
 // C-02 is resolved (ADR 0014): the Go server serves script-src 'self'
 // 'wasm-unsafe-eval', so the fake camera really decodes in these tests.
 test('fake camera decodes a known code; wasm stays on origin', async ({ page, baseURL }) => {

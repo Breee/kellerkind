@@ -205,6 +205,12 @@ func TestOutboundQuota(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatalf("quota did not stop outbound call: %d", calls.Load())
 	}
+	// A restart reconstructs the cache from SQLite. Its throttle must retain
+	// the quota error rather than turning it into a generic upstream failure.
+	client.Cache = NewSQLCache(client.Cache.(*SQLCache).db)
+	if _, err := client.Lookup(context.Background(), "4006040197219"); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("cached quota: %v", err)
+	}
 }
 
 type quotaStub struct{ allow bool }
@@ -255,5 +261,13 @@ func TestHandlerShapes(t *testing.T) {
 	if rec = call(makeHandler(failing), "/api/lookup/barcode/4006040197218"); rec.Code != http.StatusServiceUnavailable ||
 		!strings.Contains(rec.Body.String(), `"error":"upstream_unavailable"`) {
 		t.Fatalf("upstream: %d %s", rec.Code, rec.Body)
+	}
+	limited := chi.NewRouter()
+	limited.Get("/api/lookup/barcode/{code}", NewHandler(&Client{
+		BaseURL: success.URL, HTTPClient: success.Client(), Cache: NewSQLCache(db), Quota: &quotaStub{allow: false},
+	}).HandleLookup)
+	if rec = call(limited, "/api/lookup/barcode/036000291452"); rec.Code != http.StatusServiceUnavailable ||
+		rec.Header().Get("Retry-After") != "60" || !strings.Contains(rec.Body.String(), `"error":"rate_limited"`) {
+		t.Fatalf("quota: %d %s", rec.Code, rec.Body)
 	}
 }

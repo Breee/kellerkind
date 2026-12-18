@@ -54,6 +54,19 @@ test('a user-edited name is never overwritten without confirm', async ({ page })
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
 })
 
+test('lookup quota explains the delay without discarding the barcode', async ({ page }) => {
+  await createBox(page, 'BarcodeLimit')
+  await openItemForm(page)
+  await page.route(`**/api/lookup/barcode/${BARCODE}`, (route) => route.fulfill({
+    status: 503, headers: { 'Retry-After': '60' }, contentType: 'application/json',
+    body: JSON.stringify({ error: 'rate_limited', message: 'Product lookup is limited to 10 new products per minute.' }),
+  }))
+  await page.locator('[data-testid="barcode-input"]').fill(BARCODE)
+  await page.locator('[data-testid="barcode-lookup"]').click()
+  await expect(page.locator('[data-testid="barcode-hint"]')).toContainText('10 neue Produkte')
+  await expect(page.locator('[data-testid="barcode-input"]')).toHaveValue(BARCODE)
+})
+
 test('404 and offline give clear hints and keep the typed barcode', async ({ page, context }) => {
   await createBox(page, 'BarcodeFehler')
   await openItemForm(page)

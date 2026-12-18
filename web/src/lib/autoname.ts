@@ -33,7 +33,7 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
         if (name) await writeEntity('item', { name, product_name: name }, item.id)
         else tried.set(item.barcode, Infinity)
       } catch (cause) {
-        if (cause instanceof LookupError && cause.code !== 'upstream_unavailable') {
+        if (cause instanceof LookupError && cause.code !== 'upstream_unavailable' && cause.code !== 'rate_limited') {
           tried.set(item.barcode, Infinity)
           continue
         }

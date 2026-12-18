@@ -277,6 +277,17 @@ export async function listScans(): Promise<ScanRow[]> {
   return (await dbPromise).getAll('scans')
 }
 
+export async function getSyncError(): Promise<string | null> {
+  const value = (await (await dbPromise).get('meta', 'sync_error'))?.value
+  return typeof value === 'string' ? value : null
+}
+
+export async function setSyncError(details: string | null): Promise<void> {
+  const db = await dbPromise
+  if (details) await db.put('meta', { key: 'sync_error', value: details })
+  else await db.delete('meta', 'sync_error')
+}
+
 export async function takeUnusedCode(): Promise<CodeRow | undefined> {
   const codes = await listRows<CodeRow>('code')
   return codes.find((code) => !code.box_id && !code.retired_at)
@@ -294,6 +305,7 @@ export async function confirmUserSwitch(meId: string): Promise<void> {
   await tx.objectStore('meta').put({ key: 'client_id', value: ulid() })
   await tx.objectStore('meta').put({ key: 'user_id', value: meId })
   await tx.objectStore('meta').put({ key: 'cursor', value: 0 })
+  await tx.objectStore('meta').delete('sync_error')
   await tx.objectStore('meta').put({ key: 'nextSeq', value: 1 })
   await tx.done
   clientId = String((await db.get('meta', 'client_id'))?.value)

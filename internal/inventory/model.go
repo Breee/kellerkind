@@ -55,6 +55,7 @@ type Conflict struct {
 	Reason          string `json:"reason"`
 	WinnerUpdatedAt string `json:"winner_updated_at"`
 	WinnerBy        string `json:"winner_by"`
+	Message         string `json:"message"`
 }
 
 // PushResponse is the answer to POST /api/sync/push.
