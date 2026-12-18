@@ -334,7 +334,7 @@ test('8. REQUIRE_TWO_FACTOR locks every route but the account page', async ({ pa
   await page.locator('#repeat').fill(PASSWORD)
   await page.getByRole('button', { name: 'Passwort speichern' }).click()
   await expect(page).toHaveURL(/\/more\/account$/)
-  await expect(page.getByRole('alert')).toContainText('zweiter Anmeldeschritt')
+  await expect(page.getByRole('alert').filter({ hasText: 'zweiter Anmeldeschritt' })).toBeVisible()
 
   await page.goto(`${GATE_BASE}/scan`)
   await expect(page).toHaveURL(/\/more\/account$/)

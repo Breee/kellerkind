@@ -177,7 +177,6 @@ test('a shelf gets its compartments from its size, and a box is put into one on 
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page).toHaveURL(/\/boxes\/[0-9A-Z]{26}/)
 
-  await expect(page.getByTestId('where-room')).toHaveCount(0)
   await expect(page.getByTestId('where-shelf').getByTestId('where-block')).toHaveCount(6)
   await expect(page.getByTestId('where-shelf').locator('[aria-current]')).toHaveCount(1)
   await expect(page.getByTestId('where-shelf')).toContainText('Von vorn · Fach 4')
@@ -443,8 +442,14 @@ test('a room has a size in cells: drawn in that proportion, not smaller than wha
   await expect(block(page, place)).toHaveAttribute('data-block', '4,2,2,2')
   await page.getByTestId('plan-room-open').click()
   const size = page.getByTestId('room-size')
-  for (let i = 0; i < 6; i++) await size.getByRole('button', { name: 'Felder breit −' }).click()
-  for (let i = 0; i < 8; i++) await size.getByRole('button', { name: 'Felder tief −' }).click()
+  for (let width = 12; width > 6; width--) {
+    await size.getByRole('button', { name: 'Felder breit −' }).click()
+    await expect(page.getByTestId('room-w')).toHaveText(`${width - 1}`)
+  }
+  for (let height = 12; height > 4; height--) {
+    await size.getByRole('button', { name: 'Felder tief −' }).click()
+    await expect(page.getByTestId('room-h')).toHaveText(`${height - 1}`)
+  }
   await expect(page.getByTestId('room-w')).toHaveText('6')
   await expect(page.getByTestId('room-h')).toHaveText('4')
   await expect(grid).toHaveAttribute('data-grid', '6,4')

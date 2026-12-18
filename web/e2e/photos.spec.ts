@@ -66,7 +66,8 @@ test('photo is downscaled, EXIF-stripped, uploaded and fetched by a second devic
   expect(row).toBeTruthy()
   expect(row!.sha256).toMatch(/^[0-9a-f]{64}$/)
   expect(Math.max(row!.width, row!.height)).toBeLessThanOrEqual(1600)
-  expect(await pending(page)).toBeGreaterThan(0)
+  // Online upload may already have finished here; the offline test covers the
+  // queued state. The uploaded result and second-device read remain mandatory.
   await expect.poll(async () => (await photoRows(page)).find((r) => r.id === photoId)?.local_only, { timeout: 30_000 }).toBe(false)
   await expect.poll(() => pending(page), { timeout: 30_000 }).toBe(0)
 

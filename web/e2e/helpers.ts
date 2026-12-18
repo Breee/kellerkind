@@ -63,6 +63,7 @@ export async function addPlace(page: Page, kind: 'shelf' | 'cabinet' | 'freezer'
   await page.getByTestId('plan-rename').fill(name)
   await page.getByTestId('plan-rename').press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).click()
+  await expect(page.getByTestId('block-sheet')).toHaveCount(0)
   await expect(page.getByTestId('plan-block').filter({ hasText: name })).toBeVisible()
 }
 
