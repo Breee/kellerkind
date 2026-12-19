@@ -117,6 +117,8 @@ export interface Mutation {
   op: EntityOp
   payload: Record<string, unknown>
   occurred_at: string
+  rejected_reason?: string
+  rejected_message?: string
 }
 
 export interface PushConflict {
@@ -132,6 +134,11 @@ export interface ServerPage {
   rows: (CommonRow & { entity: Entity; [key: string]: unknown })[]
   cursor: number
   more: boolean
+}
+
+export interface ServerSnapshot {
+  rows: ServerPage['rows']
+  read_through: number
 }
 
 export interface ScanRow {

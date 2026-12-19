@@ -1,6 +1,6 @@
 # Sync
 
-Related: [data-model.md](data-model.md), [api.md](api.md), [F17-sync-ui.md](features/F17-sync-ui.md). ADRs [0004](../adr/0004-offline-first-indexeddb-sync.md), [0010](../adr/0010-lww-per-entity.md). **PoC** required: [pocs.md](pocs.md) `01-offline-replica`.
+Related: [sync-cases.md](sync-cases.md) (formal model and case matrix), [data-model.md](data-model.md), [api.md](api.md), [F17-sync-ui.md](features/F17-sync-ui.md). ADRs [0004](../adr/0004-offline-first-indexeddb-sync.md), [0010](../adr/0010-lww-per-entity.md), [0025](../adr/0025-push-does-not-advance-pull-cursor.md). **PoC** required: [pocs.md](pocs.md) `01-offline-replica`.
 
 ## Goal
 
@@ -48,8 +48,13 @@ Server:
 7. Return `{ applied: [...client_seq], cursor: <max server_seq>, conflicts: [...] }`. `applied` lists
    every `client_seq` that actually changed a row, also ones seen before. `conflicts` lists every
    rejected or losing seq, also on replay, with a human-readable server `message`. The client removes
-   from its queue every seq that appears in **either** list; both are acknowledgements. It keeps local
-   rows, shows rejected changes with their exact reason, and continues with later mutations.
+   from its queue every applied or LWW-losing seq. A non-LWW rejection remains in the queue with its
+   exact reason and is not retried unchanged. It remains visible in the working copy and pending UI;
+   an explicit new edit supersedes it, while Retry and confirmed Discard provide explicit recovery.
+   An earlier rejected mutation blocks later mutations of the same entity; independent work continues.
+   The response `cursor` reports the current server sequence for observability only: it is not a read
+   acknowledgement and MUST NOT advance the client's pull cursor, because another client may have
+   committed earlier rows that this client has not downloaded yet.
 
 Max 200 mutations per request. Client loops until queue empty.
 
@@ -57,9 +62,9 @@ Max 200 mutations per request. Client loops until queue empty.
 
 `GET /api/sync/pull?cursor=<n>`
 
-Returns rows (including tombstones) with `server_seq > cursor`, up to 500, ordered by `server_seq`. Client upserts, advances cursor.
+Returns rows (including tombstones) with `server_seq > cursor`, up to 500, ordered by `server_seq`. Reference selection and full-row reads share one consistent SQLite read transaction. The client stores downloaded base rows separately from the visible working copy, recomputes affected rows over pending mutations, and commits rows and cursor in one IndexedDB transaction. Push responses never advance it.
 
-Snapshot: `GET /api/sync/snapshot` once when cursor is missing. Same shape, paginated by `server_seq`.
+Snapshot: `GET /api/sync/snapshot` for first use and the one-time repair of pre-#87 replicas. It returns one complete, consistent, non-paginated `{rows, read_through}` response. Repair atomically replaces the base, preserves/recomputes queued visible edits, publishes `max(old_cursor,read_through)`, and marks `reconciled-v1` in IndexedDB. Failure changes no live replica state.
 
 ## KK-SYNC-05 — LWW
 
@@ -127,15 +132,16 @@ Server may drop mutations and tombstones older than 90 days and below a `sync_cu
 `POST /api/sync/push` answers `{ "applied": [<client_seq>...], "cursor": <number>, "conflicts": [...] }`.
 `applied` contains every client_seq that actually changed a row, including ones already seen on a retry;
 `cursor` is the current global `server_seq`. A mutation that lost or was rejected appears once in
-`conflicts` — including on replay, with the original reason — and never in `applied`. The client removes
-both applied and conflicted seqs from its queue; both are acknowledgements.
+`conflicts` — including on replay, with the original reason — and never in `applied`. Applied and LWW-losing
+mutations leave the local queue. A non-LWW rejection stays queued with its reason until explicit recovery.
 Conflict shape: `{ "client_seq", "entity_id", "reason", "winner_updated_at", "winner_by", "message" }`, where
 `reason` is `lww` (older write lost), `invalid` (format/range), `conflict` (uniqueness, reference or
 delete rule) or `limit` (entity count v1). For non-LWW rejections the winner fields are empty unless a
 row exists; the client learns the authoritative state from the pull that follows every push.
 
-`GET /api/sync/pull?cursor=n` and `GET /api/sync/snapshot?cursor=n` answer
+`GET /api/sync/pull?cursor=n` answers
 `{ "rows": [...], "cursor": <last server_seq in this page>, "more": bool }`, at most 500 rows per page.
+`GET /api/sync/snapshot` answers `{ "rows": [...], "read_through": <server_seq boundary> }` with all current rows.
 Every row carries `entity`, `id`, `server_seq`, `updated_at`, `updated_by`, `deleted_at` and these
 entity fields:
 

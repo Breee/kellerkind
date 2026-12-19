@@ -3,12 +3,12 @@
 import { api, ApiError } from '@/lib/api'
 import { t, type MessageKey } from '@/lib/i18n'
 import {
-  applyServerRow, confirmUserSwitch, getClientId, getCursor, getPendingSwitch,
-  blockedPhotoIds, getSyncError, setCursor, setSyncError,
+  applyPushOutcomes, commitPullPage, commitSnapshot, confirmUserSwitch, getClientId, getCursor,
+  getPendingSwitch, blockedPhotoIds, dbPromise, getSyncError, reconciliationDone, reloadCursor, setSyncError,
 } from './db'
-import { acknowledge, pendingCount, pendingMutations } from './queue'
-import { uploadPendingPhotos } from '@/lib/photos'
-import type { Entity, PushConflict, ServerPage } from './types'
+import { pendingCount, pendingMutations, queuedChanges } from './queue'
+import { recoverPhotosForVersion, uploadPendingPhotos } from '@/lib/photos'
+import type { Entity, PushConflict, ServerPage, ServerSnapshot } from './types'
 
 const LOCK = 'kellerkind-sync'
 const CHANNEL = 'kellerkind-sync-events'
@@ -52,6 +52,12 @@ export function subscribeSync(fn: () => void): () => void {
 }
 
 export function getSyncStatus(): Status { return status }
+
+async function refreshCursor(): Promise<number> {
+  const stored = Number((await (await dbPromise).get('meta', 'cursor'))?.value ?? 0)
+  if (stored > getCursor()) reloadCursor(stored)
+  return getCursor()
+}
 
 export function reportWriteError(error: unknown): void {
   if (error instanceof Error && error.name === 'QuotaExceededError') setStatus({ state: 'quota' })
@@ -119,14 +125,10 @@ const entityKeys: Record<Entity, MessageKey> = {
 
 async function reportConflicts(
   conflicts: PushConflict[], bySeq: Map<number, Entity>,
-): Promise<string> {
-  const rejected: string[] = []
+): Promise<void> {
   for (const conflict of conflicts) {
     const entity = bySeq.get(conflict.client_seq) ?? 'box'
-    if (conflict.reason !== 'lww') {
-      rejected.push(t('sync.rejected', { entity: t(entityKeys[entity]), message: conflict.message || conflict.reason }))
-      continue
-    }
+    if (conflict.reason !== 'lww') continue
     const name = conflict.winner_by ? await winnerName(conflict.winner_by) : t('sync.member')
     setStatus({
       conflict: {
@@ -135,7 +137,6 @@ async function reportConflicts(
       },
     })
   }
-  return rejected.join('\n')
 }
 
 class SyncFailure extends Error {
@@ -145,11 +146,12 @@ class SyncFailure extends Error {
   }
 }
 
-async function pushAll(): Promise<string> {
-  const rejectedAll: string[] = []
+async function pushAll(): Promise<void> {
   // Bytes first, then independent rows. Only references to blocked photos wait.
-  const blockedPhotos = await blockedPhotoIds()
+  const blockedPhotos = new Set<string>()
   try {
+    await recoverPhotosForVersion()
+    for (const id of await blockedPhotoIds()) blockedPhotos.add(id)
     for (const id of await uploadPendingPhotos()) blockedPhotos.add(id)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) throw new SyncFailure('auth', error.message)
@@ -160,7 +162,7 @@ async function pushAll(): Promise<string> {
   }
   while (true) {
     const batch = await pendingMutations(MAX_BATCH, blockedPhotos)
-    if (batch.length === 0) return rejectedAll.join('\n')
+    if (batch.length === 0) return
     let response: { applied: number[]; cursor: number; conflicts: PushConflict[] }
     try {
       response = await api.post('/sync/push', { client_id: getClientId(), mutations: batch })
@@ -171,20 +173,35 @@ async function pushAll(): Promise<string> {
       }
       throw new SyncFailure('degraded', error instanceof Error ? error.message : 'push failed')
     }
-    const acked = new Set([...response.applied, ...response.conflicts.map((c) => c.client_seq)])
-    await acknowledge(batch.filter((m) => acked.has(m.client_seq)).map((m) => m.client_seq))
-    const rejected = await reportConflicts(response.conflicts, new Map(batch.map((m) => [m.client_seq, m.entity])))
-    if (response.cursor > 0) await setCursor(response.cursor)
-    if (rejected) rejectedAll.push(rejected)
-    if (acked.size < batch.length) return rejectedAll.join('\n') // server refused some; do not spin
+    await applyPushOutcomes(batch, response)
+    // Push outcomes acknowledge writes, never downloaded remote rows. Retained
+    // rejections keep their own visible diagnostic until resolved.
+    await reportConflicts(response.conflicts, new Map(batch.map((m) => [m.client_seq, m.entity])))
   }
 }
 
-async function pullPage(snapshot: boolean): Promise<boolean> {
-  const path = snapshot ? '/sync/snapshot' : '/sync/pull'
-  let page: ServerPage
+async function pullAll(): Promise<void> {
+  while (true) {
+    let page: ServerPage
+    try {
+      page = await api.get<ServerPage>(`/sync/pull?cursor=${await refreshCursor()}`)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) throw new SyncFailure('auth', error.message)
+      if (error instanceof ApiError && error.status === 409 && error.code === 'app_version') {
+        throw new SyncFailure('app_version', error.message)
+      }
+      throw error
+    }
+    await commitPullPage(page)
+    if (!page.more) return
+  }
+}
+
+async function reconcileOnce(): Promise<void> {
+  if (await reconciliationDone()) return
+  let snapshot: ServerSnapshot
   try {
-    page = await api.get<ServerPage>(`${path}?cursor=${getCursor()}`)
+    snapshot = await api.get<ServerSnapshot>('/sync/snapshot')
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) throw new SyncFailure('auth', error.message)
     if (error instanceof ApiError && error.status === 409 && error.code === 'app_version') {
@@ -192,15 +209,7 @@ async function pullPage(snapshot: boolean): Promise<boolean> {
     }
     throw error
   }
-  for (const row of page.rows) await applyServerRow(row) // server_seq order
-  if (page.cursor > getCursor()) await setCursor(page.cursor)
-  return page.more
-}
-
-async function pullAll(): Promise<void> {
-  const fresh = getCursor() === 0
-  let more = await pullPage(fresh)
-  while (more) more = await pullPage(false)
+  await commitSnapshot(snapshot)
 }
 
 function scheduleRetry(): void {
@@ -220,12 +229,16 @@ export async function syncNow(): Promise<'synced' | 'skipped' | 'offline' | 'err
     return navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
       if (!lock) return 'skipped'
       try {
-        const rejected = await pushAll()
-        if (rejected) await setSyncError(rejected)
-        const persistedError = await getSyncError()
+        await reconcileOnce()
+        await pushAll()
+        const rejected = (await queuedChanges()).filter((mutation) => mutation.rejected_reason)
+        const rejectedDetail = rejected.map((mutation) => t('sync.rejected', {
+          entity: t(entityKeys[mutation.entity]), message: mutation.rejected_message || mutation.rejected_reason || '',
+        })).join('\n')
+        await setSyncError(rejectedDetail || null)
         await pullAll()
         backoff = 1000
-        setStatus({ state: persistedError ? 'degraded' : 'ok', errorDetails: persistedError, lastSync: new Date().toISOString() })
+        setStatus({ state: rejected.length ? 'degraded' : 'ok', errorDetails: rejectedDetail || null, lastSync: new Date().toISOString() })
         channel?.postMessage({ type: 'sync-done' })
         return 'synced'
       } catch (error) {

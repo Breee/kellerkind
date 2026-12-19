@@ -5,7 +5,7 @@ import {
   resolveBlockedPhoto, setPhotoFailure, writeBatch, writeEntity,
 } from './db'
 import { pendingMutations } from './queue'
-import { replaceBlockedPhoto, uploadPendingPhotos } from '@/lib/photos'
+import { recoverPhotosForVersion, replaceBlockedPhoto, uploadPendingPhotos } from '@/lib/photos'
 import type { BoxRow, PhotoRow } from './types'
 
 const sha = 'a'.repeat(64)
@@ -15,7 +15,7 @@ const replacement = { sha256: replacementSha, width: 100, height: 80, bytes: 4 }
 describe('blocked photo queue', () => {
   beforeEach(async () => {
     const db = await dbPromise
-    await Promise.all((['sections', 'locations', 'codes', 'boxes', 'items', 'photos', 'mutations', 'meta', 'scans', 'photoBlobs', 'photoFailures'] as const)
+    await Promise.all((['sections', 'locations', 'codes', 'boxes', 'items', 'photos', 'mutations', 'meta', 'scans', 'photoBlobs', 'photoFailures', 'serverRows'] as const)
       .map((store) => db.clear(store)))
     await initReplica()
   })
@@ -117,6 +117,20 @@ describe('blocked photo queue', () => {
     expect(await getPhotoBlob(sha)).toBeDefined()
     expect((await pendingMutations(200, new Set([photoId]))).find((m) => m.entity_id === otherId)?.payload.sha256).toBe(collision)
     expect((await listPhotoFailures())[0].message).toContain('already exists')
+  })
+
+  it('retries a retained photo failure only once per app version', async () => {
+    const { photoId } = await fixture()
+    const jpeg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])], { type: 'image/jpeg' })
+    await putPhotoBlob(sha, jpeg)
+    await setPhotoFailure({ id: photoId, sha256: sha, kind: 'upload', message: 'old failure', at: new Date().toISOString() })
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'invalid', message: 'still rejected' }), { status: 400, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    await recoverPhotosForVersion()
+    await recoverPhotosForVersion()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect((await listPhotoFailures())[0].message).toBe('still rejected')
+    expect(await getPhotoBlob(sha)).toBeDefined()
   })
 
   it('replaces an acknowledged photo atomically without dropping its entity edits', async () => {

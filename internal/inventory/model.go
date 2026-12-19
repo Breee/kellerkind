@@ -65,11 +65,17 @@ type PushResponse struct {
 	Conflicts []Conflict `json:"conflicts"`
 }
 
-// Page is the answer to pull and snapshot.
+// Page is the answer to pull.
 type Page struct {
 	Rows   []map[string]any `json:"rows"`
 	Cursor int64            `json:"cursor"`
 	More   bool             `json:"more"`
+}
+
+// Snapshot is a complete, consistent set of current rows for replica repair.
+type Snapshot struct {
+	Rows        []map[string]any `json:"rows"`
+	ReadThrough int64            `json:"read_through"`
 }
 
 func validEntity(entity string) bool {

@@ -20,7 +20,7 @@ import (
 // MaxMutations is the maximum number of writes accepted in one push.
 const MaxMutations = 200
 
-// PageSize is the maximum number of rows returned by pull and snapshot.
+// PageSize is the maximum number of rows returned by pull.
 const PageSize = 500
 
 var (
@@ -543,6 +543,10 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		if !validULID(box) {
 			return nil, invalid("An item needs a valid box_id.")
 		}
+		parent, parentExists, err := currentRow(ctx, tx, EntityBox, box)
+		if err != nil {
+			return nil, err
+		}
 		name := strings.TrimSpace(str("name"))
 		if n := len([]rune(name)); n < 1 || n > 80 {
 			return nil, invalid("Item name must be 1 to 80 characters.")
@@ -605,6 +609,12 @@ func validateUpsert(ctx context.Context, tx *sql.Tx, entity, id string, f fieldM
 		itemIcon := str("icon")
 		if len([]rune(itemIcon)) > 64 {
 			return nil, invalid("Item icon is too long.")
+		}
+		if fieldErr != nil {
+			return nil, fieldErr
+		}
+		if !parentExists || nullableAt(parent, "deleted_at") {
+			return nil, conflict("The item's box does not exist or has been deleted.")
 		}
 		fields = map[string]any{"box_id": box, "name": name, "quantity": quantity, "unit": unit, "compartment": compartment,
 			"expiry": expiry, "barcode": nullable(barcode), "product_name": nullable(product),
@@ -768,14 +778,14 @@ func (h *Handler) HandlePull(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, page)
 }
 
-// HandleSnapshot returns the same paginated rows from the beginning.
+// HandleSnapshot returns one complete consistent replica for repair.
 func (h *Handler) HandleSnapshot(w http.ResponseWriter, r *http.Request) {
-	page, err := h.page(r)
+	snapshot, err := SnapshotRows(r.Context(), h.db)
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, page)
+	httpx.WriteJSON(w, http.StatusOK, snapshot)
 }
 
 func (h *Handler) page(r *http.Request) (Page, error) {

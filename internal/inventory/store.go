@@ -160,18 +160,27 @@ func idsWhere(ctx context.Context, q querier, query string, args ...any) ([]stri
 	return ids, rows.Err()
 }
 
-// PageRows reads up to 500 rows of any entity with server_seq above cursor.
-func PageRows(ctx context.Context, db *sql.DB, from int64) (Page, error) {
-	rows, err := db.QueryContext(ctx, `SELECT entity, id, server_seq, deleted_at FROM (
+// readRows reads references and their full rows from one SQLite snapshot.
+func readRows(ctx context.Context, db *sql.DB, from int64, limit int) ([]map[string]any, []int64, int64, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	query := `SELECT entity, id, server_seq, deleted_at FROM (
 		SELECT 'section' AS entity, id, server_seq, deleted_at FROM sections
 		UNION ALL SELECT 'location', id, server_seq, deleted_at FROM locations
 		UNION ALL SELECT 'code', id, server_seq, deleted_at FROM codes
 		UNION ALL SELECT 'box', id, server_seq, deleted_at FROM boxes
 		UNION ALL SELECT 'item', id, server_seq, deleted_at FROM items
 		UNION ALL SELECT 'photo', id, server_seq, deleted_at FROM photos
-	) WHERE server_seq > ? ORDER BY server_seq LIMIT 501`, from)
+	) WHERE server_seq > ? ORDER BY server_seq`
+	if limit > 0 {
+		query += fmt.Sprintf(" LIMIT %d", limit+1)
+	}
+	rows, err := tx.QueryContext(ctx, query, from)
 	if err != nil {
-		return Page{}, err
+		return nil, nil, 0, err
 	}
 	type reference struct {
 		entity string
@@ -184,31 +193,61 @@ func PageRows(ctx context.Context, db *sql.DB, from int64) (Page, error) {
 		var deleted sql.NullString
 		if err := rows.Scan(&ref.entity, &ref.id, &ref.seq, &deleted); err != nil {
 			_ = rows.Close()
-			return Page{}, err
+			return nil, nil, 0, err
 		}
 		refs = append(refs, ref)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		return Page{}, err
+		return nil, nil, 0, err
 	}
 	_ = rows.Close()
 
-	page := Page{Rows: []map[string]any{}, Cursor: from}
-	for _, ref := range refs {
-		row, err := fullRow(ctx, db, ref.entity, ref.id)
-		if err != nil {
-			return Page{}, err
-		}
-		page.Rows = append(page.Rows, row)
-		page.Cursor = ref.seq
+	through, err := cursor(ctx, tx)
+	if err != nil {
+		return nil, nil, 0, err
 	}
-	if len(page.Rows) > PageSize {
-		page.Cursor = refs[PageSize-1].seq
-		page.Rows = page.Rows[:PageSize]
+	result := make([]map[string]any, 0, len(refs))
+	positions := make([]int64, 0, len(refs))
+	for _, ref := range refs {
+		row, err := fullRow(ctx, tx, ref.entity, ref.id)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		result = append(result, row)
+		positions = append(positions, ref.seq)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, 0, err
+	}
+	return result, positions, through, nil
+}
+
+// PageRows reads up to 500 rows of any entity with server_seq above cursor.
+func PageRows(ctx context.Context, db *sql.DB, from int64) (Page, error) {
+	rows, positions, _, err := readRows(ctx, db, from, PageSize)
+	if err != nil {
+		return Page{}, err
+	}
+	page := Page{Rows: rows, Cursor: from}
+	if len(rows) > 0 {
+		page.Cursor = positions[len(rows)-1]
+	}
+	if len(rows) > PageSize {
+		page.Cursor = positions[PageSize-1]
+		page.Rows = rows[:PageSize]
 		page.More = true
 	}
 	return page, nil
+}
+
+// SnapshotRows returns every current row at one consistent database state.
+func SnapshotRows(ctx context.Context, db *sql.DB) (Snapshot, error) {
+	rows, _, through, err := readRows(ctx, db, 0, 0)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return Snapshot{Rows: rows, ReadThrough: through}, nil
 }
 
 func fullRow(ctx context.Context, q querier, entity, id string) (map[string]any, error) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { monotonicFactory } from 'ulid'
-import { ApiError, CLIENT_HEADER, responseError } from './api'
+import { ApiError, APP_VERSION, CLIENT_HEADER, responseError } from './api'
 import { localeTag, t } from './i18n'
 import {
   PhotoTooLargeError, UnsupportedImageError, UnsupportedImageTypeError, ingestPhoto,
@@ -8,7 +8,7 @@ import {
 import { reportWriteError } from '@/replica/sync'
 import { stripJPEGMetadata } from './jpegMetadata'
 import {
-  clearPhotoFailure, deletePhotoBlob, getPhotoBlob, getRow, listPhotoFailures, listRows, markPhotoUploaded,
+  clearPhotoFailure, dbPromise, deletePhotoBlob, getPhotoBlob, getRow, listPhotoFailures, listRows, markPhotoUploaded,
   putPhotoBlob, resolveBlockedPhoto, sanitizePhotoBlob, setPhotoFailure, writeBatch, type WriteEntry,
 } from '@/replica/db'
 import { notifyLocalWrite } from '@/replica/sync'
@@ -97,6 +97,16 @@ export async function ingestAndStore(file: File): Promise<StoredPhoto> {
     height: result.height,
     bytes: result.blob.size,
   }
+}
+
+// A newly activated build gets one recovery pass over retained photo failures.
+// The version marker is replica state, so reloads cannot create a retry storm.
+export async function recoverPhotosForVersion(): Promise<void> {
+  const db = await dbPromise
+  if ((await db.get('meta', 'photo_recovery_version'))?.value === APP_VERSION) return
+  const retryIds = (await listPhotoFailures()).map((failure) => failure.id)
+  await db.put('meta', { key: 'photo_recovery_version', value: APP_VERSION })
+  if (retryIds.length > 0) await uploadPendingPhotos(retryIds)
 }
 
 // KK-SYNC-06: upload bytes before the mutations that reference the photo row.

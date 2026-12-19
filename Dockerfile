@@ -5,7 +5,8 @@ WORKDIR /app/web
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
-RUN npm run build
+ARG VERSION=dev
+RUN VITE_APP_VERSION="$VERSION" npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS backend
 WORKDIR /app

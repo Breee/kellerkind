@@ -8,15 +8,22 @@ export async function pendingMutations(limit: number, blockedPhotos = new Set<st
   const all = await (await dbPromise).getAll('mutations')
   const held = new Set<string>()
   for (const mutation of all) {
+    const key = `${mutation.entity}:${mutation.entity_id}`
+    if (held.has(key)) continue
+    if (mutation.rejected_reason) { held.add(key); continue }
     const blocked = mutation.entity === 'photo'
       ? blockedPhotos.has(mutation.entity_id)
       : (mutation.entity === 'box' || mutation.entity === 'item')
         && typeof mutation.payload.photo_id === 'string' && blockedPhotos.has(mutation.payload.photo_id)
     if (blocked) held.add(`${mutation.entity}:${mutation.entity_id}`)
   }
-  return all.sort((a, b) => a.client_seq - b.client_seq)
-    .filter((mutation) => !held.has(`${mutation.entity}:${mutation.entity_id}`))
-    .slice(0, limit)
+  const eligible: Mutation[] = []
+  for (const mutation of all.sort((a, b) => a.client_seq - b.client_seq)) {
+    if (held.has(`${mutation.entity}:${mutation.entity_id}`)) continue
+    eligible.push(mutation)
+    if (eligible.length === limit) break
+  }
+  return eligible
 }
 
 export async function pendingCount(): Promise<number> {

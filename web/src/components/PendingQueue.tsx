@@ -3,8 +3,9 @@ import { Trash2, Pencil, ImageOff } from 'lucide-react'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { copyText } from '@/lib/clipboard'
 import { discardBlockedPhoto, ingestAndStore, photoErrorMessage, replaceBlockedPhoto, retryPhoto } from '@/lib/photos'
-import { listPhotoFailures, listRows, type PhotoFailure } from '@/replica/db'
+import { discardRejected, listPhotoFailures, listRows, retryRejected, type PhotoFailure } from '@/replica/db'
 import { queuedChanges } from '@/replica/queue'
+import { notifyLocalWrite } from '@/replica/sync'
 import type { Mutation, PhotoRow } from '@/replica/types'
 import { usePendingCount, useReplicaVersion } from '@/replica/hooks'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ export function PendingQueue() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [discard, setDiscard] = useState<string | null>(null)
+  const [discardSeq, setDiscardSeq] = useState<number | null>(null)
   const [copied, setCopied] = useState('')
   const picker = useRef<HTMLInputElement>(null)
   const replacing = useRef('')
@@ -104,9 +106,14 @@ export function PendingQueue() {
               )
             })}
             {rows.map((row) => (
-              <li key={row.client_seq} data-testid="pending-row" className="flex items-center gap-2">
+              <li key={row.client_seq} data-testid={row.rejected_reason ? 'rejected-row' : 'pending-row'} className="flex flex-wrap items-center gap-2">
                 <OpIcon op={row.op} />
                 <span className="min-w-0 flex-1 truncate">{describe(row, t)}</span>
+                {row.rejected_reason && <>
+                  <p className="w-full text-destructive" role="alert">{row.rejected_message}</p>
+                  <Button variant="outline" disabled={busy === `${row.client_seq}`} onClick={() => void run(`${row.client_seq}`, async () => { await retryRejected(row.client_seq); await notifyLocalWrite() })}>{t('photos.retry')}</Button>
+                  <Button variant="ghost" className="text-destructive" onClick={() => setDiscardSeq(row.client_seq)}>{t('sync.discardChange')}</Button>
+                </>}
               </li>
             ))}
           </ul>
@@ -119,6 +126,12 @@ export function PendingQueue() {
           const id = discard
           setDiscard(null)
           void run(id, () => discardBlockedPhoto(id))
+        }} />}
+      {discardSeq !== null && <Confirm title={t('sync.discardTitle')} note={t('sync.discardNote')} action={t('sync.discardChange')}
+        onCancel={() => setDiscardSeq(null)} onConfirm={() => {
+          const seq = discardSeq
+          setDiscardSeq(null)
+          void run(`${seq}`, () => discardRejected(seq))
         }} />}
     </div>
   )

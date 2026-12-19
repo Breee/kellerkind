@@ -199,6 +199,7 @@ func TestClampFutureOccurredAt(t *testing.T) {
 func TestValidationRejections(t *testing.T) {
 	th := newHarness(t)
 	box := newID()
+	th.apply(t, mutation(EntityBox, box, "upsert", stamp(-time.Hour), map[string]any{"name": "Valid parent"}))
 	cases := []struct {
 		name    string
 		entity  string
@@ -327,6 +328,23 @@ func TestBoxDeleteTombstonesAndRestoresItems(t *testing.T) {
 		if th.row(t, EntityItem, id)["deleted_at"] != nil {
 			t.Fatalf("item %s not revived", id)
 		}
+	}
+}
+
+func TestItemCannotReviveInsideDeletedBox(t *testing.T) {
+	th := newHarness(t)
+	boxID, itemID, liveBox := newID(), newID(), newID()
+	th.apply(t, mutation(EntityBox, boxID, "upsert", stamp(-time.Hour), map[string]any{"name": "Gone"}))
+	th.apply(t, mutation(EntityItem, itemID, "upsert", stamp(-time.Hour), map[string]any{"box_id": boxID, "name": "Candles"}))
+	th.apply(t, mutation(EntityBox, boxID, "delete", stamp(0), nil))
+	out, reason := th.apply(t, mutation(EntityItem, itemID, "upsert", stamp(time.Second), map[string]any{"box_id": boxID, "name": "Useless edit"}))
+	if out.applied || reason != "conflict" || th.row(t, EntityItem, itemID)["deleted_at"] == nil {
+		t.Fatalf("item revived in deleted box: %+v %q", out, reason)
+	}
+	th.apply(t, mutation(EntityBox, liveBox, "upsert", stamp(0), map[string]any{"name": "Keep"}))
+	th.apply(t, mutation(EntityItem, itemID, "upsert", stamp(2*time.Second), map[string]any{"box_id": liveBox, "name": "Moved candles"}))
+	if got := stringAt(th.row(t, EntityItem, itemID), "box_id"); got != liveBox || th.row(t, EntityItem, itemID)["deleted_at"] != nil {
+		t.Fatalf("explicit move to live box failed: %#v", th.row(t, EntityItem, itemID))
 	}
 }
 
@@ -490,6 +508,36 @@ func TestPageRowsPagingAndTombstones(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("tombstone missing from pull")
+	}
+}
+
+func TestSnapshotCompleteAndConsistent(t *testing.T) {
+	th := newHarness(t)
+	first := newID()
+	th.apply(t, mutation(EntityBox, first, "upsert", stamp(0), map[string]any{"name": "First"}))
+	second := newID()
+	th.apply(t, mutation(EntityBox, second, "upsert", stamp(time.Second), map[string]any{"name": "Second"}))
+	snapshot, err := SnapshotRows(context.Background(), th.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Rows) < 2 || snapshot.ReadThrough != 3 {
+		t.Fatalf("snapshot: rows=%d read_through=%d", len(snapshot.Rows), snapshot.ReadThrough)
+	}
+	var previous int64
+	for i, row := range snapshot.Rows {
+		seq, ok := row["server_seq"].(int64)
+		if !ok || seq <= previous || seq > snapshot.ReadThrough {
+			t.Fatalf("row %d: %+v", i, row)
+		}
+		previous = seq
+	}
+	if snapshot.Rows[len(snapshot.Rows)-2]["id"] != first || snapshot.Rows[len(snapshot.Rows)-1]["id"] != second {
+		t.Fatalf("box rows: %+v", snapshot.Rows)
+	}
+	th.apply(t, mutation(EntityBox, second, "upsert", stamp(2*time.Second), map[string]any{"name": "Later"}))
+	if snapshot.Rows[len(snapshot.Rows)-1]["name"] != "Second" {
+		t.Fatal("snapshot changed with later server state")
 	}
 }
 

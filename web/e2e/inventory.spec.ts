@@ -53,6 +53,34 @@ async function createBox(page: Page, name: string): Promise<string> {
 }
 
 
+test('two browsers converge when a remote item commits below a local push cursor', async ({ page, context, browser }) => {
+  const name = `Concurrent ${Date.now()}`
+  const boxId = await createBox(page, name)
+  await addItem(page, 'Local offline item')
+  await expect.poll(() => count(page, 'mutations')).toBe(0)
+
+  const otherContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const other = await otherContext.newPage()
+  try {
+    await other.goto(`/boxes/${boxId}`)
+    await expect(other.getByTestId('item-row').filter({ hasText: 'Local offline item' })).toBeVisible()
+    await expect.poll(() => count(other, 'mutations')).toBe(0)
+
+    await context.setOffline(true)
+    await addItem(page, 'Created while offline')
+    await addItem(other, 'Created by the other admin')
+    await expect.poll(() => count(other, 'mutations')).toBe(0)
+
+    await context.setOffline(false)
+    await expect(page.getByTestId('item-row').filter({ hasText: 'Created by the other admin' })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('item-row').filter({ hasText: 'Created while offline' })).toBeVisible()
+    await expect.poll(() => count(page, 'mutations')).toBe(0)
+  } finally {
+    await context.setOffline(false)
+    await otherContext.close()
+  }
+})
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/scan')
   await expect(page.locator('header')).toBeVisible()
@@ -176,7 +204,8 @@ test('rejected item does not block later writes and has copyable details', async
   await context.setOffline(false)
   await expect(page.getByTestId('sync-degraded')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('sync-error-details')).toContainText('Artikel: An item needs a valid box_id.')
-  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await expect.poll(() => count(page, 'mutations')).toBe(1)
+  await page.getByTestId('sync-error-indicator').waitFor()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByRole('button', { name: 'Fehlerdetails kopieren' }).click()
   await expect(page.getByRole('button', { name: 'Fehlerdetails kopiert.' })).toBeVisible()
@@ -228,7 +257,7 @@ test('a rejection in the first batch does not stop mutation 201', async ({ page,
   }, box)
   await context.setOffline(false)
   await expect(page.getByTestId('sync-error-details')).toContainText('An item needs a valid box_id.', { timeout: 30_000 })
-  await expect.poll(() => count(page, 'mutations')).toBe(0)
+  await expect.poll(() => count(page, 'mutations')).toBe(1)
   const second = await browser.newContext({ storageState: 'e2e/.storage.json' })
   const page2 = await second.newPage()
   await page2.goto(`/boxes/${box}`)

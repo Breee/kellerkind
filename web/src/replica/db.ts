@@ -1,9 +1,9 @@
 // Offline replica. Every local row and its mutation are written in ONE
 // IndexedDB transaction, following PoC 01 and ADR 0013. No React here.
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb'
 import { monotonicFactory } from 'ulid'
 import type {
-  BoxRow, CodeRow, CommonRow, Entity, ItemRow, Mutation, ScanRow, ServerPage,
+  BoxRow, CodeRow, CommonRow, Entity, ItemRow, Mutation, PushConflict, ScanRow, ServerPage, ServerSnapshot,
 } from './types'
 
 export const DB_NAME = 'kellerkind-replica'
@@ -12,6 +12,7 @@ const ulid = monotonicFactory()
 
 type StoredRow = CommonRow & Record<string, unknown>
 interface MetaRow { key: string; value: string | number }
+interface BaseRow { key: string; entity: Entity; row: StoredRow }
 export interface PhotoFailure {
   id: string
   sha256: string
@@ -35,17 +36,18 @@ interface Schema extends DBSchema {
   // F13: blobs keyed by SHA-256, separate from the syncable photo rows.
   photoBlobs: { key: string; value: { sha256: string; blob: Blob } }
   photoFailures: { key: string; value: PhotoFailure }
+  serverRows: { key: string; value: BaseRow }
 }
 
 type StoreName = 'sections' | 'locations' | 'codes' | 'boxes' | 'items' | 'photos'
-type AnyStore = StoreName | 'mutations' | 'meta' | 'scans' | 'photoBlobs' | 'photoFailures'
+type AnyStore = StoreName | 'mutations' | 'meta' | 'scans' | 'photoBlobs' | 'photoFailures' | 'serverRows'
 
 export const storeName: Record<Entity, StoreName> = {
   section: 'sections', location: 'locations', code: 'codes',
   box: 'boxes', item: 'items', photo: 'photos',
 }
 
-export const dbPromise = openDB<Schema>(DB_NAME, 3, {
+export const dbPromise = openDB<Schema>(DB_NAME, 4, {
   upgrade(db) {
     for (const name of Object.values(storeName)) {
       if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
@@ -55,6 +57,7 @@ export const dbPromise = openDB<Schema>(DB_NAME, 3, {
     if (!db.objectStoreNames.contains('scans')) db.createObjectStore('scans', { keyPath: 'id' })
     if (!db.objectStoreNames.contains('photoBlobs')) db.createObjectStore('photoBlobs', { keyPath: 'sha256' })
     if (!db.objectStoreNames.contains('photoFailures')) db.createObjectStore('photoFailures', { keyPath: 'id' })
+    if (!db.objectStoreNames.contains('serverRows')) db.createObjectStore('serverRows', { keyPath: 'key' })
   },
 })
 
@@ -147,6 +150,15 @@ export async function setCursor(value: number): Promise<void> {
   bump()
 }
 
+// Used by tests to mimic another tab's in-memory view of the same database.
+export function reloadCursor(value: number): void { cursor = value }
+
+async function durableCursor(tx: SyncTransaction): Promise<number> {
+  const stored = Number((await tx.objectStore('meta').get('cursor'))?.value ?? 0)
+  cursor = Math.max(cursor, stored)
+  return cursor
+}
+
 export async function listRows<T extends CommonRow>(entity: Entity, liveOnly = true): Promise<T[]> {
   const rows = await (await dbPromise).getAll(storeName[entity]) as unknown as T[]
   return rows
@@ -218,6 +230,12 @@ export async function writeBatch(entries: WriteEntry[]): Promise<string[]> {
     // merged entity payload, not just the field the user happened to change.
     const { id: _id, updated_at: _at, updated_by: _by, server_seq: _seq, deleted_at: _deleted, ...payload } = row
     void _id; void _at; void _by; void _seq; void _deleted
+    // An explicit new edit supersedes a rejected mutation for this entity.
+    for (const queued of await tx.objectStore('mutations').getAll()) {
+      if (queued.entity === entry.entity && queued.entity_id === id && queued.rejected_reason) {
+        await tx.objectStore('mutations').delete(queued.client_seq)
+      }
+    }
     await tx.objectStore('mutations').put({
       client_seq: seq++,
       client_id: clientId,
@@ -228,11 +246,17 @@ export async function writeBatch(entries: WriteEntry[]): Promise<string[]> {
       occurred_at: now,
     })
     if (entry.entity === 'box' && op === 'delete') {
-      // Mirrors deleteRow in internal/inventory/sync.go.
+      // Mirrors deleteRow in internal/inventory/sync.go. Box deletion also
+      // resolves its local item edits: those items are intentionally gone.
       const items = await tx.objectStore('items').getAll() as unknown as ItemRow[]
       for (const item of items) {
         if (item.box_id !== id || item.deleted_at) continue
-        await tx.objectStore('items').put({ ...item, deleted_at: now, updated_at: now })
+        for (const queued of await tx.objectStore('mutations').getAll()) {
+          if (queued.entity === 'item' && queued.entity_id === item.id) {
+            await tx.objectStore('mutations').delete(queued.client_seq)
+          }
+        }
+        await tx.objectStore('items').put({ ...item, deleted_at: now, updated_at: now, updated_by: actorId })
       }
     }
   }
@@ -258,7 +282,10 @@ export async function restoreBox(id: string): Promise<void> {
   const box = await getRow<BoxRow>('box', id)
   if (!box?.deleted_at) return
   const items = await listRows<ItemRow>('item', false)
-  const revived = items.filter((item) => item.box_id === id && item.deleted_at === box.deleted_at)
+  const queuedDeletes = new Set((await (await dbPromise).getAll('mutations'))
+    .filter((mutation) => mutation.entity === 'item' && mutation.op === 'delete')
+    .map((mutation) => mutation.entity_id))
+  const revived = items.filter((item) => item.box_id === id && item.deleted_at === box.deleted_at && !queuedDeletes.has(item.id))
   // writeBatch merges the stored row, so an empty payload carries every field.
   await writeBatch([
     { entity: 'box', id, payload: {} },
@@ -267,12 +294,186 @@ export async function restoreBox(id: string): Promise<void> {
 }
 
 // Pull rows are flat maps with an `entity` key (PageRows in store.go).
-export async function applyServerRow(row: ServerPage['rows'][number]): Promise<void> {
-  if (!row || typeof row.id !== 'string' || !row.entity) return
+type ServerRow = ServerPage['rows'][number]
+type SyncTransaction = IDBPTransaction<Schema, AnyStore[], 'readwrite'>
+const syncStores = [...Object.values(storeName), 'serverRows', 'mutations', 'meta'] as AnyStore[]
+
+function splitRow(row: ServerRow): { entity: Entity; key: string; fields: StoredRow } {
+  if (!row || typeof row.id !== 'string' || !(row.entity in storeName)) throw new Error('Invalid server row')
   const { entity, ...fields } = row
-  const store = storeName[entity as Entity]
-  if (!store) return
-  await (await dbPromise).put(store, fields as StoredRow)
+  return { entity, key: `${entity}:${row.id}`, fields: fields as StoredRow }
+}
+
+function localRow(row: StoredRow, mutation: Mutation): StoredRow {
+  const now = mutation.occurred_at
+  return {
+    ...row, ...mutation.payload, id: mutation.entity_id,
+    updated_at: now, updated_by: actorId, server_seq: 0,
+    deleted_at: mutation.op === 'delete' ? now : null,
+  }
+}
+
+async function project(
+  tx: SyncTransaction, key: string, base: StoredRow | undefined,
+  visible?: StoredRow,
+): Promise<void> {
+  const [entity, id] = key.split(':') as [Entity, string]
+  const allMutations = await tx.objectStore('mutations').getAll()
+  const mutations = allMutations
+    .filter((mutation) => `${mutation.entity}:${mutation.entity_id}` === key)
+    .sort((a, b) => a.client_seq - b.client_seq)
+  let row = base ?? visible
+  for (const mutation of mutations) row = localRow(row ?? defaults[entity] as StoredRow, mutation)
+  if (entity === 'item' && row) {
+    // A queued box delete cascades to its visible items just as the server
+    // does. Reproject only when an incoming row could change membership or
+    // deletion state; this also survives a complete snapshot repair.
+    const boxId = row.box_id
+    const latestBoxMutation = allMutations
+      .filter((mutation) => mutation.entity === 'box' && mutation.entity_id === boxId)
+      .sort((a, b) => a.client_seq - b.client_seq)
+      .at(-1)
+    if (latestBoxMutation?.op === 'delete') row = { ...row, deleted_at: row.deleted_at ?? latestBoxMutation.occurred_at, updated_at: latestBoxMutation.occurred_at, updated_by: actorId }
+    // A rejected edit of an item in a remotely deleted box must not make the
+    // item live again. A local restore remains a deliberate queued exception.
+    if (latestBoxMutation?.op !== 'upsert') {
+      const baseBox = (await tx.objectStore('serverRows').get(`box:${boxId}`))?.row as StoredRow | undefined
+      if (baseBox?.deleted_at) row = { ...row, deleted_at: baseBox.deleted_at }
+    }
+  }
+  if (row) await tx.objectStore(storeName[entity]).put({ ...row, id })
+  else await tx.objectStore(storeName[entity]).delete(id)
+}
+
+// Base, visible projection and read cursor are one durable unit. Read the queue
+// inside this transaction so a concurrent local write cannot be overwritten.
+export async function commitPullPage(page: ServerPage): Promise<void> {
+  if (!Array.isArray(page.rows) || typeof page.more !== 'boolean' || !Number.isInteger(page.cursor)) throw new Error('Invalid pull page')
+  const db = await dbPromise
+  const tx = db.transaction(syncStores, 'readwrite')
+  let previous = await durableCursor(tx)
+  // Another tab may have advanced the durable cursor while this request was
+  // in flight. Its old response is already covered; ignore it without error.
+  if (page.cursor < previous) { await tx.done; return }
+  const parsed = page.rows.map(splitRow)
+  let pagePrevious = 0
+  for (const row of parsed) {
+    if (row.fields.server_seq <= pagePrevious || row.fields.server_seq > page.cursor) throw new Error('Invalid pull ordering')
+    pagePrevious = row.fields.server_seq
+  }
+  const fresh = parsed.filter((row) => row.fields.server_seq > previous)
+  if (page.more && fresh.length === 0) throw new Error('Invalid pull progress')
+  if (page.cursor > previous && fresh.at(-1)?.fields.server_seq !== page.cursor) throw new Error('Invalid pull cursor')
+  for (const row of fresh) await tx.objectStore('serverRows').put({ key: row.key, entity: row.entity, row: row.fields })
+  // Server box cascades emit items before their parent. Project only after all
+  // base rows are present, including item-before-box pages.
+  for (const row of fresh) await project(tx, row.key, row.fields)
+  for (const row of fresh.filter((row) => row.entity === 'box')) {
+    const items = await tx.objectStore('items').getAll() as unknown as ItemRow[]
+    for (const item of items.filter((item) => item.box_id === row.fields.id)) {
+      const key = `item:${item.id}`
+      await project(tx, key, (await tx.objectStore('serverRows').get(key))?.row)
+    }
+  }
+  await tx.objectStore('meta').put({ key: 'cursor', value: page.cursor })
+  await tx.done
+  cursor = page.cursor
+  bump()
+}
+
+// Existing push clients could acknowledge unread remote rows. Repair from one
+// complete server snapshot; no live state changes before this transaction.
+export async function commitSnapshot(snapshot: ServerSnapshot): Promise<void> {
+  if (!Array.isArray(snapshot.rows) || !Number.isInteger(snapshot.read_through) || snapshot.read_through < 0) throw new Error('Invalid snapshot')
+  const parsed = snapshot.rows.map(splitRow)
+  const keys = new Set<string>()
+  for (const row of parsed) {
+    if (keys.has(row.key) || row.fields.server_seq > snapshot.read_through) throw new Error('Invalid snapshot rows')
+    keys.add(row.key)
+  }
+  const db = await dbPromise
+  const tx = db.transaction(syncStores, 'readwrite')
+  const previousKeys = new Set((await tx.objectStore('serverRows').getAll()).map((row) => row.key))
+  // Pre-upgrade acknowledged rows have no serverRows entry. A complete snapshot
+  // must remove them too, unless a queued local mutation keeps them visible.
+  for (const [entity, store] of Object.entries(storeName)) {
+    for (const id of await tx.objectStore(store).getAllKeys()) previousKeys.add(`${entity}:${id}`)
+  }
+  for (const key of previousKeys) if (!keys.has(key)) await project(tx, key, undefined)
+  await tx.objectStore('serverRows').clear()
+  // Project only after the complete base is present: item visibility depends
+  // on its box regardless of snapshot row order.
+  for (const row of parsed) await tx.objectStore('serverRows').put({ key: row.key, entity: row.entity, row: row.fields })
+  for (const row of parsed) await project(tx, row.key, row.fields)
+  const next = Math.max(await durableCursor(tx), snapshot.read_through)
+  await tx.objectStore('meta').put({ key: 'cursor', value: next })
+  await tx.objectStore('meta').put({ key: 'reconciled-v1', value: 'done' })
+  await tx.done
+  cursor = next
+  bump()
+}
+
+export async function reconciliationDone(): Promise<boolean> {
+  return (await (await dbPromise).get('meta', 'reconciled-v1'))?.value === 'done'
+}
+
+export interface PushResult { applied: number[]; conflicts: PushConflict[] }
+
+export async function applyPushOutcomes(batch: Mutation[], response: PushResult): Promise<void> {
+  if (!Array.isArray(response.applied) || !Array.isArray(response.conflicts)) throw new Error('Invalid push response')
+  const outcomes = new Map<number, PushConflict | null>(response.applied.map((seq) => [seq, null]))
+  for (const conflict of response.conflicts) {
+    if (outcomes.has(conflict.client_seq)) throw new Error('Duplicate push outcome')
+    outcomes.set(conflict.client_seq, conflict)
+  }
+  if (outcomes.size !== batch.length || response.applied.length + response.conflicts.length !== batch.length || batch.some((mutation) => !outcomes.has(mutation.client_seq))) throw new Error('Incomplete push response')
+  const db = await dbPromise
+  const tx = db.transaction(syncStores, 'readwrite')
+  for (const mutation of batch) {
+    const conflict = outcomes.get(mutation.client_seq)
+    if (conflict && conflict.reason !== 'lww') {
+      const current = await tx.objectStore('mutations').get(mutation.client_seq)
+      if (current) await tx.objectStore('mutations').put({ ...current, rejected_reason: conflict.reason, rejected_message: conflict.message || conflict.reason })
+      continue
+    }
+    // The visible working copy already contains this and any later intent.
+    // Keep it until the corresponding authoritative pulled row arrives.
+    await tx.objectStore('mutations').delete(mutation.client_seq)
+  }
+  // The winning row may already have been pulled while this edit was queued.
+  // Reproject after removing all outcomes so an empty next pull cannot leave V != B.
+  for (const mutation of batch) {
+    const conflict = outcomes.get(mutation.client_seq)
+    if (conflict && conflict.reason === 'lww') {
+      const key = `${mutation.entity}:${mutation.entity_id}`
+      const base = (await tx.objectStore('serverRows').get(key))?.row
+      // Without a downloaded base, the subsequent pull supplies the winner.
+      if (base) await project(tx, key, base)
+    }
+  }
+  await tx.done
+  bump()
+}
+
+export async function retryRejected(clientSeq: number): Promise<void> {
+  const mutation = await (await dbPromise).get('mutations', clientSeq)
+  if (!mutation?.rejected_reason) return
+  const { rejected_reason: _reason, rejected_message: _message, ...pending } = mutation
+  void _reason; void _message
+  await (await dbPromise).put('mutations', pending)
+  bump()
+}
+
+export async function discardRejected(clientSeq: number): Promise<void> {
+  const db = await dbPromise
+  const tx = db.transaction(syncStores, 'readwrite')
+  const mutation = await tx.objectStore('mutations').get(clientSeq)
+  if (!mutation?.rejected_reason) { await tx.done; return }
+  const key = `${mutation.entity}:${mutation.entity_id}`
+  await tx.objectStore('mutations').delete(clientSeq)
+  await project(tx, key, (await tx.objectStore('serverRows').get(key))?.row)
+  await tx.done
+  bump()
 }
 
 export async function addScan(code: string): Promise<void> {
@@ -308,17 +509,19 @@ export async function takeUnusedCode(): Promise<CodeRow | undefined> {
 export async function confirmUserSwitch(meId: string): Promise<void> {
   const db = await dbPromise
   const tx = db.transaction(
-    [...Object.values(storeName), 'mutations', 'scans', 'meta', 'photoBlobs', 'photoFailures'] as AnyStore[], 'readwrite',
+    [...Object.values(storeName), 'mutations', 'scans', 'meta', 'photoBlobs', 'photoFailures', 'serverRows'] as AnyStore[], 'readwrite',
   )
   for (const name of Object.values(storeName)) await tx.objectStore(name).clear()
   await tx.objectStore('mutations').clear()
   await tx.objectStore('scans').clear()
   await tx.objectStore('photoBlobs').clear()
   await tx.objectStore('photoFailures').clear()
+  await tx.objectStore('serverRows').clear()
   await tx.objectStore('meta').put({ key: 'client_id', value: ulid() })
   await tx.objectStore('meta').put({ key: 'user_id', value: meId })
   await tx.objectStore('meta').put({ key: 'cursor', value: 0 })
   await tx.objectStore('meta').delete('sync_error')
+  await tx.objectStore('meta').delete('reconciled-v1')
   await tx.objectStore('meta').put({ key: 'nextSeq', value: 1 })
   await tx.done
   clientId = String((await db.get('meta', 'client_id'))?.value)

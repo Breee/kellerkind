@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { WifiOff } from 'lucide-react'
+import { CircleAlert, WifiOff } from 'lucide-react'
 import { instanceQuery } from '@/lib/queries'
 import { useT } from '@/lib/i18n'
 import type { Me } from '@/lib/auth'
 import { useOnline } from '@/lib/online'
+import { useSyncStatus } from '@/replica/hooks'
 import { PendingQueue } from '@/components/PendingQueue'
 import { Badge } from '@/components/ui/badge'
 import { InstallButton } from '@/components/InstallButton'
@@ -13,6 +14,8 @@ import logo from '@/assets/brand/logo-on-dark.svg'
 export function Topbar({ me }: { me: Me | null }) {
   const t = useT()
   const online = useOnline()
+  const sync = useSyncStatus()
+  const syncError = online && ['degraded', 'auth', 'app_version', 'quota'].includes(sync.state)
   const { data: instance } = useQuery(instanceQuery)
   const household = (instance?.household_name || me?.householdName || '').trim()
   const named = household !== '' && household.toLowerCase() !== 'kellerkind'
@@ -29,7 +32,12 @@ export function Topbar({ me }: { me: Me | null }) {
       </Link>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <InstallButton />
-        {online ? (
+        {syncError ? (
+          <Badge variant="offline" data-testid="sync-error-indicator" title={sync.errorDetails || t('sync.degraded')}>
+            <CircleAlert size={12} />
+            {t('sync.degraded')}
+          </Badge>
+        ) : online ? (
           <span className="size-2 rounded-full bg-primary" aria-label={t('app.online')} />
         ) : (
           <Badge variant="offline">

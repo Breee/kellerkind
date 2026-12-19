@@ -13,6 +13,7 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 - F17-07 IndexedDB quota: refuse photos first, then writes; banner.
 - F17-10 A blocked photo remains in the pending queue with its sanitized, durable diagnostic (request ID, HTTP status/code, server message, photo ID and SHA-256). Suggested fixes, a copy button, and Retry / Replace / Discard actions are available. Discard confirms that only the photo is removed. Replacement and discard atomically rewrite affected local rows and queued references without dropping unrelated edits. Explicit Retry sanitizes legacy WebKit-processed JPEGs and atomically updates their SHA-256, bytes and queued payload before upload, retaining their ID, references, old local bytes and unrelated edits.
 - F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot. The confirm writes the current user's id, not the previous account's.
+- F17-11 The top-right sync indicator distinguishes errors from healthy/pending/offline states even when no mutation is queued. Transport errors retry with backoff. After a new app version activates, each retained actionable photo failure gets one automatic recovery attempt for that version; a repeated failure keeps its diagnostic and data.
 
 ## Offline
 
