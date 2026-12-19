@@ -34,5 +34,7 @@ Offline-first storage and pantry tracker: boxes with QR codes, scan to see the c
 
 ## Live deploy (local)
 
-- After app changes: `npm run build`, then `make https` from the repo root. This rebuilds and restarts the local instance at `https://kellerkind.local` (docker compose `up -d --build`, shared Traefik, mDNS/avahi).
+- Always ask the user which local target they prefer before deploying: **Docker Compose**, a **new Kind cluster**, or an **existing Kind cluster**. Do not assume Docker is the default or create/select a cluster without confirmation.
+- After app changes: `npm run build` first. For Docker Compose, run `make https` from the repo root to rebuild and restart `https://kellerkind.local` (docker compose `up -d --build`, shared Traefik, mDNS/avahi).
+- For a new Kind cluster, confirm its name and Traefik setup with the user. For an existing cluster, verify its context, release, PVC, and secrets first. Build the image, run `kind load docker-image kellerkind:local --name <cluster>`, and upgrade the existing Helm release without replacing its claim or secrets. Use the existing Traefik and hostname conventions.
 - Restart before verifying the running system. Check `GET /api/health`: a local build reports `"version":"dev"`, so a release tag there means the wrong image is running.
