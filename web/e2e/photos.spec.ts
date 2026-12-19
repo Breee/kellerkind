@@ -166,6 +166,39 @@ test('replaces and removes a photo', async ({ page }) => {
 
 interface MutationRow { entity: string; entity_id: string; payload: { photo_id?: string } }
 
+test('WebKit-style canvas EXIF is removed before hash and server upload', async ({ page }) => {
+  const box = await createBox(page, 'SafariFoto')
+  await page.evaluate(() => {
+    const original = OffscreenCanvas.prototype.convertToBlob
+    OffscreenCanvas.prototype.convertToBlob = async function (...args) {
+      const blob = await original.apply(this, args)
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      const exif = Uint8Array.from([0xff, 0xe1, 0, 16, 69, 120, 105, 102, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8])
+      return new Blob([bytes.subarray(0, 2), exif, bytes.subarray(2)], { type: 'image/jpeg' })
+    }
+  })
+  const field = page.locator('[data-testid="photo-field"]').first()
+  await field.locator('[data-testid="photo-input"]').setInputFiles(uniquePhoto())
+  await expect(field.locator('[data-testid="photo-image"]')).toBeVisible()
+  const photoId = (await boxRow(page, box))?.photo_id!
+  await expect.poll(async () => (await photoRows(page)).find((row) => row.id === photoId)?.local_only).toBe(false)
+  await expect.poll(() => pending(page)).toBe(0)
+  const row = (await photoRows(page)).find((row) => row.id === photoId)!
+  const bytes = await page.evaluate(async (sha) => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const blob = await new Promise<Blob>((resolve) => {
+      const request = db.transaction('photoBlobs').objectStore('photoBlobs').get(sha)
+      request.onsuccess = () => resolve(request.result.blob)
+    })
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  }, row.sha256)
+  expect(bytes[2]).toBe(0xff)
+  expect(bytes[3]).not.toBe(0xe1)
+})
+
 test('blocked photo offers diagnostics, retry, replacement and confirmed discard', async ({ page }) => {
   const box = await createBox(page, 'BlockiertesFoto')
   await page.getByTestId('box-sheet').getByRole('button', { name: 'Schließen', exact: true }).click()
@@ -176,7 +209,7 @@ test('blocked photo offers diagnostics, retry, replacement and confirmed discard
   await expect(field).toBeVisible()
   let reject = true
   await page.route('**/api/photos/*', async (route) => {
-    if (reject) await route.fulfill({ status: 400, contentType: 'application/json', headers: { 'X-Request-Id': 'req-e2e' }, body: JSON.stringify({ error: 'invalid', message: 'Only JPEG images are accepted.' }) })
+    if (reject) await route.fulfill({ status: 400, contentType: 'application/json', headers: { 'X-Request-Id': 'req-e2e' }, body: JSON.stringify({ error: 'invalid', message: 'Photos must have EXIF stripped before upload.' }) })
     else await route.continue()
   })
   await field.locator('[data-testid="photo-input"]').setInputFiles(uniquePhoto())
@@ -201,7 +234,7 @@ test('blocked photo offers diagnostics, retry, replacement and confirmed discard
   await expect(blocked.getByTestId('photo-diagnostic')).toContainText(photoId)
   await page.reload()
   await page.getByTestId('pending-bubble').click()
-  await expect(page.getByTestId('blocked-photo').getByRole('alert')).toContainText('JPEG')
+  await expect(page.getByTestId('blocked-photo').getByRole('alert')).toContainText('EXIF')
 
   await page.getByTestId('blocked-photo').getByRole('button', { name: 'Erneut versuchen' }).click()
   await expect(page.getByTestId('blocked-photo').getByTestId('photo-diagnostic')).toContainText('http_status: 400')

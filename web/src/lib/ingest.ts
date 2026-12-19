@@ -1,8 +1,11 @@
 // Browser-side photo ingest. Dependency-free: this file is copied into the app.
-// Canvas re-encoding drops all metadata (EXIF/GPS) from the original file.
+// Canvas removes original camera metadata; a final segment pass also removes
+// WebKit's generated EXIF/XMP/IPTC/comment segments before hashing/upload.
 
 export const MAX_ORIGINAL_BYTES = 64 * 1024 * 1024; // 64 MiB
 export const MAX_EDGE = 1600;
+import { stripJPEGMetadata } from './jpegMetadata'
+
 export const JPEG_QUALITY = 0.75;
 
 export class PhotoTooLargeError extends Error {
@@ -80,7 +83,8 @@ export async function ingestPhoto(file: File): Promise<IngestResult> {
   }
 
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY });
-  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  const clean = await stripJPEGMetadata(blob);
+  const digest = await crypto.subtle.digest('SHA-256', await clean.arrayBuffer());
   const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  return { blob, sha256, width, height, originalBytes: file.size };
+  return { blob: clean, sha256, width, height, originalBytes: file.size };
 }

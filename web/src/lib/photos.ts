@@ -6,9 +6,10 @@ import {
   PhotoTooLargeError, UnsupportedImageError, UnsupportedImageTypeError, ingestPhoto,
 } from './ingest'
 import { reportWriteError } from '@/replica/sync'
+import { stripJPEGMetadata } from './jpegMetadata'
 import {
   clearPhotoFailure, deletePhotoBlob, getPhotoBlob, getRow, listPhotoFailures, listRows, markPhotoUploaded,
-  putPhotoBlob, resolveBlockedPhoto, setPhotoFailure, writeBatch, type WriteEntry,
+  putPhotoBlob, resolveBlockedPhoto, sanitizePhotoBlob, setPhotoFailure, writeBatch, type WriteEntry,
 } from '@/replica/db'
 import { notifyLocalWrite } from '@/replica/sync'
 import type { BoxRow, ItemRow, PhotoRow } from '@/replica/types'
@@ -107,16 +108,34 @@ export async function uploadPendingPhotos(retryIds: string[] = []): Promise<Set<
   for (const row of rows) {
     if (!row.local_only || row.deleted_at) continue
     if (failed.has(row.id) && !retryIds.includes(row.id)) { blocked.add(row.id); continue }
-    const blob = await getPhotoBlob(row.sha256)
-    if (!blob) {
+    const storedBlob = await getPhotoBlob(row.sha256)
+    if (!storedBlob) {
       blocked.add(row.id)
       await setPhotoFailure({ id: row.id, sha256: row.sha256, kind: 'missing_blob',
         message: t('photos.error.missingBlob'), at: new Date().toISOString() })
       continue
     }
+    let sha256 = row.sha256
+    let blob = storedBlob
+    if (retryIds.includes(row.id)) {
+      try {
+        const clean = await stripJPEGMetadata(blob)
+        if (clean.size !== blob.size) {
+          blob = clean
+          const digest = await crypto.subtle.digest('SHA-256', await clean.arrayBuffer())
+          sha256 = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+          await sanitizePhotoBlob(row.id, row.sha256, sha256, clean.size, clean)
+        }
+      } catch (error) {
+        blocked.add(row.id)
+        await setPhotoFailure({ id: row.id, sha256: row.sha256, kind: 'upload',
+          message: photoErrorMessage(error), at: new Date().toISOString() })
+        continue
+      }
+    }
     let response: Response
     try {
-      response = await fetch(`/api/photos/${row.sha256}`, {
+      response = await fetch(`/api/photos/${sha256}`, {
         method: 'PUT', credentials: 'include', body: blob,
         headers: { 'Content-Type': 'image/jpeg', 'X-Kellerkind-Client': CLIENT_HEADER, 'Accept-Language': localeTag() },
       })
@@ -135,8 +154,7 @@ export async function uploadPendingPhotos(retryIds: string[] = []): Promise<Set<
         at: new Date().toISOString() })
       continue
     }
-    await markPhotoUploaded(row.id, row.sha256)
-    if ((await getRow<PhotoRow>('photo', row.id))?.sha256 === row.sha256) await clearPhotoFailure(row.id)
+    await markPhotoUploaded(row.id, sha256)
   }
   return blocked
 }

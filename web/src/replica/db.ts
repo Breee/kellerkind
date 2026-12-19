@@ -346,14 +346,14 @@ export async function deletePhotoBlob(sha256: string): Promise<void> {
 
 // Called after a successful PUT: the blob is now server-side, so the row and
 // any still-queued photo mutation can stop claiming local_only.
-export async function markPhotoUploaded(id: string, sha256: string): Promise<void> {
+export async function markPhotoUploaded(id: string, sha256: string): Promise<boolean> {
   const db = await dbPromise
-  const tx = db.transaction(['photos', 'mutations'], 'readwrite')
+  const tx = db.transaction(['photos', 'mutations', 'photoFailures'], 'readwrite')
   const row = await tx.objectStore('photos').get(id)
   // An older response must not mark a replacement with different bytes uploaded.
   if (row?.sha256 !== sha256) {
     await tx.done
-    return
+    return false
   }
   await tx.objectStore('photos').put({ ...row, local_only: false })
   const queued = await tx.objectStore('mutations').getAll()
@@ -361,8 +361,10 @@ export async function markPhotoUploaded(id: string, sha256: string): Promise<voi
     if (mutation.entity !== 'photo' || mutation.entity_id !== id) continue
     await tx.objectStore('mutations').put({ ...mutation, payload: { ...mutation.payload, local_only: false } })
   }
+  await tx.objectStore('photoFailures').delete(id)
   await tx.done
   bump()
+  return true
 }
 
 export async function listPhotoFailures(): Promise<PhotoFailure[]> {
@@ -384,6 +386,27 @@ export async function blockedPhotoIds(): Promise<Set<string>> {
   const [failures, photos] = await Promise.all([db.getAll('photoFailures'), db.getAll('photos')])
   const localIds = new Set(photos.filter((row) => row.local_only && !row.deleted_at).map((row) => row.id))
   return new Set(failures.filter((failure) => localIds.has(failure.id)).map((failure) => failure.id))
+}
+
+// Sanitizing an existing processed JPEG changes its content hash, not its ID.
+// Keep the old blob until the new row and queued payload commit atomically.
+export async function sanitizePhotoBlob(id: string, previousSha: string, sha256: string, bytes: number, blob: Blob): Promise<void> {
+  const db = await dbPromise
+  const tx = db.transaction(['photos', 'mutations', 'photoBlobs', 'photoFailures'], 'readwrite')
+  const row = await tx.objectStore('photos').get(id)
+  if (!row || row.local_only !== true || row.deleted_at || row.sha256 !== previousSha) throw new Error('Photo changed during retry')
+  const owner = (await tx.objectStore('photos').getAll()).find((photo) => photo.sha256 === sha256 && photo.id !== id && !photo.deleted_at)
+  if (owner) throw new Error('Sanitized photo already exists')
+  await tx.objectStore('photoBlobs').put({ sha256, blob })
+  await tx.objectStore('photos').put({ ...row, sha256, bytes })
+  const queued = await tx.objectStore('mutations').getAll()
+  for (const mutation of queued) {
+    if (mutation.entity === 'photo' && mutation.entity_id === id) {
+      await tx.objectStore('mutations').put({ ...mutation, payload: { ...mutation.payload, sha256, bytes } })
+    }
+  }
+  await tx.done
+  bump()
 }
 
 export interface PhotoReplacement {

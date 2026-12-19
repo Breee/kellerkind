@@ -70,7 +70,7 @@ describe('blocked photo queue', () => {
 
   it('does not clear or unblock a failed explicit retry', async () => {
     const { photoId } = await fixture()
-    await putPhotoBlob(sha, new Blob(['original bytes'], { type: 'image/jpeg' }))
+    await putPhotoBlob(sha, new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])], { type: 'image/jpeg' }))
     await setPhotoFailure({ id: photoId, sha256: sha, kind: 'upload', message: 'original failure', at: new Date().toISOString() })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: 'invalid', message: 'still rejected',
@@ -79,6 +79,44 @@ describe('blocked photo queue', () => {
     expect((await listPhotoFailures())[0]).toMatchObject({ id: photoId, message: 'still rejected' })
     expect((await getPhotoBlob(sha))?.size).toBeGreaterThan(0)
     expect((await pendingMutations(200, new Set([photoId]))).map((row) => row.entity)).toEqual(['item'])
+  })
+
+  it('sanitizes a blocked WebKit JPEG on explicit retry without losing queued data', async () => {
+    const { boxId, photoId, unrelatedId } = await fixture()
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, 12, 69, 120, 105, 102, 0, 0, 1, 2, 3, 4,
+      0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])
+    await putPhotoBlob(sha, new Blob([jpeg], { type: 'image/jpeg' }))
+    await setPhotoFailure({ id: photoId, sha256: sha, kind: 'upload', message: 'EXIF', at: new Date().toISOString() })
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await uploadPendingPhotos([photoId])).toEqual(new Set())
+    const row = await getRow<PhotoRow>('photo', photoId)
+    const expected = await crypto.subtle.digest('SHA-256', Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]))
+    const cleanSha = [...new Uint8Array(expected)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    expect(row).toMatchObject({ sha256: cleanSha, local_only: false })
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/photos/${cleanSha}`)
+    expect(await getPhotoBlob(sha)).toBeDefined()
+    expect(await getPhotoBlob(cleanSha)).toBeDefined()
+    expect((await pendingMutations(200)).find((m) => m.entity_id === photoId)?.payload).toMatchObject({ sha256: cleanSha })
+    expect(await getRow<BoxRow>('box', boxId)).toMatchObject({ photo_id: photoId })
+    expect((await pendingMutations(200)).some((m) => m.entity_id === unrelatedId)).toBe(true)
+    expect(await listPhotoFailures()).toEqual([])
+  })
+
+  it('keeps a blocked photo unchanged when sanitized bytes belong to another photo', async () => {
+    const { photoId } = await fixture()
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])
+    const clean = Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])
+    const digest = await crypto.subtle.digest('SHA-256', clean)
+    const collision = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    await putPhotoBlob(sha, new Blob([jpeg], { type: 'image/jpeg' }))
+    await putPhotoBlob(collision, new Blob([clean], { type: 'image/jpeg' }))
+    const otherId = await writeEntity('photo', { sha256: collision, local_only: false })
+    expect(await uploadPendingPhotos([photoId])).toEqual(new Set([photoId]))
+    expect(await getRow<PhotoRow>('photo', photoId)).toMatchObject({ sha256: sha, local_only: true })
+    expect(await getPhotoBlob(sha)).toBeDefined()
+    expect((await pendingMutations(200, new Set([photoId]))).find((m) => m.entity_id === otherId)?.payload.sha256).toBe(collision)
+    expect((await listPhotoFailures())[0].message).toContain('already exists')
   })
 
   it('replaces an acknowledged photo atomically without dropping its entity edits', async () => {
