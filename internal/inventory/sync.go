@@ -778,11 +778,16 @@ func (h *Handler) HandlePull(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, page)
 }
 
-// HandleSnapshot returns one complete consistent replica for repair.
+// HandleSnapshot returns the complete replica to every client. Only the wire
+// shape differs for cached clients during the backend-first rollout.
 func (h *Handler) HandleSnapshot(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := SnapshotRows(r.Context(), h.db)
 	if err != nil {
 		httpx.Internal(w, err)
+		return
+	}
+	if r.URL.Query().Has("cursor") {
+		httpx.WriteJSON(w, http.StatusOK, Page{Rows: snapshot.Rows, Cursor: snapshot.ReadThrough, More: false})
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, snapshot)

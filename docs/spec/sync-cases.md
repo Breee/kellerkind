@@ -62,7 +62,7 @@ Different IDs form a set union. Same-ID changes use whole-row last-write-wins by
 
 - `PageRows(ctx,db,from)` executes reference selection and full-row reads in one consistent SQLite read transaction. This prevents newer content being returned under an older page position and then missed.
 - `HandlePull` retains the existing ordered, maximum-500-row page contract.
-- `HandleSnapshot` returns one complete consistent snapshot `{rows,read_through}` in a bounded response. It does not paginate or silently truncate. Current household scale is the target; larger streaming snapshots are future work.
+- `HandleSnapshot` returns one complete consistent snapshot `{rows,read_through}` in a bounded response when called without a query. It does not paginate or silently truncate. Legacy `?cursor=n` requests receive the same complete rows with `cursor=read_through` and `more=false` during a backend-first rollout. Current household scale is the target; larger streaming snapshots are future work.
 - `HandlePush`, its whole-batch transaction, immutable per-mutation outcomes, and LWW remain unchanged. Keep push `cursor` for wire compatibility; new clients ignore it.
 
 ### IndexedDB

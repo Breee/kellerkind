@@ -64,7 +64,7 @@ Max 200 mutations per request. Client loops until queue empty.
 
 Returns rows (including tombstones) with `server_seq > cursor`, up to 500, ordered by `server_seq`. Reference selection and full-row reads share one consistent SQLite read transaction. The client stores downloaded base rows separately from the visible working copy, recomputes affected rows over pending mutations, and commits rows and cursor in one IndexedDB transaction. Push responses never advance it.
 
-Snapshot: `GET /api/sync/snapshot` for first use and the one-time repair of pre-#87 replicas. It returns one complete, consistent, non-paginated `{rows, read_through}` response. Repair atomically replaces the base, preserves/recomputes queued visible edits, publishes `max(old_cursor,read_through)`, and marks `reconciled-v1` in IndexedDB. Failure changes no live replica state.
+Snapshot: `GET /api/sync/snapshot` for first use and the one-time repair of pre-#87 replicas. Without a query it returns one complete, consistent, non-paginated `{rows, read_through}` response. Legacy `?cursor=n` requests receive the same complete rows with `cursor=read_through` and `more=false` for old cached frontends during a backend-first rollout. Repair atomically replaces the base, preserves/recomputes queued visible edits, publishes `max(old_cursor,read_through)`, and marks `reconciled-v1` in IndexedDB. Failure changes no live replica state.
 
 ## KK-SYNC-05 — LWW
 
@@ -141,7 +141,7 @@ row exists; the client learns the authoritative state from the pull that follows
 
 `GET /api/sync/pull?cursor=n` answers
 `{ "rows": [...], "cursor": <last server_seq in this page>, "more": bool }`, at most 500 rows per page.
-`GET /api/sync/snapshot` answers `{ "rows": [...], "read_through": <server_seq boundary> }` with all current rows.
+`GET /api/sync/snapshot` answers `{ "rows": [...], "read_through": <server_seq boundary> }` with all current rows. For backward compatibility during a backend-first rollout, legacy `GET /api/sync/snapshot?cursor=n` retains the paginated `{ "rows", "cursor", "more" }` response; new clients always omit the query.
 Every row carries `entity`, `id`, `server_seq`, `updated_at`, `updated_by`, `deleted_at` and these
 entity fields:
 

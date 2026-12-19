@@ -606,8 +606,15 @@ func TestSyncPushPullAndSnapshot(t *testing.T) {
 		t.Fatalf("box row: %+v", box)
 	}
 	snapshot := call(t, client, http.MethodGet, h.ts.URL+"/api/sync/snapshot", nil, nil)
-	if snapshot.status != 200 || len(snapshot.json["rows"].([]any)) != len(rows) {
+	if snapshot.status != 200 || len(snapshot.json["rows"].([]any)) != len(rows) || snapshot.json["read_through"] == nil {
 		t.Fatalf("snapshot: %d %v", snapshot.status, snapshot.json)
+	}
+	legacy := call(t, client, http.MethodGet, h.ts.URL+"/api/sync/snapshot?cursor=0", nil, nil)
+	if legacy.status != 200 || len(legacy.json["rows"].([]any)) != len(rows) || legacy.json["more"] != false || legacy.json["read_through"] != nil {
+		t.Fatalf("legacy snapshot: %d %v", legacy.status, legacy.json)
+	}
+	if legacy.json["cursor"] != snapshot.json["read_through"] {
+		t.Fatalf("snapshot boundaries differ: legacy %v new %v", legacy.json["cursor"], snapshot.json["read_through"])
 	}
 }
 
