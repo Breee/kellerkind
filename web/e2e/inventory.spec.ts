@@ -1,6 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from './test'
 import { addItem } from './helpers'
 
+const storageState = process.env.E2E_STORAGE_STATE ?? 'e2e/.storage.json'
+
 const CODE = '7K3M9QX2AB'
 
 async function count(page: Page, store: string): Promise<number> {
@@ -59,7 +61,7 @@ test('two browsers converge when a remote item commits below a local push cursor
   await addItem(page, 'Local offline item')
   await expect.poll(() => count(page, 'mutations')).toBe(0)
 
-  const otherContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const otherContext = await browser.newContext({ storageState })
   const other = await otherContext.newPage()
   try {
     await other.goto(`/boxes/${boxId}`)
@@ -121,7 +123,7 @@ test('offline creates queue, then sync to a second context', async ({ page, cont
   await context.setOffline(false)
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
 
-  const second: BrowserContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const second: BrowserContext = await browser.newContext({ storageState })
   const page2 = await second.newPage()
   await page2.goto(`/boxes/${box}`)
   await expect(page2.locator('[data-testid="item-row"]').filter({ hasText: 'Brot offline' })).toBeVisible({ timeout: 30_000 })
@@ -216,7 +218,7 @@ test('rejected item does not block later writes and has copyable details', async
   await expect(page.getByTestId('sync-degraded')).not.toBeVisible()
   await page.reload()
   await expect(page.getByTestId('sync-degraded')).not.toBeVisible()
-  const second = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const second = await browser.newContext({ storageState })
   const page2 = await second.newPage()
   await page2.goto(`/boxes/${box}`)
   await expect(page2.getByTestId('item-row')).toContainText('Keep after rejection')
@@ -258,7 +260,7 @@ test('a rejection in the first batch does not stop mutation 201', async ({ page,
   await context.setOffline(false)
   await expect(page.getByTestId('sync-error-details')).toContainText('An item needs a valid box_id.', { timeout: 30_000 })
   await expect.poll(() => count(page, 'mutations')).toBe(1)
-  const second = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const second = await browser.newContext({ storageState })
   const page2 = await second.newPage()
   await page2.goto(`/boxes/${box}`)
   await expect(page2.getByTestId('item-row').filter({ hasText: 'After batch boundary' })).toBeVisible()
@@ -428,7 +430,7 @@ test('sections are created, renamed, reordered and archived offline, then synced
 
   await context.setOffline(false)
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
-  const second: BrowserContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const second: BrowserContext = await browser.newContext({ storageState })
   const page2 = await second.newPage()
   await page2.goto('/more/settings')
   const synced = page2.getByTestId('section-row').filter({ hasText: 'Umbenannt offline' })
@@ -453,7 +455,7 @@ test('a box created offline appears on a second device after sync', async ({ pag
   await context.setOffline(false)
   await expect.poll(() => count(page, 'mutations'), { timeout: 30_000 }).toBe(0)
 
-  const second: BrowserContext = await browser.newContext({ storageState: 'e2e/.storage.json' })
+  const second: BrowserContext = await browser.newContext({ storageState })
   const page2 = await second.newPage()
   await page2.goto(`/boxes/${box}`)
   await expect(page2.getByRole('heading', { name: /Offline Kiste/ })).toBeVisible({ timeout: 30_000 })
@@ -461,7 +463,7 @@ test('a box created offline appears on a second device after sync', async ({ pag
 })
 
 test('camera denied: the code can be typed and opens the box', async ({ browser }) => {
-  const denied = await browser.newContext({ storageState: 'e2e/.storage.json', permissions: [] })
+  const denied = await browser.newContext({ storageState, permissions: [] })
   await denied.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'))
   })
