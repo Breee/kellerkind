@@ -1,13 +1,13 @@
 // Browser-side photo ingest. Dependency-free: this file is copied into the app.
 // Canvas re-encoding drops all metadata (EXIF/GPS) from the original file.
 
-export const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024; // 8 MiB
+export const MAX_ORIGINAL_BYTES = 64 * 1024 * 1024; // 64 MiB
 export const MAX_EDGE = 1600;
 export const JPEG_QUALITY = 0.75;
 
 export class PhotoTooLargeError extends Error {
   constructor(readonly bytes: number) {
-    super(`original image is ${bytes} bytes (limit ${MAX_ORIGINAL_BYTES} bytes / 8 MB)`);
+    super(`original image is ${bytes} bytes (limit ${MAX_ORIGINAL_BYTES} bytes / 64 MB)`);
     this.name = 'PhotoTooLargeError';
   }
 }

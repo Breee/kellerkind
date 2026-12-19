@@ -11,6 +11,7 @@ Phase: 3 (ships with first inventory writes). [sync.md](../sync.md).
 - F17-05 Conflict toast with winner's display name (F06 unique-name conflict: ask for a new name). A server-rejected change leaves the local row intact, displays the exact server reason, and does not block later queued changes. Error details are selectable, durable across reloads until dismissed, and have a copy button; they contain no credentials or mutation payloads.
 - F17-06 409 app_version: sticky banner, stop retry until reload after update.
 - F17-07 IndexedDB quota: refuse photos first, then writes; banner.
+- F17-10 A blocked photo remains in the pending queue with its sanitized, durable diagnostic (request ID, HTTP status/code, server message, photo ID and SHA-256). Suggested fixes, a copy button, and Retry / Replace / Discard actions are available. Discard confirms that only the photo is removed. Replacement and discard atomically rewrite affected local rows and queued references without dropping unrelated edits.
 - F17-08 Switching user on the same browser: confirm, wipe replica, full snapshot. The confirm writes the current user's id, not the previous account's.
 
 ## Offline

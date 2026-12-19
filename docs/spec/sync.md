@@ -84,7 +84,8 @@ Photo bytes are not in the mutation payload.
 1. Client writes blob to IndexedDB, meta row with `local_only=true`.
 2. Upload `PUT /api/photos/{sha256}` with JPEG body when online. Idempotent if already stored.
 3. Mutation `upsert photo` then `upsert box|item` with `photo_id`.
-4. Push order: bytes first, then mutations. If bytes fail, mutations that reference the photo wait.
+4. Push order: bytes first, then mutations. If bytes fail or the local blob is missing, only the photo mutation and mutations that reference it wait. Later independent valid mutations continue syncing.
+5. Keep the failure as a sanitized local diagnostic. The user may retry, replace the bytes under the same photo ID, or confirm discard. Replacement rewrites the queued photo payload; discard clears queued and local box/item references before its photo tombstone. These transformations are atomic and preserve unrelated mutations.
 
 Pull of photo meta without bytes: fetch `GET /api/photos/{sha256}` lazily when a view needs it; cache in IndexedDB.
 

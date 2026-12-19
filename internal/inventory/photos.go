@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/jpeg"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Breee/kellerkind/internal/httpx"
+	appmiddleware "github.com/Breee/kellerkind/internal/middleware"
 )
 
 // MaxPhotoBytes is the largest accepted JPEG upload.
@@ -25,33 +27,40 @@ const MaxPhotoBytes = 8 << 20
 // responsible for downscaling (PoC 04); the server only validates.
 const MaxPhotoSide = 1600
 
+// Keep rejection diagnostics useful without logging bytes, cookies or headers.
+func rejectPhoto(w http.ResponseWriter, r *http.Request, sha string, status int, message string) {
+	slog.Warn("photo upload rejected", "request_id", appmiddleware.RequestIDFrom(r.Context()),
+		"sha256", sha, "status", status, "code", httpx.CodeInvalid, "reason", message)
+	httpx.WriteError(w, status, httpx.CodeInvalid, message)
+}
+
 // HandlePutPhoto stores a JPEG under its content hash.
 func (h *Handler) HandlePutPhoto(w http.ResponseWriter, r *http.Request) {
 	sha := strings.ToLower(chi.URLParam(r, "sha256"))
 	if len(sha) != 64 {
-		httpx.Invalid(w, "The path must be a sha256 hex digest.")
+		rejectPhoto(w, r, sha, http.StatusBadRequest, "The path must be a sha256 hex digest.")
 		return
 	}
 	if _, err := hex.DecodeString(sha); err != nil {
-		httpx.Invalid(w, "The path must be a sha256 hex digest.")
+		rejectPhoto(w, r, sha, http.StatusBadRequest, "The path must be a sha256 hex digest.")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, MaxPhotoBytes+1)
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		httpx.WriteError(w, http.StatusRequestEntityTooLarge, httpx.CodeInvalid, "Photos may be at most 8 MB.")
+		rejectPhoto(w, r, sha, http.StatusRequestEntityTooLarge, "Photos may be at most 8 MB.")
 		return
 	}
 	if len(body) > MaxPhotoBytes {
-		httpx.WriteError(w, http.StatusRequestEntityTooLarge, httpx.CodeInvalid, "Photos may be at most 8 MB.")
+		rejectPhoto(w, r, sha, http.StatusRequestEntityTooLarge, "Photos may be at most 8 MB.")
 		return
 	}
 	if sum := sha256Hex(body); sum != sha {
-		httpx.Invalid(w, "The body does not match the sha256 in the path.")
+		rejectPhoto(w, r, sha, http.StatusBadRequest, "The body does not match the sha256 in the path.")
 		return
 	}
 	if err := validateJPEG(body); err != nil {
-		httpx.Invalid(w, err.Error())
+		rejectPhoto(w, r, sha, http.StatusBadRequest, err.Error())
 		return
 	}
 	dir := filepath.Join(h.photosDir, sha[:2])

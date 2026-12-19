@@ -7,12 +7,14 @@ export const CLIENT_HEADER = `v1.${APP_VERSION}`
 export class ApiError extends Error {
   status: number
   code?: string
+  requestId?: string
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, requestId?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.requestId = requestId
   }
 }
 
@@ -36,6 +38,21 @@ function messageFor(payload: unknown, status: number, code?: string): string {
   }
   if (code && code in CODE_KEYS) return t(CODE_KEYS[code])
   return t('error.request', { status })
+}
+
+export async function responseError(response: Response): Promise<ApiError> {
+  const text = await response.text()
+  let payload: unknown = null
+  if (text) {
+    try { payload = JSON.parse(text) } catch { payload = text }
+  }
+  const code = payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
+    ? (payload as { error: string }).error
+    : undefined
+  return new ApiError(
+    messageFor(payload, response.status, code), response.status, code,
+    response.headers.get('X-Request-Id') ?? undefined,
+  )
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -71,7 +88,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     const code = payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
       ? (payload as { error: string }).error
       : undefined
-    throw new ApiError(messageFor(payload, response.status, code), response.status, code)
+    throw new ApiError(
+      messageFor(payload, response.status, code), response.status, code,
+      response.headers.get('X-Request-Id') ?? undefined,
+    )
   }
   return payload as T
 }

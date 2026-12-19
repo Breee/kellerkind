@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { monotonicFactory } from 'ulid'
-import { ApiError, CLIENT_HEADER } from './api'
+import { ApiError, CLIENT_HEADER, responseError } from './api'
 import { localeTag, t } from './i18n'
 import {
   PhotoTooLargeError, UnsupportedImageError, UnsupportedImageTypeError, ingestPhoto,
 } from './ingest'
 import { reportWriteError } from '@/replica/sync'
-import { deletePhotoBlob, getPhotoBlob, getRow, listRows, markPhotoUploaded, putPhotoBlob, writeBatch, type WriteEntry } from '@/replica/db'
+import {
+  clearPhotoFailure, deletePhotoBlob, getPhotoBlob, getRow, listPhotoFailures, listRows, markPhotoUploaded,
+  putPhotoBlob, resolveBlockedPhoto, setPhotoFailure, writeBatch, type WriteEntry,
+} from '@/replica/db'
 import { notifyLocalWrite } from '@/replica/sync'
 import type { BoxRow, ItemRow, PhotoRow } from '@/replica/types'
 
@@ -95,33 +98,67 @@ export async function ingestAndStore(file: File): Promise<StoredPhoto> {
   }
 }
 
-// KK-SYNC-06: upload bytes BEFORE the mutations that reference the photo row.
-export async function uploadPendingPhotos(): Promise<void> {
+// KK-SYNC-06: upload bytes before the mutations that reference the photo row.
+// A recorded failure waits for an explicit retry instead of retrying every sync.
+export async function uploadPendingPhotos(retryIds: string[] = []): Promise<Set<string>> {
+  const blocked = new Set<string>()
   const rows = await listRows<PhotoRow>('photo')
+  const failed = new Set((await listPhotoFailures()).map((failure) => failure.id))
   for (const row of rows) {
     if (!row.local_only || row.deleted_at) continue
+    if (failed.has(row.id) && !retryIds.includes(row.id)) { blocked.add(row.id); continue }
     const blob = await getPhotoBlob(row.sha256)
-    if (!blob) continue
+    if (!blob) {
+      blocked.add(row.id)
+      await setPhotoFailure({ id: row.id, sha256: row.sha256, kind: 'missing_blob',
+        message: t('photos.error.missingBlob'), at: new Date().toISOString() })
+      continue
+    }
     let response: Response
     try {
       response = await fetch(`/api/photos/${row.sha256}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'image/jpeg',
-          'X-Kellerkind-Client': CLIENT_HEADER,
-          'Accept-Language': localeTag(),
-        },
-        body: blob,
+        method: 'PUT', credentials: 'include', body: blob,
+        headers: { 'Content-Type': 'image/jpeg', 'X-Kellerkind-Client': CLIENT_HEADER, 'Accept-Language': localeTag() },
       })
     } catch {
+      blocked.add(row.id)
+      await setPhotoFailure({ id: row.id, sha256: row.sha256, kind: 'upload',
+        message: t('photos.error.network'), status: 0, code: 'offline', at: new Date().toISOString() })
       throw new ApiError(t('photos.error.upload'), 0, 'offline')
     }
     if (!response.ok && response.status !== 204) {
-      throw new ApiError(t('photos.error.upload'), response.status, undefined)
+      const error = await responseError(response)
+      if (error.status === 401 || (error.status === 409 && error.code === 'app_version')) throw error
+      blocked.add(row.id)
+      await setPhotoFailure({ id: row.id, sha256: row.sha256, kind: 'upload',
+        message: error.message, requestId: error.requestId, status: error.status, code: error.code,
+        at: new Date().toISOString() })
+      continue
     }
-    await markPhotoUploaded(row.sha256)
+    await markPhotoUploaded(row.id, row.sha256)
+    if ((await getRow<PhotoRow>('photo', row.id))?.sha256 === row.sha256) await clearPhotoFailure(row.id)
   }
+  return blocked
+}
+
+export async function retryPhoto(id: string): Promise<void> {
+  await clearPhotoFailure(id)
+  await uploadPendingPhotos([id])
+  await notifyLocalWrite()
+}
+
+export async function replaceBlockedPhoto(id: string, stored: StoredPhoto): Promise<void> {
+  const row = await getRow<PhotoRow>('photo', id)
+  await resolveBlockedPhoto(id, stored)
+  if (row && row.sha256 !== stored.sha256) await deletePhotoIfUnused(row.sha256)
+  await notifyLocalWrite()
+}
+
+export async function discardBlockedPhoto(id: string): Promise<void> {
+  const row = await getRow<PhotoRow>('photo', id)
+  await resolveBlockedPhoto(id, null)
+  if (row) await deletePhotoIfUnused(row.sha256)
+  await notifyLocalWrite()
 }
 
 const urls = new Map<string, string>()

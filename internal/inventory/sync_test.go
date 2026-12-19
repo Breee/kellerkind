@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/Breee/kellerkind/internal/auth"
 	"github.com/Breee/kellerkind/internal/database"
+	"github.com/Breee/kellerkind/internal/middleware"
 	"github.com/Breee/kellerkind/internal/users"
 )
 
@@ -800,8 +802,13 @@ func jpegBody(t *testing.T, width, height int, withEXIF bool) []byte {
 }
 
 func TestPhotoValidationRejectsEXIFAndLargeSide(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	th := newHarness(t)
 	router := chi.NewRouter()
+	router.Use(middleware.RequestID)
 	router.Put("/api/photos/{sha256}", th.h.HandlePutPhoto)
 	server := httptest.NewServer(router)
 	defer server.Close()
@@ -826,10 +833,16 @@ func TestPhotoValidationRejectsEXIFAndLargeSide(t *testing.T) {
 		{"oversized", jpegBody(t, 2000, 2, false), "1600"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			logs.Reset()
 			status, body := put(tc.body)
 			if status != http.StatusBadRequest || !strings.Contains(body, `"error":"invalid"`) ||
 				!strings.Contains(body, tc.want) {
 				t.Fatalf("upload: %d %s", status, body)
+			}
+			for _, field := range []string{"photo upload rejected", "request_id=", "sha256=" + sha256Hex(tc.body), "status=400", "code=invalid", "reason="} {
+				if !strings.Contains(logs.String(), field) {
+					t.Errorf("sanitized rejection log lacks %q: %s", field, logs.String())
+				}
 			}
 		})
 	}

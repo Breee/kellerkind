@@ -22,8 +22,8 @@ describe('photo ingest contract (PoC 04 intent)', () => {
     expect(isSupportedImage(bytes(0, 0, 0, 0))).toBe(false)
   })
 
-  it('caps originals at 8 MiB, the long edge at 1600 and JPEG quality at .75', () => {
-    expect(MAX_ORIGINAL_BYTES).toBe(8 * 1024 * 1024)
+  it('caps originals at 64 MiB, the long edge at 1600 and JPEG quality at .75', () => {
+    expect(MAX_ORIGINAL_BYTES).toBe(64 * 1024 * 1024)
     expect(MAX_EDGE).toBe(1600)
     expect(JPEG_QUALITY).toBe(0.75)
     expect(new PhotoTooLargeError(9_000_000).name).toBe('PhotoTooLargeError')
@@ -33,6 +33,6 @@ describe('photo ingest contract (PoC 04 intent)', () => {
     expect(new UnsupportedImageTypeError('image/heic').name).toBe('UnsupportedImageTypeError')
     expect(new UnsupportedImageError(new Error('decode')).name).toBe('UnsupportedImageError')
     expect(new UnsupportedImageTypeError('image/heic').message).toMatch(/JPEG\/PNG\/WebP only/)
-    expect(new PhotoTooLargeError(9_000_000).message).toMatch(/8 MB/)
+    expect(new PhotoTooLargeError(65_000_000).message).toMatch(/64 MB/)
   })
 })

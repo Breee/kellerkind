@@ -1,8 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from './test'
 import { dirname, resolve } from 'node:path'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { randomInt } from 'node:crypto'
 import { deflateSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { addItem } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixture = resolve(here, 'fixtures', 'photo.jpg')
@@ -161,16 +164,93 @@ test('replaces and removes a photo', async ({ page }) => {
   expect((await boxRow(page, box))?.photo_id ?? null).toBeNull()
 })
 
-test('rejects HEIC by magic bytes and originals over 8 MB', async ({ page }) => {
+interface MutationRow { entity: string; entity_id: string; payload: { photo_id?: string } }
+
+test('blocked photo offers diagnostics, retry, replacement and confirmed discard', async ({ page }) => {
+  const box = await createBox(page, 'BlockiertesFoto')
+  await page.getByTestId('box-sheet').getByRole('button', { name: 'Schließen', exact: true }).click()
+  await addItem(page, 'Unabhängige Änderung')
+  await expect.poll(() => pending(page)).toBe(0)
+  await page.getByRole('button', { name: 'Box bearbeiten' }).click()
+  const field = page.locator('[data-testid="photo-field"]').first()
+  await expect(field).toBeVisible()
+  let reject = true
+  await page.route('**/api/photos/*', async (route) => {
+    if (reject) await route.fulfill({ status: 400, contentType: 'application/json', headers: { 'X-Request-Id': 'req-e2e' }, body: JSON.stringify({ error: 'invalid', message: 'Only JPEG images are accepted.' }) })
+    else await route.continue()
+  })
+  await field.locator('[data-testid="photo-input"]').setInputFiles(uniquePhoto())
+  await expect(field.locator('[data-testid="photo-image"]')).toBeVisible()
+  const photoId = (await boxRow(page, box))?.photo_id!
+  const sha256 = (await photoRows(page)).find((row) => row.id === photoId)?.sha256!
+  const queuedBefore = await readStore<MutationRow>(page, 'mutations')
+  expect(queuedBefore).toHaveLength(2)
+  await page.getByTestId('box-sheet').getByRole('button', { name: 'Schließen', exact: true }).click()
+  await page.getByTestId('item-row').getByRole('button', { name: 'Menge erhöhen' }).click()
+  await expect.poll(() => pending(page)).toBe(3)
+  expect((await readStore<MutationRow>(page, 'mutations')).slice(0, 2)).toEqual(queuedBefore)
+  expect((await readStore<MutationRow>(page, 'mutations')).at(-1)).toMatchObject({ entity: 'item', payload: { name: 'Unabhängige Änderung', quantity: 2 } })
+  await expect.poll(async () => (await readStore<MutationRow>(page, 'mutations')).map((row) => row.entity)).toEqual(['photo', 'box'])
+  await page.reload()
+  await expect(page.getByTestId('pending-bubble')).toBeVisible()
+  await page.getByTestId('pending-bubble').click()
+  const blocked = page.locator(`[data-testid="blocked-photo"][data-photo-id="${photoId}"]`)
+  await expect(blocked.getByTestId('photo-diagnostic')).toContainText('http_status: 400')
+  await expect(blocked.getByTestId('photo-diagnostic')).toContainText('request_id: req-e2e')
+  await expect(blocked.getByTestId('photo-diagnostic')).toContainText('code: invalid')
+  await expect(blocked.getByTestId('photo-diagnostic')).toContainText(photoId)
+  await page.reload()
+  await page.getByTestId('pending-bubble').click()
+  await expect(page.getByTestId('blocked-photo').getByRole('alert')).toContainText('JPEG')
+
+  await page.getByTestId('blocked-photo').getByRole('button', { name: 'Erneut versuchen' }).click()
+  await expect(page.getByTestId('blocked-photo').getByTestId('photo-diagnostic')).toContainText('http_status: 400')
+  expect(await readStore<MutationRow>(page, 'mutations')).toEqual(queuedBefore)
+  expect(await readStore<PhotoRow>(page, 'photoBlobs')).toEqual(expect.arrayContaining([expect.objectContaining({ sha256 })]))
+  await page.getByTestId('blocked-photo').getByRole('button', { name: 'Foto ersetzen' }).click()
+  await page.getByTestId('replace-photo-input').setInputFiles(uniquePhoto())
+  reject = false
+  await page.getByTestId('blocked-photo').getByRole('button', { name: 'Erneut versuchen' }).click()
+  await expect.poll(async () => (await photoRows(page)).find((row) => row.id === photoId)?.local_only).toBe(false)
+  await expect.poll(() => pending(page)).toBe(0)
+  expect((await boxRow(page, box))?.photo_id).toBe(photoId)
+
+  await page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const tx = db.transaction(['photoBlobs', 'photos'], 'readwrite')
+    const photo = await new Promise<Record<string, unknown>>((resolve) => {
+      const request = tx.objectStore('photos').get(id)
+      request.onsuccess = () => resolve(request.result)
+    })
+    tx.objectStore('photos').put({ ...photo, local_only: true })
+    tx.objectStore('photoBlobs').delete(String(photo.sha256))
+    await new Promise<void>((resolve) => { tx.oncomplete = () => resolve() })
+  }, photoId)
+  await page.reload()
+  await page.getByTestId('pending-bubble').click()
+  await expect(page.getByTestId('blocked-photo').getByRole('alert')).toContainText('lokale Fotodatei fehlt')
+  await page.getByTestId('blocked-photo').getByRole('button', { name: 'Foto verwerfen' }).click()
+  await expect(page.getByTestId('confirm-note')).toContainText('Nur das Foto wird entfernt')
+  await page.getByTestId('confirm-yes').click()
+  await expect.poll(() => pending(page)).toBe(0)
+  expect((await boxRow(page, box))?.photo_id ?? null).toBeNull()
+  const mutations = await readStore<MutationRow>(page, 'mutations')
+  expect(mutations.every((row) => row.payload.photo_id !== photoId)).toBe(true)
+})
+
+test('rejects HEIC by magic bytes and originals over 64 MB', async ({ page }) => {
   const box = await createBox(page, 'FehlerFoto')
   const field = page.locator('[data-testid="photo-field"]').first()
 
   await field.locator('[data-testid="photo-input"]').setInputFiles(heic)
   await expect(field.getByRole('alert')).toContainText('JPEG, PNG oder WebP')
 
-  await field.locator('[data-testid="photo-input"]').setInputFiles({
-    name: 'gross.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(8 * 1024 * 1024 + 1, 0xff),
-  })
-  await expect(field.getByRole('alert')).toContainText('8 MB')
+  const large = resolve(mkdtempSync(resolve(tmpdir(), 'kellerkind-photo-')), 'gross.jpg')
+  writeFileSync(large, Buffer.alloc(64 * 1024 * 1024 + 1, 0xff))
+  await field.locator('[data-testid="photo-input"]').setInputFiles(large)
+  await expect(field.getByRole('alert')).toContainText('64 MB')
   expect((await boxRow(page, box))?.photo_id ?? null).toBeNull()
 })

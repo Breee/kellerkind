@@ -4,9 +4,19 @@ import type { Mutation } from './types'
 
 export type { Mutation }
 
-export async function pendingMutations(limit: number): Promise<Mutation[]> {
+export async function pendingMutations(limit: number, blockedPhotos = new Set<string>()): Promise<Mutation[]> {
   const all = await (await dbPromise).getAll('mutations')
-  return all.sort((a, b) => a.client_seq - b.client_seq).slice(0, limit)
+  const held = new Set<string>()
+  for (const mutation of all) {
+    const blocked = mutation.entity === 'photo'
+      ? blockedPhotos.has(mutation.entity_id)
+      : (mutation.entity === 'box' || mutation.entity === 'item')
+        && typeof mutation.payload.photo_id === 'string' && blockedPhotos.has(mutation.payload.photo_id)
+    if (blocked) held.add(`${mutation.entity}:${mutation.entity_id}`)
+  }
+  return all.sort((a, b) => a.client_seq - b.client_seq)
+    .filter((mutation) => !held.has(`${mutation.entity}:${mutation.entity_id}`))
+    .slice(0, limit)
 }
 
 export async function pendingCount(): Promise<number> {

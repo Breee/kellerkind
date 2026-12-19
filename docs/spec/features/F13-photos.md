@@ -5,7 +5,7 @@ Phase: 4. Depends: F08, F11. PoC: `04-photo-ingest`. [data-model.md](../data-mod
 ## Requirements
 
 - F13-01 One photo per box, one per item, replaceable, removable.
-- F13-02 Capture from camera or pick from library. Ingest: JPEG, longest side 1600, quality 75, strip EXIF, reject >8 MB original.
+- F13-02 Capture from camera or pick from library. Ingest: JPEG, longest side 1600, quality 75, strip EXIF, reject >64 MiB original. The processed JPEG remains limited to 8 MiB.
 - F13-03 Show immediately from IndexedDB blob; upload in background.
 - F13-04 Authenticated GET. No public photo URL.
 - F13-05 Quota: if IndexedDB full, refuse new photos with banner, do not corrupt the queue.

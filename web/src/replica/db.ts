@@ -12,6 +12,16 @@ const ulid = monotonicFactory()
 
 type StoredRow = CommonRow & Record<string, unknown>
 interface MetaRow { key: string; value: string | number }
+export interface PhotoFailure {
+  id: string
+  sha256: string
+  kind: 'upload' | 'missing_blob'
+  message: string
+  requestId?: string
+  status?: number
+  code?: string
+  at: string
+}
 interface Schema extends DBSchema {
   sections: { key: string; value: StoredRow }
   locations: { key: string; value: StoredRow }
@@ -24,17 +34,18 @@ interface Schema extends DBSchema {
   scans: { key: string; value: ScanRow }
   // F13: blobs keyed by SHA-256, separate from the syncable photo rows.
   photoBlobs: { key: string; value: { sha256: string; blob: Blob } }
+  photoFailures: { key: string; value: PhotoFailure }
 }
 
 type StoreName = 'sections' | 'locations' | 'codes' | 'boxes' | 'items' | 'photos'
-type AnyStore = StoreName | 'mutations' | 'meta' | 'scans' | 'photoBlobs'
+type AnyStore = StoreName | 'mutations' | 'meta' | 'scans' | 'photoBlobs' | 'photoFailures'
 
 export const storeName: Record<Entity, StoreName> = {
   section: 'sections', location: 'locations', code: 'codes',
   box: 'boxes', item: 'items', photo: 'photos',
 }
 
-export const dbPromise = openDB<Schema>(DB_NAME, 2, {
+export const dbPromise = openDB<Schema>(DB_NAME, 3, {
   upgrade(db) {
     for (const name of Object.values(storeName)) {
       if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
@@ -43,6 +54,7 @@ export const dbPromise = openDB<Schema>(DB_NAME, 2, {
     if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' })
     if (!db.objectStoreNames.contains('scans')) db.createObjectStore('scans', { keyPath: 'id' })
     if (!db.objectStoreNames.contains('photoBlobs')) db.createObjectStore('photoBlobs', { keyPath: 'sha256' })
+    if (!db.objectStoreNames.contains('photoFailures')) db.createObjectStore('photoFailures', { keyPath: 'id' })
   },
 })
 
@@ -296,12 +308,13 @@ export async function takeUnusedCode(): Promise<CodeRow | undefined> {
 export async function confirmUserSwitch(meId: string): Promise<void> {
   const db = await dbPromise
   const tx = db.transaction(
-    [...Object.values(storeName), 'mutations', 'scans', 'meta', 'photoBlobs'] as AnyStore[], 'readwrite',
+    [...Object.values(storeName), 'mutations', 'scans', 'meta', 'photoBlobs', 'photoFailures'] as AnyStore[], 'readwrite',
   )
   for (const name of Object.values(storeName)) await tx.objectStore(name).clear()
   await tx.objectStore('mutations').clear()
   await tx.objectStore('scans').clear()
   await tx.objectStore('photoBlobs').clear()
+  await tx.objectStore('photoFailures').clear()
   await tx.objectStore('meta').put({ key: 'client_id', value: ulid() })
   await tx.objectStore('meta').put({ key: 'user_id', value: meId })
   await tx.objectStore('meta').put({ key: 'cursor', value: 0 })
@@ -333,19 +346,118 @@ export async function deletePhotoBlob(sha256: string): Promise<void> {
 
 // Called after a successful PUT: the blob is now server-side, so the row and
 // any still-queued photo mutation can stop claiming local_only.
-export async function markPhotoUploaded(sha256: string): Promise<void> {
+export async function markPhotoUploaded(id: string, sha256: string): Promise<void> {
   const db = await dbPromise
   const tx = db.transaction(['photos', 'mutations'], 'readwrite')
-  const rows = await tx.objectStore('photos').getAll() as unknown as StoredRow[]
-  for (const row of rows) {
-    if (row.sha256 !== sha256) continue
-    await tx.objectStore('photos').put({ ...row, local_only: false })
+  const row = await tx.objectStore('photos').get(id)
+  // An older response must not mark a replacement with different bytes uploaded.
+  if (row?.sha256 !== sha256) {
+    await tx.done
+    return
   }
+  await tx.objectStore('photos').put({ ...row, local_only: false })
   const queued = await tx.objectStore('mutations').getAll()
   for (const mutation of queued) {
-    if (mutation.entity !== 'photo' || (mutation.payload as { sha256?: string }).sha256 !== sha256) continue
+    if (mutation.entity !== 'photo' || mutation.entity_id !== id) continue
     await tx.objectStore('mutations').put({ ...mutation, payload: { ...mutation.payload, local_only: false } })
   }
+  await tx.done
+  bump()
+}
+
+export async function listPhotoFailures(): Promise<PhotoFailure[]> {
+  return (await dbPromise).getAll('photoFailures')
+}
+
+export async function setPhotoFailure(failure: PhotoFailure): Promise<void> {
+  await (await dbPromise).put('photoFailures', failure)
+  bump()
+}
+
+export async function clearPhotoFailure(id: string): Promise<void> {
+  await (await dbPromise).delete('photoFailures', id)
+  bump()
+}
+
+export async function blockedPhotoIds(): Promise<Set<string>> {
+  const db = await dbPromise
+  const [failures, photos] = await Promise.all([db.getAll('photoFailures'), db.getAll('photos')])
+  const localIds = new Set(photos.filter((row) => row.local_only && !row.deleted_at).map((row) => row.id))
+  return new Set(failures.filter((failure) => localIds.has(failure.id)).map((failure) => failure.id))
+}
+
+export interface PhotoReplacement {
+  sha256: string
+  width: number
+  height: number
+  bytes: number
+}
+
+function mutationPayload(row: StoredRow): Record<string, unknown> {
+  const { id: _id, updated_at: _at, updated_by: _by, server_seq: _seq, deleted_at: _deleted, ...payload } = row
+  void _id; void _at; void _by; void _seq; void _deleted
+  return payload
+}
+
+// F17-10: a photo decision and all affected queued references commit together.
+export async function resolveBlockedPhoto(id: string, replacement: PhotoReplacement | null): Promise<void> {
+  const db = await dbPromise
+  const tx = db.transaction(['photos', 'boxes', 'items', 'mutations', 'meta', 'photoFailures'], 'readwrite')
+  const photo = await tx.objectStore('photos').get(id)
+  if (!photo) throw new Error('Photo not found')
+  const now = new Date().toISOString()
+  const queued = (await tx.objectStore('mutations').getAll()).sort((a, b) => a.client_seq - b.client_seq)
+  let seq = Number((await tx.objectStore('meta').get('nextSeq'))?.value ?? 1)
+  const append = (entity: Entity, entityId: string, op: 'upsert' | 'delete', payload: Record<string, unknown>) => {
+    void tx.objectStore('mutations').put({
+      client_seq: seq++, client_id: clientId, entity, entity_id: entityId, op, payload, occurred_at: now,
+    })
+  }
+
+  if (replacement) {
+    const row = { ...photo, ...replacement, mime: 'image/jpeg', local_only: true,
+      updated_at: now, updated_by: actorId, server_seq: 0, deleted_at: null }
+    await tx.objectStore('photos').put(row)
+    const previous = queued.filter((m) => m.entity === 'photo' && m.entity_id === id)
+    if (previous[0]) {
+      await tx.objectStore('mutations').put({ ...previous[0], op: 'upsert', payload: mutationPayload(row) })
+      for (const stale of previous.slice(1)) await tx.objectStore('mutations').delete(stale.client_seq)
+    } else append('photo', id, 'upsert', mutationPayload(row))
+    // Keep only the latest full box/item state: an older write may still refer
+    // to the rejected bytes even though the current row uses the replacement.
+    for (const entity of ['box', 'item'] as const) {
+      const store = tx.objectStore(entity === 'box' ? 'boxes' : 'items')
+      for (const row of await store.getAll() as StoredRow[]) {
+        const mutations = queued.filter((m) => m.entity === entity && m.entity_id === row.id)
+        if (!mutations.some((m) => m.payload.photo_id === id)) continue
+        for (const stale of mutations) await tx.objectStore('mutations').delete(stale.client_seq)
+        append(entity, row.id, row.deleted_at ? 'delete' : 'upsert', row.deleted_at ? {} : mutationPayload(row))
+      }
+    }
+  } else {
+    const affected: { entity: 'box' | 'item'; row: StoredRow }[] = []
+    for (const entity of ['box', 'item'] as const) {
+      const store = tx.objectStore(entity === 'box' ? 'boxes' : 'items')
+      for (const row of await store.getAll() as StoredRow[]) {
+        if (row.photo_id !== id || row.deleted_at) continue
+        const next = { ...row, photo_id: null, updated_at: now, updated_by: actorId, server_seq: 0 }
+        await store.put(next)
+        affected.push({ entity, row: next })
+      }
+    }
+    for (const mutation of queued) {
+      if (mutation.entity === 'photo' && mutation.entity_id === id) {
+        await tx.objectStore('mutations').delete(mutation.client_seq)
+      } else if ((mutation.entity === 'box' || mutation.entity === 'item') && mutation.payload.photo_id === id) {
+        await tx.objectStore('mutations').put({ ...mutation, payload: { ...mutation.payload, photo_id: null } })
+      }
+    }
+    for (const { entity, row } of affected) append(entity, row.id, 'upsert', mutationPayload(row))
+    await tx.objectStore('photos').put({ ...photo, local_only: true, deleted_at: now, updated_at: now, updated_by: actorId, server_seq: 0 })
+    append('photo', id, 'delete', {})
+  }
+  await tx.objectStore('photoFailures').delete(id)
+  await tx.objectStore('meta').put({ key: 'nextSeq', value: seq })
   await tx.done
   bump()
 }

@@ -4,7 +4,7 @@ import { api, ApiError } from '@/lib/api'
 import { t, type MessageKey } from '@/lib/i18n'
 import {
   applyServerRow, confirmUserSwitch, getClientId, getCursor, getPendingSwitch,
-  getSyncError, setCursor, setSyncError,
+  blockedPhotoIds, getSyncError, setCursor, setSyncError,
 } from './db'
 import { acknowledge, pendingCount, pendingMutations } from './queue'
 import { uploadPendingPhotos } from '@/lib/photos'
@@ -147,9 +147,10 @@ class SyncFailure extends Error {
 
 async function pushAll(): Promise<string> {
   const rejectedAll: string[] = []
-  // Bytes first, then the rows that reference them (KK-SYNC-06).
+  // Bytes first, then independent rows. Only references to blocked photos wait.
+  const blockedPhotos = await blockedPhotoIds()
   try {
-    await uploadPendingPhotos()
+    for (const id of await uploadPendingPhotos()) blockedPhotos.add(id)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) throw new SyncFailure('auth', error.message)
     if (error instanceof ApiError && error.status === 409 && error.code === 'app_version') {
@@ -158,7 +159,7 @@ async function pushAll(): Promise<string> {
     throw new SyncFailure('degraded', error instanceof Error ? error.message : 'photo upload failed')
   }
   while (true) {
-    const batch = await pendingMutations(MAX_BATCH)
+    const batch = await pendingMutations(MAX_BATCH, blockedPhotos)
     if (batch.length === 0) return rejectedAll.join('\n')
     let response: { applied: number[]; cursor: number; conflicts: PushConflict[] }
     try {
