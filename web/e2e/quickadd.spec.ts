@@ -2,7 +2,8 @@ import { expect, test, type Page } from './test'
 import QRCode from 'qrcode'
 import { addItem, closeAdd, openAdd } from './helpers'
 
-const BARCODE = '4006040197218'
+// Keep this barcode independent: the real shared server remembers household names across tests.
+const BARCODE = '4006040197225'
 
 async function createBox(page: Page, name: string) {
   await page.goto('/boxes')
