@@ -109,6 +109,30 @@ func TestFoundIsCachedInSQLite(t *testing.T) {
 	}
 }
 
+func TestLocalizedNamePreferredWithGenericFallback(t *testing.T) {
+	body := `{"status":"success","result":{"id":"product_found"},"product":{
+		"product_name":"한국어 이름","product_name_de":"Hafermilch","product_name_en":"Oat milk","brands":"Molkerei","quantity":"1 l"}}`
+	var calls atomic.Int32
+	server := upstream(t, http.StatusOK, body, &calls)
+	client := &Client{BaseURL: server.URL, HTTPClient: server.Client(), Cache: NewSQLCache(newCacheDB(t))}
+	for _, tc := range []struct{ locale, want string }{{"de-DE", "Hafermilch"}, {"en-GB", "Oat milk"}, {"de", "Hafermilch"}} {
+		product, err := client.LookupLocale(context.Background(), testBarcode, tc.locale)
+		if err != nil || product.Name != tc.want {
+			t.Fatalf("%s: %+v %v", tc.locale, product, err)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("localized lookups called upstream %d times", calls.Load())
+	}
+	fallback := `{"status":"success","result":{"id":"product_found"},"product":{"product_name":"Originalname"}}`
+	fallbackServer := upstream(t, http.StatusOK, fallback, &calls)
+	client = &Client{BaseURL: fallbackServer.URL, HTTPClient: fallbackServer.Client(), Cache: NewMemoryCache()}
+	product, err := client.LookupLocale(context.Background(), testBarcode, "de")
+	if err != nil || product.Name != "Originalname" {
+		t.Fatalf("fallback: %+v %v", product, err)
+	}
+}
+
 func TestNotFoundIsNegativelyCached(t *testing.T) {
 	body := `{"status":"failure","result":{"id":"product_not_found"}}`
 	var calls atomic.Int32

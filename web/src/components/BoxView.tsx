@@ -1,5 +1,5 @@
 import { IconPicker } from './IconPicker'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, GripVertical, ChevronUp, Keyboard, MapPin, Minus, Pencil, Plus, Printer, RefreshCw, ScanBarcode, ScanLine, Search, Trash2 } from 'lucide-react'
 import { useLocale, useT, type MessageKey } from '@/lib/i18n'
@@ -17,7 +17,7 @@ import { useReplicaList, useReplicaRow } from '@/replica/hooks'
 import { generateCode, isValidCode, normalizeCode, validateItem } from '@/replica/validation'
 import type { BoxRow, CodeRow, ItemRow, LocationRow, PhotoRow, SectionRow } from '@/replica/types'
 import { saveEntityPhoto, usePhotoUrl, type StoredPhoto } from '@/lib/photos'
-import { namePending } from '@/lib/autoname'
+import { namePending, useNameLookup } from '@/lib/autoname'
 import { EntityIcon } from '@/lib/icons'
 import { boxCode } from '@/lib/paths'
 import { LookupError, lookupBarcode, validBarcode } from '@/lib/lookup'
@@ -107,6 +107,18 @@ function UnknownCode({ code, unrelated = false }: { code: string; unrelated?: bo
 // F23: tiles use only the app palette (index.css): dark surface, lime icon, off-white label.
 function tileSurface(): string {
   return 'bg-secondary border border-white/[.08]'
+}
+
+function PendingName({ item }: { item: ItemRow }) {
+  const t = useT()
+  const lookup = useNameLookup(item.barcode)
+  if (!lookup || lookup.state === 'pending') return <>{t('items.namePending')}</>
+  return (
+    <span className="block" data-testid="barcode-name-status">
+      <span className="code">{item.barcode}</span>
+      <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{t(lookup.state === 'not_found' ? 'barcode.notFound' : 'barcode.unavailable')} {t('items.nameEdit')}</span>
+    </span>
+  )
 }
 
 // Item icon as a CSS mask: an <img> does not inherit currentColor, so the icon would stay black.
@@ -214,6 +226,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmCode, setConfirmCode] = useState(false)
+  const lookupRequest = useRef(0)
+  const [lookupProduct, setLookupProduct] = useState<string | null>(null)
 
   if (!box) {
     return (
@@ -236,6 +250,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const type = formOpen ? editType : boxType
 
   function startItem(item: ItemRow) {
+    lookupRequest.current++
+    setLookupProduct(null)
     setFormOpen(true)
     setEditType(itemItemType(item, boxType))
     setItemId(item.id ?? null)
@@ -264,22 +280,30 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   }
 
   async function runLookup(code: string) {
+    const request = ++lookupRequest.current
+    const openedItem = itemId
     setBarcode(code)
+    setLookupProduct(null)
     setPendingProduct(null)
     if (!online) { setBarcodeHint(t('barcode.offline')); return }
     if (!validBarcode(code)) { setBarcodeHint(''); return }
     try {
       const product = await lookupBarcode(code)
-      if (!name.trim()) {
-        setName(product.product_name)
-        setBarcodeHint(t('barcode.found', { name: product.product_name }))
-      } else if (name.trim() !== product.product_name) {
-        setPendingProduct(product)
+      if (request !== lookupRequest.current || openedItem !== itemId) return
+      const found = [...product.product_name.trim()].slice(0, 80).join('')
+      if (!name.trim() || (openedItem && namePending({ name, barcode: code }))) {
+        setName(found)
+        setLookupProduct(found || null)
+        setBarcodeHint(t('barcode.found', { name: found }))
+      } else if (name.trim() !== found) {
+        setPendingProduct({ product_name: found })
         setBarcodeHint('')
       } else {
-        setBarcodeHint(t('barcode.found', { name: product.product_name }))
+        setLookupProduct(found || null)
+        setBarcodeHint(t('barcode.found', { name: found }))
       }
     } catch (cause) {
+      if (request !== lookupRequest.current || openedItem !== itemId) return
       setBarcodeHint(cause instanceof LookupError
         ? t(cause.code === 'not_found' ? 'barcode.notFound' : cause.code === 'invalid' ? 'barcode.invalid' : cause.code === 'rate_limited' ? 'barcode.rateLimited' : 'barcode.unavailable')
         : t('barcode.unavailable'))
@@ -295,9 +319,13 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
 
   async function saveItem(event: FormEvent) {
     event.preventDefault()
+    lookupRequest.current++
+    const current = itemId ? items.find((item) => item.id === itemId) : undefined
+    const productName = lookupProduct ?? (current?.barcode === (barcode.trim() || null) ? current.product_name : null)
     const payload = {
       box_id: id, name: name.trim(), quantity: Number(quantity) || 0, unit,
-      expiry: expiry || null, barcode: barcode.trim() || null, product_name: null, notes,
+      expiry: expiry || null, barcode: barcode.trim() || null,
+      product_name: productName, notes,
       photo_id: itemPhoto?.id ?? (itemPhotoRemoved ? null : itemPhotoSha),
       size: size.trim(), person: person.trim(), season, tag: tag.trim(), kind, compartment, frozen_on: frozenOn || null, opened, item_type: editType ?? '', icon: itemIcon,
       sort: itemId ? (items.find((item) => item.id === itemId)?.sort ?? boxItems.length) : boxItems.length,
@@ -320,6 +348,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
     setBarcode('')
     setBarcodeHint('')
     setPendingProduct(null)
+    setLookupProduct(null)
     setBarcodeScan(false)
   }
 
@@ -417,7 +446,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                       <span data-testid={`expiry-dot-${item.id}`} aria-label={level === 'expired' ? t('expiry.expired') : t('expiry.soon')}
                         className={`size-2 shrink-0 rounded-full ${level === 'expired' ? 'bg-destructive' : 'bg-warning'}`} />
                     )}
-                    <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-[13px] font-semibold" data-testid="item-name">{namePending(item) ? t('items.namePending') : item.name}</span>
+                    <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-[13px] font-semibold" data-testid="item-name">{namePending(item) ? <PendingName item={item} /> : item.name}</span>
                   </span>
                   {(extras(item) || item.expiry) && (
                     <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
@@ -451,7 +480,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
             className={`flex h-full min-h-[148px] w-full flex-col items-center gap-2 rounded-2xl p-4 text-center text-foreground ${tileSurface()}`}>
             {/* A CSS mask, not <img>: an <img> does not inherit currentColor, so the icon would stay black. */}
             <ItemIcon item={item} boxType={boxType} className="size-12 bg-primary" testId="item-tile-icon" />
-            <span className="line-clamp-2 flex min-h-[2.6em] items-center break-words text-[13px] font-semibold leading-tight">{namePending(item) ? t('items.namePending') : item.name}</span>
+            <span className="line-clamp-2 flex min-h-[2.6em] items-center break-words text-[13px] font-semibold leading-tight">{namePending(item) ? <PendingName item={item} /> : item.name}</span>
             <span className="code text-[11px] text-muted-foreground">{t('items.qty', { quantity: item.quantity.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB'), unit: item.unit === 'pcs' ? t('unit.pcs') : item.unit === 'pack' ? t('unit.pack') : item.unit })}</span>
           </button>
         </li>
@@ -672,7 +701,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                 </button>
               ))}
             </div>
-            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
+            <Field label={t('items.name')}><input className={inputClass} value={name} onChange={(e) => { lookupRequest.current++; setName(e.target.value); setPendingProduct(null) }} maxLength={80} /></Field>
             <IconPicker value={itemIcon} preview={tileIconPath({ name, item_type: editType ?? '', icon: itemIcon }, boxType)} onChange={setItemIcon} />
             <div className="mt-4 flex gap-2">
               <div className="flex-1"><Field label={t('items.quantity')}><input className={inputClass} type="number" inputMode="decimal" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field></div>
@@ -736,7 +765,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
             <div className="mt-4">
               <Field label={t('items.barcode')}>
                 <input className={inputClass} inputMode="numeric" data-testid="barcode-input"
-                  value={barcode} onChange={(e) => setBarcode(e.target.value)}
+                  value={barcode} onChange={(e) => { lookupRequest.current++; setBarcode(e.target.value); setLookupProduct(null); setPendingProduct(null) }}
                   onBlur={() => { if (validBarcode(barcode)) void runLookup(barcode) }} />
               </Field>
             </div>
@@ -753,6 +782,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
                 <div className="mt-3 flex gap-2">
                   <Button type="button" className="flex-1" onClick={() => {
                     setName(pendingProduct.product_name)
+                    setLookupProduct(pendingProduct.product_name || null)
                     setPendingProduct(null)
                     setBarcodeHint(t('barcode.found', { name: pendingProduct.product_name }))
                   }}>{t('barcode.overwriteYes')}</Button>

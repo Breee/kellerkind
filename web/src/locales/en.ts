@@ -509,6 +509,7 @@ export const en = {
   'items.addModeScan': 'Scan',
   'items.addModeManual': 'Enter manually',
   'items.namePending': 'Name follows …',
+  'items.nameEdit': 'Enter name',
   'barcode.hint': 'Hold the barcode inside the frame.',
   'itemType.ask': 'What goes into this box?',
   'itemType.pantry': 'Pantry',

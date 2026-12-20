@@ -54,6 +54,76 @@ test('a user-edited name is never overwritten without confirm', async ({ page })
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
 })
 
+test('an unresolved item exposes not-found and retries without an overwrite confirmation', async ({ page }) => {
+  await createBox(page, 'BarcodeRecovery')
+  await addItem(page, '', async (sheet) => {
+    await sheet.getByRole('button', { name: 'Mehr', exact: true }).click()
+    await sheet.getByTestId('barcode-input').fill(BARCODE)
+  })
+  await mockLookup(page, 404, { error: 'not_found', message: 'No product is known for this barcode.' })
+  const row = page.getByTestId('item-row').filter({ hasText: BARCODE })
+  await expect(row).toContainText('Nicht gefunden')
+  await expect(row).not.toContainText('Name folgt')
+  const sheet = await openEdit(page, BARCODE)
+  await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue(BARCODE)
+  await mockLookup(page, 200, { barcode: BARCODE, product_name: 'Hafermilch', brand: '', quantity: '' })
+  await sheet.getByTestId('barcode-lookup').click()
+  await expect(sheet.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
+  await expect(sheet.getByTestId('barcode-confirm')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByTestId('item-row').filter({ hasText: 'Hafermilch' })).toBeVisible()
+})
+
+test('a delayed lookup cannot overwrite a subsequently typed name', async ({ page }) => {
+  await createBox(page, 'BarcodeRace')
+  await openItemForm(page, 'Anfangsname')
+  await page.getByLabel('Name', { exact: true }).fill('')
+  let lookupFinished = false
+  await page.route(`**/api/lookup/barcode/${BARCODE}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ barcode: BARCODE, product_name: 'Late result', brand: '', quantity: '' }) })
+    lookupFinished = true
+  })
+  await page.getByTestId('barcode-input').fill(BARCODE)
+  await page.getByTestId('barcode-lookup').click()
+  await page.getByLabel('Name', { exact: true }).fill('Mein neuer Name')
+  await expect.poll(() => lookupFinished).toBe(true)
+  await expect(page.getByTestId('barcode-confirm')).toHaveCount(0)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Mein neuer Name')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByTestId('item-row').filter({ hasText: 'Mein neuer Name' })).toBeVisible()
+})
+
+test('unavailable lookup can be retried and a manual name can be saved', async ({ page }) => {
+  await createBox(page, 'BarcodeUnavailable')
+  await openItemForm(page)
+  await mockLookup(page, 503, { error: 'upstream_unavailable', message: 'Unavailable' })
+  await page.getByTestId('barcode-input').fill(BARCODE)
+  await page.getByTestId('barcode-lookup').click()
+  await expect(page.getByTestId('barcode-hint')).toContainText('nicht erreichbar')
+  await mockLookup(page, 200, { barcode: BARCODE, product_name: 'Hafermilch', brand: '', quantity: '' })
+  await page.getByTestId('barcode-lookup').click()
+  await page.getByTestId('barcode-confirm').getByRole('button', { name: 'Übernehmen' }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Hafermilch')
+  await page.getByLabel('Name', { exact: true }).fill('Eigener Name')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByTestId('item-row').filter({ hasText: 'Eigener Name' })).toBeVisible()
+  expect(await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('kellerkind-replica')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const rows = await new Promise<{ product_name: string | null }[]>((resolve, reject) => {
+      const request = db.transaction('items').objectStore('items').getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return rows.some((row) => row.product_name === 'Hafermilch')
+  })).toBe(true)
+})
+
 test('lookup quota explains the delay without discarding the barcode', async ({ page }) => {
   await createBox(page, 'BarcodeLimit')
   await openItemForm(page)

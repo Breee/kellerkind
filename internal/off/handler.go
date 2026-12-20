@@ -23,7 +23,7 @@ func (h *Handler) HandleLookup(w http.ResponseWriter, r *http.Request) {
 		httpx.Invalid(w, "The barcode must be an 8, 12 or 13 digit EAN or UPC.")
 		return
 	}
-	product, err := h.client.Lookup(r.Context(), barcode)
+	product, err := h.client.LookupLocale(r.Context(), barcode, r.Header.Get("Accept-Language"))
 	if errors.Is(err, ErrNotFound) {
 		httpx.NotFound(w, "No product is known for this barcode.")
 		return

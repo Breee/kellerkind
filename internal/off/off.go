@@ -33,7 +33,7 @@ const (
 	MaxTextLength = 200
 
 	// fields is the exact OFF field selection used by this client.
-	fields = "product_name,product_name_de,brands,quantity"
+	fields = "product_name,product_name_de,product_name_en,brands,quantity"
 )
 
 var (
@@ -49,6 +49,8 @@ var (
 // Product is the safe, plain-text subset of an OFF product used by Kellerkind.
 type Product struct {
 	Name     string `json:"name"`
+	NameDE   string `json:"-"`
+	NameEN   string `json:"-"`
 	Brand    string `json:"brand"`
 	Quantity string `json:"quantity"`
 }
@@ -130,6 +132,22 @@ func Lookup(ctx context.Context, barcode string) (Product, error) {
 
 // Lookup returns the product for barcode, consulting the cache first.
 func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
+	return c.lookupLocale(ctx, barcode, "de")
+}
+
+// LookupLocale prefers an OFF name translated into the household language.
+// Both translations are cached; an old entry falls back to its generic name.
+func (c *Client) LookupLocale(ctx context.Context, barcode, locale string) (Product, error) {
+	locale = strings.ToLower(locale)
+	if !strings.HasPrefix(locale, "en") {
+		locale = "de"
+	} else {
+		locale = "en"
+	}
+	return c.lookupLocale(ctx, barcode, locale)
+}
+
+func (c *Client) lookupLocale(ctx context.Context, barcode, locale string) (Product, error) {
 	if !validBarcode(barcode) {
 		return Product{}, fmt.Errorf("%w: %q", ErrInvalidBarcode, barcode)
 	}
@@ -147,7 +165,7 @@ func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
 			if e.Err != nil {
 				return Product{}, e.Err
 			}
-			return e.Product, nil
+			return localizedProduct(e.Product, locale), nil
 		}
 	}
 
@@ -198,6 +216,7 @@ func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
 		Product struct {
 			Name     string `json:"product_name"`
 			NameDE   string `json:"product_name_de"`
+			NameEN   string `json:"product_name_en"`
 			Brand    string `json:"brands"`
 			Quantity string `json:"quantity"`
 		} `json:"product"`
@@ -216,14 +235,24 @@ func (c *Client) Lookup(ctx context.Context, barcode string) (Product, error) {
 
 	p := Product{
 		Name:     clean(payload.Product.Name),
+		NameDE:   clean(payload.Product.NameDE),
+		NameEN:   clean(payload.Product.NameEN),
 		Brand:    clean(payload.Product.Brand),
 		Quantity: clean(payload.Product.Quantity),
 	}
-	if p.Name == "" {
-		p.Name = clean(payload.Product.NameDE)
-	}
 	cache.Put(barcode, Entry{Product: p, Expires: time.Now().Add(SuccessTTL)})
-	return p, nil
+	return localizedProduct(p, locale), nil
+}
+
+func localizedProduct(product Product, locale string) Product {
+	localized := product.NameDE
+	if locale == "en" {
+		localized = product.NameEN
+	}
+	if localized != "" {
+		product.Name = localized
+	}
+	return product
 }
 
 func cacheError(cache Cache, barcode string, err error) (Product, error) {

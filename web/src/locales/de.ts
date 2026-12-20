@@ -507,6 +507,7 @@ export const de = {
   'items.addModeScan': 'Scannen',
   'items.addModeManual': 'Manuell eingeben',
   'items.namePending': 'Name folgt …',
+  'items.nameEdit': 'Namen eintragen',
   'barcode.hint': 'Barcode in den Rahmen halten.',
   'itemType.ask': 'Was kommt in diese Box?',
   'itemType.pantry': 'Vorrat',

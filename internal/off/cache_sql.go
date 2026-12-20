@@ -19,7 +19,7 @@ type SQLCache struct{ db *sql.DB }
 // NewSQLCache creates a SQLite-backed cache.
 func NewSQLCache(db *sql.DB) *SQLCache { return &SQLCache{db: db} }
 
-const cacheColumns = `status, product_name, brand, quantity, expires_at, next_try_at`
+const cacheColumns = `status, product_name, product_name_de, product_name_en, brand, quantity, expires_at, next_try_at`
 
 func parseCacheTime(value sql.NullString) time.Time {
 	if !value.Valid {
@@ -34,11 +34,11 @@ func parseCacheTime(value sql.NullString) time.Time {
 
 // Get implements Cache.
 func (c *SQLCache) Get(barcode string) (Entry, bool) {
-	var status, name, brand, quantity string
+	var status, name, nameDE, nameEN, brand, quantity string
 	var expires, nextTry sql.NullString
 	err := c.db.QueryRowContext(context.Background(),
 		"SELECT "+cacheColumns+" FROM barcode_cache WHERE code = ?", barcode).
-		Scan(&status, &name, &brand, &quantity, &expires, &nextTry)
+		Scan(&status, &name, &nameDE, &nameEN, &brand, &quantity, &expires, &nextTry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Entry{}, false
 	}
@@ -47,7 +47,7 @@ func (c *SQLCache) Get(barcode string) (Entry, bool) {
 		return Entry{}, false
 	}
 	entry := Entry{
-		Product: Product{Name: name, Brand: brand, Quantity: quantity},
+		Product: Product{Name: name, NameDE: nameDE, NameEN: nameEN, Brand: brand, Quantity: quantity},
 		Expires: parseCacheTime(expires), NextTry: parseCacheTime(nextTry),
 	}
 	switch status {
@@ -82,12 +82,15 @@ func (c *SQLCache) Put(barcode string, entry Entry) {
 		expires = entry.Expires.UTC().Format(time.RFC3339)
 	}
 	_, err := c.db.ExecContext(context.Background(), `
-		INSERT INTO barcode_cache (code, status, product_name, brand, quantity, expires_at, next_try_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO barcode_cache (code, status, product_name, product_name_de, product_name_en, brand, quantity, expires_at, next_try_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (code) DO UPDATE SET
-			status = excluded.status, product_name = excluded.product_name, brand = excluded.brand,
-			quantity = excluded.quantity, expires_at = excluded.expires_at, next_try_at = excluded.next_try_at`,
-		barcode, status, entry.Product.Name, entry.Product.Brand, entry.Product.Quantity, expires, nextTry)
+			status = excluded.status, product_name = excluded.product_name,
+			product_name_de = excluded.product_name_de, product_name_en = excluded.product_name_en,
+			brand = excluded.brand, quantity = excluded.quantity,
+			expires_at = excluded.expires_at, next_try_at = excluded.next_try_at`,
+		barcode, status, entry.Product.Name, entry.Product.NameDE, entry.Product.NameEN,
+		entry.Product.Brand, entry.Product.Quantity, expires, nextTry)
 	if err != nil {
 		slog.Warn("write barcode cache", "error", err)
 	}

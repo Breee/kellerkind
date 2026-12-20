@@ -1,20 +1,80 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useOnline } from './online'
 import { LookupError, lookupBarcode } from './lookup'
-import { writeEntity } from '@/replica/db'
+import { dbPromise, getRow, writeEntity } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import type { ItemRow } from '@/replica/types'
 import { knownProduct } from './itemtypes'
 
 // F14-09: an item saved without a name carries its barcode as the name.
-// That is the marker for "name follows".
 export function namePending(item: Pick<ItemRow, 'name' | 'barcode'>): boolean {
   return Boolean(item.barcode) && item.name === item.barcode
 }
 
+export type NameLookup = { state: 'pending' | 'not_found' | 'unavailable'; at: number }
+const OUTCOME_MS = 24 * 60 * 60_000
 const RETRY_MS = 60_000
-const tried = new Map<string, number>()
+const key = (barcode: string) => `barcode-name:${barcode}`
+const listeners = new Set<() => void>()
+const cache = new Map<string, NameLookup | null>()
+let snapshot = 0
 let running = false
+
+function notify(): void {
+  snapshot++
+  listeners.forEach((listener) => listener())
+}
+
+async function remembered(barcode: string): Promise<NameLookup | null> {
+  if (cache.has(barcode)) return cache.get(barcode) ?? null
+  const value = (await (await dbPromise).get('meta', key(barcode)))?.value
+  if (typeof value !== 'string') {
+    cache.set(barcode, null)
+    return null
+  }
+  let result: NameLookup | null = null
+  try {
+    const parsed = JSON.parse(value) as Partial<NameLookup>
+    if (['pending', 'not_found', 'unavailable'].includes(parsed.state ?? '') && typeof parsed.at === 'number') {
+      result = parsed as NameLookup
+    }
+  } catch { /* Invalid disposable lookup metadata is a cache miss. */ }
+  cache.set(barcode, result)
+  return result
+}
+
+async function remember(barcode: string, outcome: NameLookup): Promise<void> {
+  await (await dbPromise).put('meta', { key: key(barcode), value: JSON.stringify(outcome) })
+  cache.set(barcode, outcome)
+  notify()
+}
+
+export function useNameLookup(barcode: string | null): NameLookup | null {
+  const online = useOnline()
+  useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }, () => snapshot, () => 0)
+  const stored = barcode ? cache.get(barcode) : undefined
+  useEffect(() => {
+    if (barcode && stored === undefined) void remembered(barcode).then(notify)
+  }, [barcode, stored])
+  if (!barcode) return null
+  if (!online) return { state: 'pending', at: 0 }
+  if (stored) return stored
+  return { state: 'pending', at: 0 }
+}
+
+// The lookup may outlive a manual edit. Only its original placeholder may change.
+async function applyLookup(item: ItemRow, product: { product_name: string }): Promise<void> {
+  const name = [...product.product_name.trim()].slice(0, 80).join('')
+  if (!item.barcode) return
+  if (!name) { await remember(item.barcode, { state: 'not_found', at: Date.now() }); return }
+  const current = await getRow<ItemRow>('item', item.id)
+  if (current && !current.deleted_at && namePending(current)) {
+    await writeEntity('item', { name, product_name: name }, item.id)
+  }
+}
 
 export async function resolveNames(items: ItemRow[]): Promise<void> {
   if (running) return
@@ -22,23 +82,25 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
   try {
     for (const item of items) {
       if (item.deleted_at || !namePending(item) || !item.barcode) continue
-      const last = tried.get(item.barcode)
-      if (last !== undefined && Date.now() - last < RETRY_MS) continue
       const known = knownProduct(items, item.barcode)
-      if (known) { await writeEntity('item', { name: known, product_name: known }, item.id); continue }
+      if (known) {
+        const current = await getRow<ItemRow>('item', item.id)
+        if (current && !current.deleted_at && namePending(current)) {
+          await writeEntity('item', { name: known, product_name: known }, item.id)
+        }
+        continue
+      }
       if (!navigator.onLine) continue
+      const last = await remembered(item.barcode)
+      const retryAfter = last?.state === 'not_found' ? OUTCOME_MS : RETRY_MS
+      if (last && Date.now() - last.at < retryAfter) continue
       try {
         const product = await lookupBarcode(item.barcode)
-        const name = [...product.product_name.trim()].slice(0, 80).join('')
-        if (name) await writeEntity('item', { name, product_name: name }, item.id)
-        else tried.set(item.barcode, Infinity)
+        await applyLookup(item, product)
       } catch (cause) {
-        if (cause instanceof LookupError && cause.code !== 'upstream_unavailable' && cause.code !== 'rate_limited') {
-          tried.set(item.barcode, Infinity)
-          continue
-        }
-        tried.set(item.barcode, Date.now())
-        return
+        const notFound = cause instanceof LookupError && cause.code === 'not_found'
+        await remember(item.barcode, { state: notFound ? 'not_found' : 'unavailable', at: Date.now() })
+        if (!notFound) return
       }
     }
   } finally {
