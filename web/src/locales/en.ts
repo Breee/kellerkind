@@ -670,4 +670,39 @@ export const en = {
   'print.noBoxes': 'Choose at least one box.',
   'print.preparing': 'Preparing labels …',
   'print.summary': '{count} labels · {pages} page(s) · {width} × {height} mm per label',
+
+  // Barcode database
+  'barcode.databaseName': 'Product name',
+  'barcode.databaseLink': 'Product page',
+  'barcode.databaseNotFound': 'Not in database',
+  'barcode.databaseLoading': 'Looking up...',
+  'barcode.databaseUnavailable': 'Database unavailable',
+
+  // Household name
+  'barcode.householdName': 'Your name',
+  'barcode.noHouseholdName': 'Not named in household',
+
+  // Item occurrences
+  'barcode.alreadyStored': 'In your household',
+  'barcode.notStored': 'Not stored anywhere',
+  'barcode.storedQuantity': '{count} stored',
+
+  // Actions
+  'barcode.namePrompt': 'Name this item',
+  'barcode.saveName': 'Save name',
+  'action.next': 'Next',
+  'action.yes': 'Yes',
+  'action.no': 'No',
+
+  // Shopping mode
+  'shopping.title': 'Take item',
+  'shopping.takeQ': 'Take 1?',
+  'shopping.anotherQ': 'Take another one?',
+  'shopping.remaining': '{count} remaining.',
+  'shopping.empty': 'This item is already empty. Nothing changed.',
+  'shopping.notHere': 'This barcode is not in this box. Nothing changed.',
+  'shopping.changed': 'This item changed in the meantime. Please check it again.',
+  'shopping.undoChanged': 'Undo would overwrite a newer edit. The item was not changed.',
+  'shopping.backToBox': 'Back to the box',
+
 } satisfies typeof de

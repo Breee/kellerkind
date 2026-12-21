@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyPushOutcomes, commitPullPage, commitSnapshot, dbPromise, deleteEntity, discardRejected,
-  getCursor, getSyncError, initReplica, listRows, reconciliationDone, reloadCursor, restoreBox, retryRejected, setCursor, setSyncError, writeEntity,
+  getCursor, getSyncError, initReplica, listRows, reconciliationDone, reloadCursor, restoreBox, retryRejected, setCursor, setSyncError, writeEntity, writeItemRevision,
 } from './db'
 import type { ItemRow } from './types'
 import { pendingCount, pendingMutations, queuedChanges } from './queue'
@@ -164,13 +164,19 @@ describe('sync read cursor', () => {
     expect(getCursor()).toBe(10)
   })
 
-  it('uses the durable cursor when another tab has newer read progress', async () => {
+  it('applies an older pull response while keeping the newer durable cursor', async () => {
+    // Tab A pulled a row and advanced the shared cursor before tab B applied
+    // its own request. B must still project that row, not silently drop it.
     await setCursor(12)
     reloadCursor(0)
     const row: ServerPage['rows'][number] = { ...common, entity: 'box', id: '01MAAAAAAAAAAAAAAAAAAAAAAAA9', name: 'Old page', server_seq: 11 }
     await commitPullPage({ rows: [row], cursor: 11, more: false })
     expect(getCursor()).toBe(12)
-    expect((await listRows<BoxRow>('box'))).toHaveLength(0)
+    expect((await listRows<BoxRow>('box')).map((row) => row.name)).toEqual(['Old page'])
+    // A delayed older response must not roll back a newer base or the cursor.
+    await commitPullPage({ rows: [{ ...row, name: 'Older still', server_seq: 10 }], cursor: 10, more: false })
+    expect(getCursor()).toBe(12)
+    expect((await listRows<BoxRow>('box'))[0].name).toBe('Old page')
   })
 
   it('rejects incomplete snapshots without changing live repair state', async () => {
@@ -302,6 +308,18 @@ describe('sync read cursor', () => {
     const eligible = await pendingMutations(200)
     expect(eligible).toHaveLength(1)
     expect(eligible[0].payload.name).toBe('New name')
+  })
+
+  it('an atomic shopping edit supersedes rejected intent', async () => {
+    const id = await writeEntity('item', { name: 'Taken', quantity: 2 })
+    const batch = await pendingMutations(200)
+    await applyPushOutcomes(batch, { applied: [], conflicts: [{ client_seq: batch[0].client_seq, entity_id: id, reason: 'conflict', winner_updated_at: '', winner_by: '', message: 'Rejected once' }] })
+    const current = (await listRows<ItemRow>('item'))[0]
+    expect(await writeItemRevision(id, current.updated_at, { quantity: 1 })).not.toBeNull()
+    const eligible = await pendingMutations(200)
+    expect(eligible).toHaveLength(1)
+    expect(eligible[0].payload.quantity).toBe(1)
+    expect((await queuedChanges()).some((mutation) => mutation.rejected_reason)).toBe(false)
   })
 
   it('pushes independent mutation 201 after an earlier rejection', async () => {

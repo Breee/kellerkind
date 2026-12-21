@@ -68,7 +68,10 @@ let userId = ''
 let switchFrom = ''
 let version = 0
 const listeners = new Set<() => void>()
-
+const replicaEvents = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('kellerkind-replica-events')
+replicaEvents?.addEventListener('message', (event) => {
+  if (event.data?.type === 'rows-changed') bump()
+})
 export function subscribeReplica(fn: () => void): () => void {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
@@ -79,6 +82,13 @@ export function getVersion(): number { return version }
 function bump(): void {
   version++
   listeners.forEach((fn) => fn())
+}
+
+function publishRows(): void {
+  bump()
+  // IndexedDB commits are shared, but each tab has its own hook subscriptions.
+  // A pull in one tab must refresh the open sheets in the other tabs as well.
+  replicaEvents?.postMessage({ type: 'rows-changed' })
 }
 
 function cachedMe(): { id?: string } {
@@ -262,7 +272,7 @@ export async function writeBatch(entries: WriteEntry[]): Promise<string[]> {
   }
   await meta.put({ key: 'nextSeq', value: seq })
   await tx.done
-  bump()
+  publishRows()
   return ids
 }
 
@@ -272,6 +282,33 @@ export async function writeEntity(
   id?: string,
 ): Promise<string> {
   return (await writeBatch([{ entity, payload, id }]))[0]
+}
+
+// Cellar-Shopping confirmation: validate and write in one transaction. A remote
+// projection or local edit between review and confirmation rejects the write.
+export async function writeItemRevision(id: string, updatedAt: string, payload: { quantity: number }): Promise<string | null> {
+  const db = await dbPromise
+  const tx = db.transaction(['items', 'mutations', 'meta'], 'readwrite')
+  const store = tx.objectStore('items')
+  const existing = await store.get(id) as StoredRow | undefined
+  if (!existing || existing.updated_at !== updatedAt) { await tx.abort(); return null }
+  const seq = Number((await tx.objectStore('meta').get('nextSeq'))?.value ?? 1)
+  const now = new Date().toISOString()
+  const row: StoredRow = { ...existing, ...payload, updated_at: now, updated_by: actorId, server_seq: 0 }
+  await store.put(row)
+  // An explicit new edit supersedes a rejected mutation for this entity.
+  for (const queued of await tx.objectStore('mutations').getAll()) {
+    if (queued.entity === 'item' && queued.entity_id === id && queued.rejected_reason) {
+      await tx.objectStore('mutations').delete(queued.client_seq)
+    }
+  }
+  const { id: _id, updated_at: _at, updated_by: _by, server_seq: _seq, deleted_at: _deleted, ...mutation } = row
+  void _id; void _at; void _by; void _seq; void _deleted
+  await tx.objectStore('mutations').put({ client_seq: seq, client_id: clientId, entity: 'item', entity_id: id, op: 'upsert', payload: mutation, occurred_at: now })
+  await tx.objectStore('meta').put({ key: 'nextSeq', value: seq + 1 })
+  await tx.done
+  publishRows()
+  return now
 }
 
 export async function deleteEntity(entity: Entity, id: string): Promise<void> {
@@ -351,10 +388,9 @@ export async function commitPullPage(page: ServerPage): Promise<void> {
   if (!Array.isArray(page.rows) || typeof page.more !== 'boolean' || !Number.isInteger(page.cursor)) throw new Error('Invalid pull page')
   const db = await dbPromise
   const tx = db.transaction(syncStores, 'readwrite')
-  let previous = await durableCursor(tx)
-  // Another tab may have advanced the durable cursor while this request was
-  // in flight. Its old response is already covered; ignore it without error.
-  if (page.cursor < previous) { await tx.done; return }
+  const previous = await durableCursor(tx)
+  // A different tab can advance the durable cursor before this response is
+  // applied. Its base rows still need projection into this shared replica.
   const parsed = page.rows.map(splitRow)
   let pagePrevious = 0
   for (const row of parsed) {
@@ -364,10 +400,14 @@ export async function commitPullPage(page: ServerPage): Promise<void> {
   const fresh = parsed.filter((row) => row.fields.server_seq > previous)
   if (page.more && fresh.length === 0) throw new Error('Invalid pull progress')
   if (page.cursor > previous && fresh.at(-1)?.fields.server_seq !== page.cursor) throw new Error('Invalid pull cursor')
-  for (const row of fresh) await tx.objectStore('serverRows').put({ key: row.key, entity: row.entity, row: row.fields })
-  // Server box cascades emit items before their parent. Project only after all
-  // base rows are present, including item-before-box pages.
-  for (const row of fresh) await project(tx, row.key, row.fields)
+  for (const row of parsed) {
+    const previousBase = await tx.objectStore('serverRows').get(row.key)
+    if (previousBase && previousBase.row.server_seq > row.fields.server_seq) continue
+    await tx.objectStore('serverRows').put({ key: row.key, entity: row.entity, row: row.fields })
+    // Apply a response's base even if another tab already advanced the cursor:
+    // a shared cursor does not mean this tab has projected that remote row.
+    await project(tx, row.key, row.fields)
+  }
   for (const row of fresh.filter((row) => row.entity === 'box')) {
     const items = await tx.objectStore('items').getAll() as unknown as ItemRow[]
     for (const item of items.filter((item) => item.box_id === row.fields.id)) {
@@ -375,10 +415,11 @@ export async function commitPullPage(page: ServerPage): Promise<void> {
       await project(tx, key, (await tx.objectStore('serverRows').get(key))?.row)
     }
   }
-  await tx.objectStore('meta').put({ key: 'cursor', value: page.cursor })
+  const next = Math.max(previous, page.cursor)
+  await tx.objectStore('meta').put({ key: 'cursor', value: next })
   await tx.done
-  cursor = page.cursor
-  bump()
+  cursor = next
+  publishRows()
 }
 
 // Existing push clients could acknowledge unread remote rows. Repair from one
@@ -410,7 +451,7 @@ export async function commitSnapshot(snapshot: ServerSnapshot): Promise<void> {
   await tx.objectStore('meta').put({ key: 'reconciled-v1', value: 'done' })
   await tx.done
   cursor = next
-  bump()
+  publishRows()
 }
 
 export async function reconciliationDone(): Promise<boolean> {

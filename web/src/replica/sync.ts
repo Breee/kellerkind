@@ -43,6 +43,7 @@ let status: Status = {
 const listeners = new Set<() => void>()
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
+let retrySync = false
 let backoff = 1000
 let names = new Map<string, string>()
 
@@ -227,7 +228,7 @@ export async function syncNow(): Promise<'synced' | 'skipped' | 'offline' | 'err
   if (status.state === 'app_version') return 'error'
   if (typeof navigator !== 'undefined' && navigator.locks) {
     return navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
-      if (!lock) return 'skipped'
+      if (!lock) { retrySync = true; return 'skipped' }
       try {
         await reconcileOnce()
         await pushAll()
@@ -291,7 +292,12 @@ export function startSyncLoop(): () => void {
   const onVisibility = () => { if (!document.hidden) { void refresh(); void syncNow() } }
   const onMessage = (event: MessageEvent<{ type: string }>) => {
     void refresh()
-    if (event.data?.type === 'local-write') scheduleSync()
+    // A local-write may lose the one-tab lock. Pull after the winner finishes,
+    // rather than leaving this tab stale until the next minute/focus event.
+    if (event.data?.type === 'local-write' || (event.data?.type === 'sync-done' && retrySync)) {
+      retrySync = false
+      scheduleSync()
+    }
   }
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)

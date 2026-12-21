@@ -34,6 +34,7 @@ import { tileIconPath, quantityStep, parseQuantity, readViewMode, writeViewMode,
 import { Sheet } from '@/components/Sheet'
 import { Confirm } from '@/components/Confirm'
 import { AddItems } from '@/components/AddItems'
+import { TakeItems } from '@/components/TakeItems'
 import { FREEZER_KINDS, ITEM_TYPES, SEASONS, boxItemType, itemItemType, type ItemType } from '@/lib/itemtypes'
 import { Empty } from '@/components/Empty'
 
@@ -211,6 +212,7 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
   const [frozenOn, setFrozenOn] = useState('')
   const [opened, setOpened] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [taking, setTaking] = useState(false)
   // The compartment a new article starts in (from a compartment's own add button).
   const [addCompartment, setAddCompartment] = useState('')
   // F22-07: drag an item onto another compartment of the box.
@@ -522,9 +524,12 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       </div>
 
       <div className="order-3 lg:col-start-1 lg:row-start-2">
-      <div className="mt-7 flex items-center justify-between gap-3">
+      <div className="mt-7">
         <h2 className="font-display text-lg font-bold tracking-[-.04em]">{t('items.title')} <span className="text-muted-foreground">{boxItems.length}</span></h2>
-        <Button data-tour="item-add" onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button data-tour="item-add" onClick={() => { setError(''); setAddCompartment(''); setAdding(true) }}><Plus size={16} />{t('items.add')}</Button>
+          <Button variant="outline" data-testid="take-items" onClick={() => { setError(''); setTaking(true) }}><Minus size={16} />{t('shopping.title')}</Button>
+        </div>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <div role="group" aria-label={t('items.viewLabel')} className="flex rounded-full border border-white/[.12] p-0.5">
@@ -678,6 +683,8 @@ function BoxDetail({ id, code }: { id: string; code?: CodeRow }) {
       {adding && (
         <AddItems box={box} type={boxType} compartment={addCompartment} onClose={(ids) => { setAdded(ids); setAdding(false) }} />
       )}
+
+      {taking && <TakeItems box={box} onClose={() => setTaking(false)} />}
 
       {deleteIds.length > 0 && (
         <Sheet title={t('items.deleteConfirm')} onClose={() => setDeleteIds([])} testId="item-delete">

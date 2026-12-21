@@ -68,7 +68,7 @@ export default async function globalSetup() {
       }
     })
     if (!cookies.length) throw new Error('setup response had no session cookie')
-    writeFileSync(join(here, '.storage.json'), JSON.stringify({ cookies, origins: [] }))
+    writeFileSync(process.env.E2E_STORAGE_STATE ?? join(here, '.storage.json'), JSON.stringify({ cookies, origins: [] }))
     writeFileSync(log, output)
   } catch (error) {
     child.kill('SIGKILL')

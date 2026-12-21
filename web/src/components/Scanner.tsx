@@ -27,8 +27,8 @@ export const wasmReady = Promise.resolve(
 )
 
 export function Scanner({
-  onDetected, mode = 'qr', autoStart = false, compact = false, paused = false,
-}: { onDetected: (code: string | null, payload?: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean; paused?: boolean }) {
+  onDetected, mode = 'qr', autoStart = false, compact = false, paused = false, manualOnly = false, initialManual = '',
+}: { onDetected: (code: string | null, payload?: string) => void; mode?: 'qr' | 'barcode'; autoStart?: boolean; compact?: boolean; paused?: boolean; manualOnly?: boolean; initialManual?: string }) {
   const t = useT()
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
@@ -39,10 +39,10 @@ export function Scanner({
   // While paused (a review is open) codes still refresh lastAt, so a code that
   // stays in view does not fire again the moment the scanner resumes.
   const isPaused = useRef(paused)
-  isPaused.current = paused
-  const [status, setStatus] = useState<'idle' | 'starting' | 'running' | 'denied' | 'error'>(autoStart ? 'starting' : 'idle')
-  const [enabled, setEnabled] = useState(autoStart)
-  const [manual, setManual] = useState('')
+  const [status, setStatus] = useState<'idle' | 'starting' | 'running' | 'denied' | 'error'>(manualOnly ? 'denied' : autoStart ? 'starting' : 'idle')
+  isPaused.current = paused || status === 'denied'
+  const [enabled, setEnabled] = useState(manualOnly ? false : autoStart)
+  const [manual, setManual] = useState(initialManual)
   const [torch, setTorch] = useState(false)
   const [hasTorch, setHasTorch] = useState(false)
   const [fileError, setFileError] = useState(false)
@@ -69,6 +69,8 @@ export function Scanner({
         if (!active || !video.current) return
         video.current.srcObject = stream
         await video.current.play()
+        // Manual entry can cancel camera startup while getUserMedia/play is pending.
+        if (!active) return
         setStatus('running')
         const track = stream.getVideoTracks()[0]
         const capabilities = track.getCapabilities?.() as { torch?: boolean } | undefined
@@ -216,8 +218,8 @@ export function Scanner({
           onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = '' }} />
       </label>
       {fileError && <p data-testid="scan-file-error" className="mt-2 text-[11px] text-destructive">{t('scan.uploadNone')}</p>}
-      {status !== 'denied' && mode === 'qr' && (
-        <button onClick={() => { setEnabled(false); setStatus('denied') }} className="mt-4 flex min-h-11 items-center gap-2 text-[11px] text-muted-foreground">
+      {status !== 'denied' && (
+        <button onClick={() => { isPaused.current = true; setEnabled(false); setStatus('denied') }} className="mt-4 flex min-h-11 items-center gap-2 text-[11px] text-muted-foreground">
           <Keyboard size={15} /> {t('scan.manual')}
         </button>
       )}

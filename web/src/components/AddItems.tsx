@@ -8,7 +8,8 @@ import { runWrite } from '@/lib/writes'
 import { normaliseSearch } from '@/lib/search'
 import { boxCode, locationPath } from '@/lib/paths'
 import { parseCompartments } from '@/lib/compartments'
-import { lookupBarcode, validBarcode } from '@/lib/lookup'
+import { lookupBarcode, validBarcode, type ProductLookup } from '@/lib/lookup'
+import { ScanReviewInfo, useScannedProduct } from '@/components/ScanReviewInfo'
 import { useOnline } from '@/lib/online'
 import { saveEntityPhoto, type StoredPhoto } from '@/lib/photos'
 import { namePending } from '@/lib/autoname'
@@ -76,6 +77,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
   const [flash, setFlash] = useState(false)
   // The scanned item waiting for review, and whether it has been added.
   const [review, setReview] = useState<Draft | null>(null)
+  const [reviewProduct, setReviewProduct] = useState<ProductLookup | null>(null)
   const [added, setAdded] = useState(false)
   // Set after a manual save: the confirmation with the checkmark, then add another or done.
   const [confirm, setConfirm] = useState<string | null>(null)
@@ -96,6 +98,12 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
   const live = useRef({ draft, boxItems, allItems, items })
   live.current = { draft, boxItems, allItems, items }
   const busy = useRef(Promise.resolve(true))
+  const scannedProduct = useScannedProduct(review?.barcode ?? '', added ? 0 : 1, (product) => {
+    if (!product.product_name.trim()) return
+    setReviewProduct(product)
+    setReview((current) => current && !current.name.trim()
+      ? { ...current, name: [...product.product_name.trim()].slice(0, 80).join('') } : current)
+  })
 
   // Runs on mount too: keep the compartment the sheet was opened for.
   useEffect(() => { setType(boxType); setDraft({ ...emptyDraft(boxType), compartment: startCompartment }) }, [boxType])
@@ -142,7 +150,8 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
       return true
     }
     const payload = {
-      box_id: box.id, name, quantity, unit: current.unit, expiry, barcode: barcode || null, product_name: null,
+      box_id: box.id, name, quantity, unit: current.unit, expiry, barcode: barcode || null,
+      product_name: reviewProduct?.barcode === barcode ? reviewProduct.product_name : null,
       notes: current.notes, photo_id: current.photo?.id ?? null, sort: rows.length,
       size: current.size.trim(), person: current.person.trim(), season: current.season, kind: current.kind,
       frozen_on: type === 'freezer' ? current.frozen_on || null : null, opened: current.opened, tag: current.tag.trim(),
@@ -179,10 +188,8 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
     if (known) { patch({ name: known }); return }
     if (!navigator.onLine || !validBarcode(code)) return
     lookupBarcode(code).then((product) => {
-      const fill = (current: Draft) => current.barcode === code && !current.name.trim()
-        ? { ...current, name: [...product.product_name.trim()].slice(0, 80).join('') } : current
-      setDraft(fill)
-      setReview((current) => current ? fill(current) : current)
+      setDraft((current) => current.barcode === code && !current.name.trim()
+        ? { ...current, name: [...product.product_name.trim()].slice(0, 80).join('') } : current)
     }).catch(() => undefined)
   }
 
@@ -194,10 +201,10 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
     setFlash(true)
     setTimeout(() => setFlash(false), 350)
     const known = knownProduct(live.current.allItems, code)
+    setReviewProduct(null)
     setAdded(false)
     setError('')
     setReview({ ...emptyDraft(type), barcode: code, name: known ?? '' })
-    if (!known) fillName(code)
   }
 
   const reviewPatch = (change: Partial<Draft>) => setReview((current) => current ? { ...current, ...change } : current)
@@ -299,6 +306,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
               onClick={() => {
                 setManual(value)
                 localStorage.setItem('kk.addMode', mode)
+                setReview(null)
                 if (value) { patch({ barcode: '' }); setTimeout(() => nameInput.current?.focus()) }
               }}>
               <Icon size={15} />{t(value ? (type === 'pantry' ? 'items.addModeManual' : 'items.addModeNoBarcode') : 'items.addModeScan')}
@@ -321,7 +329,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
 
       {confirm === null && scanning && (
         <div className={`mb-4 rounded-[22px] transition-shadow ${flash ? 'shadow-[0_0_0_3px_var(--primary)]' : ''}`} data-testid="item-scanner">
-          <Scanner mode="barcode" autoStart compact paused={review !== null} onDetected={(code) => { if (code) detected(code) }} />
+          <Scanner mode="barcode" autoStart compact paused={review !== null || manual} onDetected={(code) => { if (code) detected(code) }} />
         </div>
       )}
 
@@ -330,6 +338,7 @@ export function AddItems({ box, type: boxType, compartment: startCompartment = '
           {!added ? (
             <>
               <p className="code mb-3 text-[11px] text-muted-foreground" data-testid="review-barcode">{review.barcode}</p>
+              <ScanReviewInfo barcode={review.barcode} product={scannedProduct} />
               <Field label={t('items.name')}>
                 <input className={inputClass} value={review.name} maxLength={80} data-testid="review-name"
                   placeholder={!review.name ? t('items.namePending') : undefined}

@@ -11,7 +11,7 @@ test-results/
 playwright-report/
 web/public/zxing_reader.wasm
 web/e2e/.server.log
-web/e2e/.storage.json
+web/e2e/.storage*.json
 
 # CodeGraph index
 .codegraph/

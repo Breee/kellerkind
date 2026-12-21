@@ -9,6 +9,7 @@ export * from '@playwright/test'
 export const test = base.extend<{ tourDone: void }>({
   tourDone: [async ({ context }, use) => {
     await context.addInitScript(() => {
+      if (location.protocol === 'data:' || location.protocol === 'blob:' || location.protocol === 'about:') return
       const open = indexedDB.open('kellerkind-replica', 1)
       open.onupgradeneeded = () => {
         const meta = open.result.createObjectStore('meta', { keyPath: 'key' })

@@ -9,19 +9,20 @@ process.env.E2E_BASE_URL = 'http://localhost:8095'
 
 const baseURL = 'http://localhost:8095'
 const here = dirname(fileURLToPath(import.meta.url))
+process.env.E2E_STORAGE_STATE = resolve(here, '.storage-barcode.json')
 const fixture = resolve(here, 'fixtures', 'ean13.mjpeg')
 
 export default defineConfig({
   globalSetup: './global-setup.ts',
   testDir: '.',
-  testMatch: 'barcode-camera.spec.ts',
+  testMatch: ['barcode-camera.spec.ts', 'shopping.spec.ts'],
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 30_000 },
   reporter: 'list',
   use: {
     baseURL,
-    storageState: resolve(here, '.storage.json'),
+    storageState: resolve(here, '.storage-barcode.json'),
     browserName: 'chromium',
     headless: true,
     serviceWorkers: 'allow',
