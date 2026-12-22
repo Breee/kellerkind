@@ -73,6 +73,12 @@ Inventory writes from the SPA go through sync, not through per-entity CRUD, so t
 
 No /v1 prefix in v1. Breaking change = new path or a `409` with `error: "app_version"` when `X-Kellerkind-Client` is older than the server requires. SPA sends the git version header.
 
+## KK-API-08 — OpenAPI document and Swagger UI
+
+The API is described in `internal/apidocs/openapi.yaml` (OpenAPI 3.0). The binary serves it at `GET /api/openapi.yaml` and Swagger UI at `GET /api/docs`. Swagger UI assets (swagger-ui-dist 5.36.0, Apache-2.0) are embedded: no CDN. Both are unauthenticated and contain no data.
+
+A Go test fails when a route registered under `/api` has no matching method and path in the document, so the document cannot fall behind the code. Decision: [ADR 0026](../adr/0026-openapi-swagger-embedded.md).
+
 ## KK-API-06 — CLI (not HTTP)
 
 `kellerkind` binary:

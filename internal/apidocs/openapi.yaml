@@ -1,0 +1,365 @@
+openapi: 3.0.3
+info:
+  title: Kellerkind API
+  version: "1"
+  description: |
+    HTTP API of the household inventory. Browser clients use a session cookie.
+    Unsafe methods are checked against the Origin header. Errors are
+    `{ "error": "<code>", "message": "<human text>" }`.
+servers:
+  - url: /
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: kellerkind_session
+      description: Session cookie. Over HTTPS the name carries the __Host- prefix.
+  parameters:
+    sha256:
+      name: sha256
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: No valid session.
+    Forbidden:
+      description: The role does not allow this action.
+    Invalid:
+      description: The request is malformed.
+    Conflict:
+      description: The state changed concurrently.
+    Ok:
+      description: Success.
+      content:
+        application/json:
+          schema: { type: object }
+security:
+  - session: []
+paths:
+  /api/health:
+    get:
+      summary: Instance health and default locale (unauthenticated)
+      security: []
+      responses:
+        "200":
+          description: Health.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  version: { type: string }
+                  default_locale: { type: string, enum: [de, en] }
+                  passkeys_available: { type: boolean }
+  /api/openapi.yaml:
+    get:
+      summary: This OpenAPI document (unauthenticated)
+      security: []
+      responses:
+        "200": { description: The OpenAPI document. }
+  /api/docs:
+    get:
+      summary: Swagger UI for this document (unauthenticated)
+      security: []
+      responses:
+        "200": { description: HTML page. }
+  /api/login:
+    post:
+      summary: Sign in with username and password (and TOTP when required)
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string }
+                password: { type: string }
+                totp: { type: string, description: "6 digits, follow-up step only" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: Rate limited. }
+  /api/logout:
+    post:
+      summary: End the current session
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me:
+    get:
+      summary: Identity, role, permissions and two-factor state
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/sessions:
+    get:
+      summary: List sessions of the account
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    delete:
+      summary: End all other sessions
+      responses:
+        "204": { description: Done. }
+  /api/me/sessions/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: End one session
+      responses:
+        "204": { description: Done. }
+  /api/me/password:
+    put:
+      summary: Change password (ends other sessions)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 10 }
+      responses:
+        "204": { description: Changed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/me/locale:
+    put:
+      summary: Set the account locale
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locale: { type: string, enum: [de, en] }
+      responses:
+        "204": { description: Changed. }
+  /api/me/passkeys:
+    get:
+      summary: List passkeys of the account
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/passkey/begin:
+    post:
+      summary: Begin adding a passkey (WebAuthn create options)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/passkey:
+    post:
+      summary: Finish adding a passkey
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/passkey/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: Delete a passkey (refused for the last sign-in method)
+      responses:
+        "204": { description: Deleted. }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/me/totp:
+    post:
+      summary: Begin two-factor (TOTP) setup
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/totp/confirm:
+    post:
+      summary: Confirm TOTP; returns recovery codes once
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/me/totp/disable:
+    post:
+      summary: Disable TOTP (password or recovery code)
+      responses:
+        "204": { description: Disabled. }
+  /api/instance:
+    get:
+      summary: Household name, default locale and sync cut
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    put:
+      summary: Update household name or default locale (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/sync/snapshot:
+    get:
+      summary: Full snapshot of the household inventory
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/sync/pull:
+    get:
+      summary: Rows changed after a cursor
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/sync/push:
+    post:
+      summary: Apply a batch of offline mutations (max 200)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, mutations]
+              properties:
+                client_id: { type: string, description: ULID }
+                mutations:
+                  type: array
+                  maxItems: 200
+                  items: { type: object }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Invalid" }
+  /api/photos/{sha256}:
+    parameters: [{ $ref: "#/components/parameters/sha256" }]
+    get:
+      summary: Read a photo
+      responses:
+        "200": { description: JPEG image. }
+        "404": { description: Unknown photo. }
+    put:
+      summary: Upload a photo (JPEG, max 8 MB); the hash must match the body
+      requestBody:
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: Stored. }
+        "400": { $ref: "#/components/responses/Invalid" }
+  /api/lookup/barcode/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Product name from Open Food Facts (cached, rate limited)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { description: Not found in Open Food Facts. }
+        "503": { description: Lookup unavailable. }
+  /api/codes/batch:
+    post:
+      summary: Reserve unused QR codes for a print sheet
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                count: { type: integer, minimum: 1, maximum: 104 }
+                locale: { type: string, enum: [de, en] }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/users:
+    get:
+      summary: List users (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a user and return a one-time setup link (admin)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, display_name, role]
+              properties:
+                username: { type: string }
+                display_name: { type: string }
+                role: { type: string, enum: [member, admin] }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/users/{id}/setup-link:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: New setup link; older links stop working (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/users/{id}/active:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: Activate or deactivate a user (admin)
+      responses:
+        "204": { description: Changed. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/users/{id}/role:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: Change a role (admin; not for the last admin)
+      responses:
+        "204": { description: Changed. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/users/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: Delete a user (admin)
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/users/{id}/totp/reset:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: Reset another user's TOTP (admin)
+      responses:
+        "204": { description: Reset. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/setup/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Setup link info (display name, locale)
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { description: Link unknown or used. }
+    post:
+      summary: Set a password from a setup link and sign in
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 10 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/setup/{token}/passkey/begin:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Begin passkey setup from a setup link
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/setup/{token}/passkey:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Finish passkey setup and sign in
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/passkey/begin:
+    post:
+      summary: Begin passkey sign-in (discoverable)
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/passkey:
+    post:
+      summary: Finish passkey sign-in
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }

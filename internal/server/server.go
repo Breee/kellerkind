@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/Breee/kellerkind/internal/apidocs"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -181,8 +182,26 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		})
 	})
 
+	docs, err := apidocs.Handler()
+	if err != nil {
+		return nil, fmt.Errorf("api docs: %w", err)
+	}
+	r.Mount("/api/docs", docs)
+	r.Get("/api/openapi.yaml", docs.ServeHTTP)
 	r.NotFound(spa)
 	return &Server{Cfg: cfg, DB: db, Auth: authService, SetupURL: setupURL, router: r}, nil
+}
+
+// APIRoutes lists every method and path template registered under /api.
+func (s *Server) APIRoutes() []string {
+	var out []string
+	_ = chi.Walk(s.router.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if strings.HasPrefix(route, "/api/") && !strings.HasPrefix(route, "/api/docs") && route != "/api/openapi.yaml" {
+			out = append(out, method+" "+strings.TrimSuffix(route, "/"))
+		}
+		return nil
+	})
+	return out
 }
 
 // Handler returns the root HTTP handler.
