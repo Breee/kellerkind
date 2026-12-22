@@ -35,7 +35,7 @@ Bottom bar, four items:
 | Search | `/search` | search |
 | More | `/more` | menu |
 
-`/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Etiketten drucken (`/print`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Einstellungen (`/more/settings`). The rail ends with a sign-out button ("Abmelden") at its bottom. The phone bottom bar keeps its four items. Plus denser tables.
+`/scan` is the home after login. Desktop: the left rail lists every screen and has no "Mehr": Scannen, Boxen, Suche, Plan (`/plan`), Verfallsdaten (`/expiry`), Barcodes (`/barcodes`), Etiketten drucken (`/print`), Konto & Sicherheit (`/more/account`), Benutzer (`/more/users`), Einstellungen (`/more/settings`). The rail ends with a sign-out button ("Abmelden") at its bottom. The phone bottom bar keeps its four items. Plus denser tables.
 
 Admin-only screens (Benutzer) are listed in "Mehr" and in the desktop rail only for admins; a non-admin never sees them.
 

@@ -12,8 +12,8 @@ export const navItems: NavItem[] = [
 
 // KK-UI-02: the rail lists every screen and has no "More".
 export interface RailItem {
-  label: 'nav.scan' | 'nav.boxes' | 'nav.search' | 'nav.plan' | 'nav.expiry' | 'route.print.title' | 'route.account.title' | 'route.users.title' | 'route.settings.title'
-  to: '/scan' | '/boxes' | '/search' | '/plan' | '/expiry' | '/print' | '/more/account' | '/more/users' | '/more/settings'
+  label: 'nav.scan' | 'nav.boxes' | 'nav.search' | 'nav.plan' | 'nav.expiry' | 'route.print.title' | 'route.account.title' | 'route.users.title' | 'route.settings.title' | 'nav.barcodes'
+  to: '/scan' | '/boxes' | '/search' | '/plan' | '/expiry' | '/print' | '/barcodes' | '/more/account' | '/more/users' | '/more/settings'
   /** Admin-only screen (user admin). Hidden from non-admins. #64 */
   admin?: boolean
 }
@@ -24,6 +24,7 @@ export const railItems: RailItem[] = [
   { label: 'nav.search', to: '/search' },
   { label: 'nav.plan', to: '/plan' },
   { label: 'nav.expiry', to: '/expiry' },
+  { label: 'nav.barcodes', to: '/barcodes' },
   { label: 'route.print.title', to: '/print' },
   { label: 'route.account.title', to: '/more/account' },
   { label: 'route.users.title', to: '/more/users', admin: true },

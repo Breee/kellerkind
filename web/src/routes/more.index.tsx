@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, MapPin, Printer, Settings, UserRound, Users } from 'lucide-react'
+import { CalendarClock, MapPin, Printer, ScanBarcode, Settings, UserRound, Users } from 'lucide-react'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { Card } from '@/components/ui/card'
 import { groupExpiry } from '@/lib/expiry'
@@ -8,7 +8,7 @@ import { useReplicaList } from '@/replica/hooks'
 import { isAdmin, meQuery } from '@/lib/auth'
 import type { ItemRow } from '@/replica/types'
 
-type LinkTarget = '/expiry' | '/print' | '/more/account' | '/plan' | '/more/users' | '/more/settings'
+type LinkTarget = '/expiry' | '/barcodes' | '/print' | '/more/account' | '/plan' | '/more/users' | '/more/settings'
 
 interface MoreLink {
   to: LinkTarget
@@ -20,6 +20,7 @@ interface MoreLink {
 
 const allLinks: MoreLink[] = [
   { to: '/expiry', label: 'route.expiry.title', icon: CalendarClock },
+  { to: '/barcodes', label: 'nav.barcodes', icon: ScanBarcode },
   { to: '/print', label: 'route.print.title', icon: Printer },
   { to: '/more/account', label: 'route.account.title', icon: UserRound },
   { to: '/plan', label: 'route.locations.title', icon: MapPin },

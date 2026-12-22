@@ -30,7 +30,7 @@ async function addBarcodeItem(page: Page, name: string, barcode: string, expiry?
   await sheet.getByTestId('draft-more').click()
   await sheet.getByTestId('barcode-input').fill(barcode)
   await closeAdd(page)
-  await expect(page.getByTestId('item-row').filter({ hasText: name || barcode })).toBeVisible()
+  await expect(page.getByTestId('item-row').filter({ hasText: name || barcode }).first()).toBeVisible()
 }
 
 async function openTake(page: Page, barcode = BARCODE, manual = true) {
@@ -348,4 +348,33 @@ test('sync failure keeps the local take queued and durable until recovery', asyn
   await expect((await row(page, 'Haferdrink')).getByTestId('item-quantity')).toHaveValue('1')
   await page.unroute('**/api/sync/push')
   await expect(page.getByTestId('pending-bubble')).toHaveCount(0, { timeout: 20_000 })
+})
+
+test('the Barcodes table groups codes, overrides placeholder names offline and keeps user names', async ({ page, context }) => {
+  const code = '4000000000017'
+  await createBox(page, 'BarcodeList')
+  await addBarcodeItem(page, code, code, '2031-01-01')
+  await addBarcodeItem(page, code, code, '2032-01-01')
+  await addBarcodeItem(page, 'Eigener Name', code, '2033-01-01')
+  await page.goto('/more')
+  await page.getByRole('main').locator('a[href="/barcodes"]').click()
+  await expect(page).toHaveURL(/\/barcodes$/)
+  const row = page.getByTestId('barcode-row').filter({ hasText: code })
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId('barcode-occurrences')).toContainText('3')
+  await expect(row.getByTestId('barcode-boxes')).toContainText('BarcodeList')
+  await expect(row.getByTestId('barcode-sync')).toBeVisible()
+  await context.setOffline(true)
+  await row.getByTestId('barcode-name').fill('Mineralwasser')
+  await row.getByTestId('barcode-name').press('Enter')
+  await expect(row.getByTestId('barcode-name')).toHaveValue(/Mineralwasser|Eigener Name/)
+  await context.setOffline(false)
+  await page.reload()
+  await page.goto('/search')
+  await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill(code)
+  await expect(page.getByText('Eigener Name').first()).toBeVisible()
+  await expect(page.getByText('Mineralwasser')).toHaveCount(2)
+  await page.goto('/barcodes')
+  await page.getByTestId('filter-needs').click()
+  await expect(page.getByTestId('barcode-row').filter({ hasText: code })).toHaveCount(0)
 })

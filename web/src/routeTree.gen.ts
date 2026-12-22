@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BarcodesRouteImport } from './routes/barcodes'
 import { Route as BoxesRouteImport } from './routes/boxes'
 import { Route as ExpiryRouteImport } from './routes/expiry'
 import { Route as LoginRouteImport } from './routes/login'
@@ -33,6 +34,11 @@ import { Route as BoxesIdPrintRouteImport } from './routes/boxes.$id.print'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BarcodesRoute = BarcodesRouteImport.update({
+  id: '/barcodes',
+  path: '/barcodes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoxesRoute = BoxesRouteImport.update({
@@ -133,6 +139,7 @@ const BoxesIdPrintRoute = BoxesIdPrintRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/barcodes': typeof BarcodesRoute
   '/boxes': typeof BoxesRouteWithChildren
   '/expiry': typeof ExpiryRoute
   '/login': typeof LoginRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/barcodes': typeof BarcodesRoute
   '/expiry': typeof ExpiryRoute
   '/login': typeof LoginRoute
   '/print': typeof PrintRoute
@@ -175,6 +183,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/barcodes': typeof BarcodesRoute
   '/boxes': typeof BoxesRouteWithChildren
   '/expiry': typeof ExpiryRoute
   '/login': typeof LoginRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/barcodes'
     | '/boxes'
     | '/expiry'
     | '/login'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/barcodes'
     | '/expiry'
     | '/login'
     | '/print'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/barcodes'
     | '/boxes'
     | '/expiry'
     | '/login'
@@ -263,6 +275,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BarcodesRoute: typeof BarcodesRoute
   BoxesRoute: typeof BoxesRouteWithChildren
   ExpiryRoute: typeof ExpiryRoute
   LoginRoute: typeof LoginRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/barcodes': {
+      id: '/barcodes'
+      path: '/barcodes'
+      fullPath: '/barcodes'
+      preLoaderRoute: typeof BarcodesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/boxes': {
@@ -464,6 +484,7 @@ const MoreRouteWithChildren = MoreRoute._addFileChildren(MoreRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BarcodesRoute: BarcodesRoute,
   BoxesRoute: BoxesRouteWithChildren,
   ExpiryRoute: ExpiryRoute,
   LoginRoute: LoginRoute,

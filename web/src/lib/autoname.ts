@@ -108,6 +108,28 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
   }
 }
 
+// Explicit per-barcode retry (#91): one lookup, outcome remembered like the automatic path.
+export async function syncBarcode(items: ItemRow[], barcode: string): Promise<void> {
+  const known = knownProduct(items, barcode)
+  if (known) {
+    for (const item of items) {
+      if (item.barcode === barcode && !item.deleted_at && namePending(item)) {
+        await writeEntity('item', { name: known, product_name: known }, item.id)
+      }
+    }
+    return
+  }
+  try {
+    const product = await lookupBarcode(barcode)
+    for (const item of items) {
+      if (item.barcode === barcode && !item.deleted_at) await applyLookup(item, product)
+    }
+  } catch (cause) {
+    const notFound = cause instanceof LookupError && cause.code === 'not_found'
+    await remember(barcode, { state: notFound ? 'not_found' : 'unavailable', at: Date.now() })
+  }
+}
+
 export function useAutoNames(): void {
   const online = useOnline()
   const items = useReplicaList<ItemRow>('item', false)

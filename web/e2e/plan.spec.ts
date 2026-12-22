@@ -557,7 +557,7 @@ test.describe('wide screens', () => {
     const rail = page.getByTestId('left-rail')
     // KK-UI-02: the rail lists every screen and has no "Mehr".
     await expect(rail.getByRole('link').filter({ hasNotText: /^$/ })).toHaveText(
-      ['Scannen', 'Boxen', 'Suche', 'Plan', 'Verfallsdaten', 'Etiketten drucken', 'Konto & Sicherheit', 'Benutzer', 'Einstellungen'])
+      ['Scannen', 'Boxen', 'Suche', 'Plan', 'Verfallsdaten', 'Barcodes', 'Etiketten drucken', 'Konto & Sicherheit', 'Benutzer', 'Einstellungen'])
     await rail.getByRole('link', { name: 'Einstellungen' }).click()
     await expect(page).toHaveURL(/\/more\/settings$/)
     await expect(page.getByTestId('bottom-nav')).toBeHidden()
