@@ -723,7 +723,7 @@ export const en = {
   'action.no': 'No',
 
   // Shopping mode
-  'shopping.title': 'Take item',
+  'shopping.title': 'Scan barcode to take out',
   'shopping.takeQ': 'Take 1?',
   'shopping.anotherQ': 'Take another one?',
   'shopping.remaining': '{count} remaining.',

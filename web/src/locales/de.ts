@@ -712,7 +712,7 @@ export const de = {
   'action.next': 'Weiter',
   'action.yes': 'Ja',
   'action.no': 'Nein',
-  'shopping.title': 'Artikel entnehmen',
+  'shopping.title': 'Barcode scannen zum Entnehmen',
   'shopping.takeQ': '1 entnehmen?',
   'shopping.anotherQ': 'Noch einen entnehmen?',
   'shopping.remaining': 'Noch {count} vorhanden.',
