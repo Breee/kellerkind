@@ -733,4 +733,12 @@ export const en = {
   'shopping.undoChanged': 'Undo would overwrite a newer edit. The item was not changed.',
   'shopping.backToBox': 'Back to the box',
 
+  'device.eyebrow': 'Connect a device',
+  'device.title': 'Approve the device sign-in',
+  'device.detail': 'Enter the code shown in the terminal. Approve only if you just started the sign-in.',
+  'device.code': 'Code',
+  'device.approve': 'Approve sign-in',
+  'device.done': 'Approved. You can return to the terminal.',
+  'device.error.unknown': 'This code is unknown, expired or already used.',
+  'device.error.generic': 'Approval failed. Please try again.',
 } satisfies typeof de

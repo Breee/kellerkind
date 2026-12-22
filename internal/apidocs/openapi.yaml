@@ -15,6 +15,10 @@ components:
       in: cookie
       name: kellerkind_session
       description: Session cookie. Over HTTPS the name carries the __Host- prefix.
+    bearer:
+      type: http
+      scheme: bearer
+      description: Device token from the CLI device login (ADR 0027). Sent as Authorization Bearer.
   parameters:
     sha256:
       name: sha256
@@ -362,4 +366,101 @@ paths:
       security: []
       responses:
         "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/auth/device:
+    post:
+      summary: Start a CLI device login (ADR 0027)
+      description: Returns a secret deviceCode for the client and a short userCode the user approves in the browser at verificationUrl.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 80 }
+      responses:
+        "200":
+          description: Device login started.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deviceCode: { type: string }
+                  userCode: { type: string }
+                  verificationUrl: { type: string }
+                  interval: { type: integer, description: Seconds between polls. }
+                  expiresIn: { type: integer }
+  /api/auth/device/approve:
+    post:
+      summary: Approve a device login with the user code
+      description: Binds the user code to the signed-in user. The user code works once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userCode]
+              properties:
+                userCode: { type: string }
+      responses:
+        "204": { description: Approved. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: The code is unknown, expired or already used. }
+  /api/auth/device/token:
+    post:
+      summary: Poll a device login for its token
+      description: Returns 202 while pending, 200 with the bearer token once approved (minted once), 404 when unknown or expired.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceCode]
+              properties:
+                deviceCode: { type: string }
+      responses:
+        "200":
+          description: Token issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+        "202": { description: Still waiting for approval. }
+        "404": { description: Unknown, expired or used device code. }
+    delete:
+      summary: Revoke the calling device token
+      security:
+        - bearer: []
+      responses:
+        "204": { description: Revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/mcp:
+    post:
+      summary: Model Context Protocol endpoint (JSON-RPC 2.0)
+      description: Tools are listed and callable only with the caller's permissions. Read tools need inventory.read; update_item needs inventory.write.
+      security:
+        - session: []
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: { type: string, enum: ["2.0"] }
+                id: {}
+                method: { type: string, enum: [initialize, ping, "tools/list", "tools/call"] }
+                params: { type: object }
+      responses:
+        "200": { description: JSON-RPC response (result or error). }
+        "202": { description: Notification accepted. }
         "401": { $ref: "#/components/responses/Unauthorized" }

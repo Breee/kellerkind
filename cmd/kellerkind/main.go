@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Breee/kellerkind/internal/auth"
+	"github.com/Breee/kellerkind/internal/cli"
 	"github.com/Breee/kellerkind/internal/configuration"
 	"github.com/Breee/kellerkind/internal/database"
 	"github.com/Breee/kellerkind/internal/server"
@@ -30,6 +31,9 @@ const usage = `kellerkind – offline-first household inventory
   kellerkind user create --username NAME --role admin|member [--display-name NAME]
   kellerkind user setup-link --username NAME
   kellerkind backup
+  kellerkind login URL [--name NAME]
+  kellerkind logout URL
+  kellerkind mcp URL
   kellerkind version
 
 Configuration comes from SESSION_SECRET, DATA_KEY, BASE_URL, DATA_DIR, LISTEN,
@@ -58,6 +62,12 @@ func run(args []string) error {
 		return userCommand(args[1:])
 	case "backup":
 		return backup()
+	case "login":
+		return loginCommand(args[1:])
+	case "logout":
+		return logoutCommand(args[1:])
+	case "mcp":
+		return mcpCommand(args[1:])
 	case "version":
 		fmt.Println(version.Version)
 		return nil
@@ -189,4 +199,52 @@ func backup() error {
 	fmt.Println(destination)
 	fmt.Fprintln(os.Stderr, "Also copy "+cfg.PhotosDir+" — photos are stored outside SQLite.")
 	return nil
+}
+
+func serverArg(args []string, command string) (string, []string, error) {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return "", nil, fmt.Errorf("usage: kellerkind %s URL", command)
+	}
+	return strings.TrimRight(args[0], "/"), args[1:], nil
+}
+
+func loginCommand(args []string) error {
+	server, rest, err := serverArg(args, "login")
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("login", flag.ContinueOnError)
+	name := flags.String("name", "", "name shown on the approval page")
+	if err := flags.Parse(rest); err != nil {
+		return err
+	}
+	store, err := cli.DefaultStore()
+	if err != nil {
+		return err
+	}
+	return cli.Login(context.Background(), server, *name, os.Stdout, store)
+}
+
+func logoutCommand(args []string) error {
+	server, _, err := serverArg(args, "logout")
+	if err != nil {
+		return err
+	}
+	store, err := cli.DefaultStore()
+	if err != nil {
+		return err
+	}
+	return cli.Logout(context.Background(), server, store)
+}
+
+func mcpCommand(args []string) error {
+	server, _, err := serverArg(args, "mcp")
+	if err != nil {
+		return err
+	}
+	store, err := cli.DefaultStore()
+	if err != nil {
+		return err
+	}
+	return cli.Bridge(context.Background(), server, store, os.Stdin, os.Stdout)
 }

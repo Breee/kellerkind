@@ -18,7 +18,8 @@ func testDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_agent TEXT NOT NULL,
-		expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL)`); err != nil {
+		expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL,
+		kind TEXT NOT NULL DEFAULT 'web', name TEXT NOT NULL DEFAULT '')`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`CREATE TABLE login_attempts (key TEXT PRIMARY KEY, failures INTEGER NOT NULL,

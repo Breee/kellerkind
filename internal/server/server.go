@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"fmt"
 	"github.com/Breee/kellerkind/internal/apidocs"
+	"github.com/Breee/kellerkind/internal/mcp"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -73,6 +74,8 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		Quota:      middleware.NewLimiter(10, time.Minute),
 	})
 	inventoryHandler := inventory.NewHandler(db, cfg.PhotosDir)
+	deviceStore := auth.NewDeviceStore(db)
+	mcpServer := mcp.New(db, inventoryHandler)
 
 	if err := inventory.SeedSections(context.Background(), db, cfg.DefaultLocale); err != nil {
 		return nil, fmt.Errorf("seed sections: %w", err)
@@ -139,6 +142,8 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		api.With(loginLimit).Post("/setup/{token}/passkey", passkeyHandler.HandleSetupFinish)
 		api.With(loginLimit).Post("/passkey/begin", passkeyHandler.HandleLoginBegin)
 		api.With(loginLimit).Post("/passkey", passkeyHandler.HandleLoginFinish)
+		api.With(loginLimit).Post("/auth/device", deviceStore.HandleBegin(cfg.BaseURL+"/device"))
+		api.With(loginLimit).Post("/auth/device/token", deviceStore.HandleToken)
 
 		api.Group(func(protected chi.Router) {
 			protected.Use(authService.RequireAuth)
@@ -162,6 +167,9 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			protected.Get("/photos/{sha256}", inventoryHandler.HandleGetPhoto)
 			protected.Get("/lookup/barcode/{code}", lookupHandler.HandleLookup)
 			protected.Post("/codes/batch", inventoryHandler.HandleCodesBatch)
+			protected.Post("/auth/device/approve", deviceStore.HandleApprove)
+			protected.Delete("/auth/device/token", authService.HandleRevoke)
+			protected.Post("/mcp", mcpServer.ServeHTTP)
 		})
 
 		api.Group(func(admin chi.Router) {

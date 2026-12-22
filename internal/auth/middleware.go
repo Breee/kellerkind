@@ -176,11 +176,11 @@ func (s *Service) originAllowed(origin string) bool {
 }
 
 func (s *Service) identityFromRequest(r *http.Request) (Identity, Session, error) {
-	cookie, err := r.Cookie(s.cookieName())
-	if err != nil || cookie.Value == "" {
+	token, err := requestToken(r, s.cookieName())
+	if err != nil {
 		return Identity{}, Session{}, ErrSessionNotFound
 	}
-	session, err := s.sessions.Get(r.Context(), cookie.Value)
+	session, err := s.sessions.Get(r.Context(), token)
 	if err != nil {
 		return Identity{}, Session{}, err
 	}
@@ -313,4 +313,22 @@ func (s *Service) authenticateCredentials(ctx context.Context, username, passwor
 		return Identity{}, ErrInvalidCredentials
 	}
 	return identity, nil
+}
+
+// requestToken returns the session token of a request: the session cookie for
+// the browser, or a bearer token from a CLI or MCP client (ADR 0027). A request
+// with a bearer header never falls back to the cookie.
+func requestToken(r *http.Request, cookieName string) (string, error) {
+	if header := r.Header.Get("Authorization"); header != "" {
+		token, ok := strings.CutPrefix(header, "Bearer ")
+		if !ok || token == "" {
+			return "", ErrSessionNotFound
+		}
+		return token, nil
+	}
+	cookie, err := r.Cookie(cookieName)
+	if err != nil || cookie.Value == "" {
+		return "", ErrSessionNotFound
+	}
+	return cookie.Value, nil
 }

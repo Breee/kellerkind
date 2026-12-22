@@ -68,7 +68,10 @@ func reasonOf(err error) string {
 	return "invalid"
 }
 
-// HandlePush applies a batch of client mutations in client_seq order.
+// ErrInvalidPush reports a push the server refuses before applying anything.
+var ErrInvalidPush = errors.New("invalid push")
+
+// HandlePush serves POST /api/sync/push.
 func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ClientID  string     `json:"client_id"`
@@ -86,38 +89,50 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 		httpx.Unauthorized(w)
 		return
 	}
-	// LWW ties are broken by server_seq, so client_seq order is part of the
-	// protocol, not the order in which the client happened to send the batch.
-	sort.SliceStable(req.Mutations, func(i, j int) bool {
-		return req.Mutations[i].ClientSeq < req.Mutations[j].ClientSeq
-	})
-
-	tx, err := h.db.BeginTx(r.Context(), nil)
+	response, err := h.Push(r.Context(), identity.ID, req.ClientID, req.Mutations)
+	if errors.Is(err, ErrInvalidPush) {
+		httpx.Invalid(w, strings.TrimPrefix(err.Error(), ErrInvalidPush.Error()+": "))
+		return
+	}
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+// Push applies a batch of mutations for actorID in client_seq order. It is the
+// single write path for the sync API and the MCP write tools (ADR 0027).
+func (h *Handler) Push(ctx context.Context, actorID, clientID string, mutations []Mutation) (PushResponse, error) {
+	// LWW ties are broken by server_seq, so client_seq order is part of the
+	// protocol, not the order in which the client happened to send the batch.
+	sort.SliceStable(mutations, func(i, j int) bool {
+		return mutations[i].ClientSeq < mutations[j].ClientSeq
+	})
+
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return PushResponse{}, err
+	}
 	defer func() { _ = tx.Rollback() }()
 
 	response := PushResponse{Applied: []int64{}, Conflicts: []Conflict{}}
-	for _, mutation := range req.Mutations {
+	for _, mutation := range mutations {
 		if mutation.ClientSeq <= 0 {
-			httpx.Invalid(w, "Every mutation needs a positive client_seq.")
-			return
+			return PushResponse{}, fmt.Errorf("%w: Every mutation needs a positive client_seq.", ErrInvalidPush)
 		}
 		// The actor always comes from the session. A client-sent actor_id is
 		// ignored so nobody can attribute an edit to another household member.
-		mutation.ActorID = identity.ID
+		mutation.ActorID = actorID
 
 		var appliedSeq sql.NullInt64
 		var reason, winnerAt, winnerBy, message string
-		err := tx.QueryRowContext(r.Context(),
+		err := tx.QueryRowContext(ctx,
 			`SELECT applied_seq, reason, winner_updated_at, winner_by, message
-			 FROM mutations WHERE client_id = ? AND client_seq = ?`, req.ClientID, mutation.ClientSeq).
+			 FROM mutations WHERE client_id = ? AND client_seq = ?`, clientID, mutation.ClientSeq).
 			Scan(&appliedSeq, &reason, &winnerAt, &winnerBy, &message)
 		if err != nil && err != sql.ErrNoRows {
-			httpx.Internal(w, err)
-			return
+			return PushResponse{}, err
 		}
 		if err == nil {
 			// Replay: a rejected mutation is rejected again with the same
@@ -133,10 +148,9 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		outcome, reason, err := h.apply(r.Context(), tx, mutation)
+		outcome, reason, err := h.apply(ctx, tx, mutation)
 		if err != nil {
-			httpx.Internal(w, err)
-			return
+			return PushResponse{}, err
 		}
 		var applied any
 		if outcome.applied {
@@ -149,28 +163,25 @@ func (h *Handler) HandlePush(w http.ResponseWriter, r *http.Request) {
 				Message: outcome.message,
 			})
 		}
-		_, err = tx.ExecContext(r.Context(),
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO mutations (client_id, client_seq, entity, entity_id, op, payload, occurred_at,
 			 actor_id, applied_seq, reason, winner_updated_at, winner_by, message)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			req.ClientID, mutation.ClientSeq, mutation.Entity, mutation.EntityID, mutation.Op,
+			clientID, mutation.ClientSeq, mutation.Entity, mutation.EntityID, mutation.Op,
 			string(mutation.Payload), mutation.OccurredAt, mutation.ActorID, applied,
 			reason, outcome.winnerAt, outcome.winnerBy, outcome.message)
 		if err != nil {
-			httpx.Internal(w, err)
-			return
+			return PushResponse{}, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		httpx.Internal(w, err)
-		return
+		return PushResponse{}, err
 	}
-	response.Cursor, err = cursor(r.Context(), h.db)
+	response.Cursor, err = cursor(ctx, h.db)
 	if err != nil {
-		httpx.Internal(w, err)
-		return
+		return PushResponse{}, err
 	}
-	httpx.WriteJSON(w, http.StatusOK, response)
+	return response, nil
 }
 
 type outcome struct {

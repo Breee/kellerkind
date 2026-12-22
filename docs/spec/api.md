@@ -132,6 +132,25 @@ Setup URLs are browser URLs `{BASE_URL}/setup/{token}`; the API path is `{BASE_U
 `PUT` answers `204` and accepts at most 8 MB, sha256 of body must match the path. The body must be a decodable JPEG with no EXIF APP1 segment and longest side ≤ 1600 px, otherwise `400 invalid`; the client strips and downsizes before upload (PoC 04) and the server stores the bytes unchanged.
 `X-Kellerkind-Client` is mandatory on `/api/sync/*` and a differing major version is refused with `409 app_version`; health, auth, user and admin routes are unaffected.
 
+## KK-API-09 — Device-code login and MCP
+
+Decided in [ADR 0027](../adr/0027-device-login-and-mcp.md). Wire shapes:
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/device` | none | `{ "name" }` → `{ "deviceCode", "userCode", "verificationUrl", "interval": 2, "expiresIn": 600 }` |
+| POST | `/api/auth/device/approve` | session | `{ "userCode" }` approves the request for the signed-in user |
+| POST | `/api/auth/device/token` | none | `{ "deviceCode" }` → `202` pending, `429` slow down, `200 { "token", "expiresAt" }` once approved |
+| DELETE | `/api/auth/device/token` | bearer | revokes the calling token |
+| POST | `/api/mcp` | session or bearer | JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call` |
+
+Rules:
+- Device requests live 10 minutes; each device code is single-use after approval.
+- Tokens are sessions with `kind = 'device'`, expire after 24 h, and are listed in `/api/me/sessions`.
+- `Authorization: Bearer` is read only on the device-aware routes; cookies are ignored for bearer requests and CSRF Origin checks do not apply to them.
+- `tools/list` offers only tools whose permission the caller has. A call to a missing tool returns a tool error, not a success.
+- MCP write tools reuse the sync push validation path.
+
 ## KK-API-08 — Passkeys and barcode lookup (wire shapes)
 
 These are the fixed v1 shapes. `options` is exactly the object `@simplewebauthn/browser` 14 takes as

@@ -1,6 +1,6 @@
 # Security and auth
 
-Behaviour copied from Wedwise (setup links, passkeys, TOTP, sessions, Origin check). Differences: roles, session lifetime ([ADR 0011](../adr/0011-cellar-sessions.md)), no guest accounts, no device-code login. ADR [0006](../adr/0006-auth-copied-from-wedwise.md). Features [F02](features/F02-auth.md), [F03](features/F03-users.md), [F05](features/F05-account.md).
+Behaviour copied from Wedwise (setup links, passkeys, TOTP, sessions, Origin check). Differences: roles, session lifetime ([ADR 0011](../adr/0011-cellar-sessions.md)), no guest accounts. Device-code CLI login and bearer tokens: [ADR 0027](../adr/0027-device-login-and-mcp.md) (KK-API-09). ADR [0006](../adr/0006-auth-copied-from-wedwise.md). Features [F02](features/F02-auth.md), [F03](features/F03-users.md), [F05](features/F05-account.md).
 
 ## KK-SEC-01 — No public sign-up
 
@@ -88,4 +88,4 @@ Authenticated GET. No public `/photos`. The client strips EXIF and downsizes to 
 | Sync conflict / lost update | LWW, toast. No silent drop of the queue. |
 | Open Food Facts supply | Names are hints; user can edit. No HTML from OFF rendered as markup. |
 
-CLI device-code login is a non-goal ([README](README.md#non-goals-v1)).
+Device-code CLI login is covered by KK-API-09 and [ADR 0027](../adr/0027-device-login-and-mcp.md). Bearer tokens are sessions with `kind = 'device'`, 24 h lifetime, stored as `sha256(token)`, revocable in Account.

@@ -58,6 +58,7 @@ type UserLookup interface {
 // database keeps its hash in Key.
 type Session struct {
 	ID         string    `json:"-"`
+	Kind       string    `json:"kind,omitempty"`
 	Key        string    `json:"id"`
 	UserID     string    `json:"-"`
 	UserAgent  string    `json:"userAgent"`
@@ -128,12 +129,12 @@ func (s *SessionStore) create(ctx context.Context, userID, userAgent string, sig
 	return session, nil
 }
 
-const sessionColumns = "id, user_id, user_agent, expires_at, created_at, last_seen_at"
+const sessionColumns = "id, user_id, user_agent, expires_at, created_at, last_seen_at, kind"
 
 func scanSession(row interface{ Scan(...any) error }) (Session, error) {
 	var session Session
 	var expires, created, seen string
-	err := row.Scan(&session.Key, &session.UserID, &session.UserAgent, &expires, &created, &seen)
+	err := row.Scan(&session.Key, &session.UserID, &session.UserAgent, &expires, &created, &seen, &session.Kind)
 	if err != nil {
 		return Session{}, err
 	}
@@ -154,7 +155,11 @@ func fmtTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 func parseTime(value string) (time.Time, error) { return time.Parse(time.RFC3339, value) }
 
 func (s *SessionStore) expired(session Session, now time.Time) bool {
-	return now.After(session.ExpiresAt) || now.After(session.LastSeenAt.Add(s.idle))
+	if now.After(session.ExpiresAt) {
+		return true
+	}
+	// Device sessions (ADR 0027) have a fixed lifetime and no idle timeout.
+	return session.Kind != DeviceKind && now.After(session.LastSeenAt.Add(s.idle))
 }
 
 // Get returns the live session of a cookie value and records activity.

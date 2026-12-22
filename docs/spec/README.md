@@ -27,7 +27,6 @@ One installation = one household. Several people share the same inventory. Each 
 
 - Multi-tenant / several households on one process
 - Public sign-up, OIDC, or an identity provider
-- CLI device-code login (`gh auth login --web` style)
 - Shopping lists, recipes, meal plans
 - Sharing a box with people outside the household
 - Native iOS/Android apps (PWA only)

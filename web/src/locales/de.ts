@@ -720,5 +720,13 @@ export const de = {
   'shopping.notHere': 'Dieser Barcode liegt nicht in dieser Box. Es wurde nichts verändert.',
   'shopping.changed': 'Der Artikel wurde zwischenzeitlich geändert. Bitte erneut prüfen.',
   'shopping.undoChanged': 'Rückgängig würde eine neuere Änderung überschreiben. Der Artikel wurde nicht verändert.',
-  'shopping.backToBox': 'Zurück zur Box',
+  'shopping.backToBox': 'Zurück zur Box',  'device.eyebrow': 'Gerät verbinden',
+  'device.title': 'Anmeldung am Gerät bestätigen',
+  'device.detail': 'Gib den Code aus dem Terminal ein. Bestätige nur, wenn du die Anmeldung gerade gestartet hast.',
+  'device.code': 'Code',
+  'device.approve': 'Anmeldung bestätigen',
+  'device.done': 'Bestätigt. Du kannst zum Terminal zurückkehren.',
+  'device.error.unknown': 'Dieser Code ist unbekannt, abgelaufen oder schon benutzt.',
+  'device.error.generic': 'Die Bestätigung hat nicht geklappt. Versuche es erneut.',
+
 }

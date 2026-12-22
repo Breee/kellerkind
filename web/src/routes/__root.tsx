@@ -22,7 +22,8 @@ import { Tour } from '@/components/tour/Tour'
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location, context }) => {
     const me = await getIdentity(context.queryClient)
-    const guestRoute = location.pathname === '/login' || location.pathname.startsWith('/setup/')
+    const guestRoute =
+      location.pathname === '/login' || location.pathname.startsWith('/setup/') || location.pathname === '/device'
     // Signed-out pages use the instance default from health, not the build-time one.
     const health = await api
       .get<{ default_locale?: string }>('/health')
@@ -52,7 +53,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootLayout() {
   const { me } = Route.useRouteContext()
   const match = useMatchRoute()
-  const guest = match({ to: '/login' }) || match({ to: '/setup/$token' })
+  const guest = match({ to: '/login' }) || match({ to: '/setup/$token' }) || match({ to: '/device' })
   if (guest) {
     return (
       <main className="min-h-svh">
