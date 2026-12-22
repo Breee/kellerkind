@@ -172,6 +172,40 @@ func (d *DeviceStore) HandleBegin(verificationURL string) http.HandlerFunc {
 	}
 }
 
+// Lookup returns the device name for a pending, unexpired user code so the
+// approval page can show what is being approved before the user confirms.
+func (d *DeviceStore) Lookup(ctx context.Context, code string) (string, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	var name, expires string
+	err := d.db.QueryRowContext(ctx,
+		`SELECT name, expires_at FROM device_requests WHERE user_code = ? AND user_id IS NULL`, code).
+		Scan(&name, &expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrDeviceUnknown
+	}
+	if err != nil {
+		return "", err
+	}
+	if exp, perr := parseTime(expires); perr != nil || d.now().After(exp) {
+		return "", ErrDeviceUnknown
+	}
+	return name, nil
+}
+
+// HandleLookup reports the device name for a user code (signed-in only).
+func (d *DeviceStore) HandleLookup(w http.ResponseWriter, r *http.Request) {
+	name, err := d.Lookup(r.Context(), r.URL.Query().Get("userCode"))
+	if errors.Is(err, ErrDeviceUnknown) {
+		httpx.NotFound(w, "This code is unknown or has expired.")
+		return
+	}
+	if err != nil {
+		httpx.Internal(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"name": name})
+}
+
 // HandleApprove binds a user code to the signed-in user (browser side).
 func (d *DeviceStore) HandleApprove(w http.ResponseWriter, r *http.Request) {
 	identity, ok := IdentityFrom(r.Context())

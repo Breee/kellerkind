@@ -728,5 +728,7 @@ export const de = {
   'device.done': 'Bestätigt. Du kannst zum Terminal zurückkehren.',
   'device.error.unknown': 'Dieser Code ist unbekannt, abgelaufen oder schon benutzt.',
   'device.error.generic': 'Die Bestätigung hat nicht geklappt. Versuche es erneut.',
+  'device.check': 'Code prüfen',
+  'device.confirm': 'Gerät: {name}. Nur bestätigen, wenn das dein Gerät ist.',
 
 }

@@ -157,3 +157,35 @@ func TestBearerDoesNotFallBackToCookie(t *testing.T) {
 		t.Fatalf("bad bearer fell back to cookie: %d", got.status)
 	}
 }
+
+// The CLI polls every 2 s for up to 10 min. The poll budget must cover that
+// (300 polls) without tripping the 10-per-15-min login limit.
+func TestDevicePollingSurvivesFullWindow(t *testing.T) {
+	h := newHarness(t, "admin", "")
+	begin := call(t, newClient(t), http.MethodPost, h.ts.URL+"/api/auth/device",
+		map[string]any{"name": "poller"}, nil)
+	deviceCode := begin.json["deviceCode"].(string)
+	client := newClient(t)
+	for i := 0; i < 300; i++ {
+		got := call(t, client, http.MethodPost, h.ts.URL+"/api/auth/device/token",
+			map[string]any{"deviceCode": deviceCode}, nil)
+		if got.status != http.StatusAccepted {
+			t.Fatalf("poll %d: %d %s", i, got.status, got.body)
+		}
+	}
+}
+
+func TestDeviceLookupShowsName(t *testing.T) {
+	h := newHarness(t, "admin", "")
+	browser := h.admin(t)
+	begin := call(t, newClient(t), http.MethodPost, h.ts.URL+"/api/auth/device",
+		map[string]any{"name": "julians-laptop"}, nil)
+	userCode := begin.json["userCode"].(string)
+	got := call(t, browser, http.MethodGet, h.ts.URL+"/api/auth/device?userCode="+userCode, nil, nil)
+	if got.status != 200 || got.json["name"] != "julians-laptop" {
+		t.Fatalf("lookup: %d %s", got.status, got.body)
+	}
+	if anon := call(t, newClient(t), http.MethodGet, h.ts.URL+"/api/auth/device?userCode="+userCode, nil, nil); anon.status != http.StatusUnauthorized {
+		t.Fatalf("anonymous lookup must be refused: %d", anon.status)
+	}
+}

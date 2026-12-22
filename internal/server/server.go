@@ -86,6 +86,9 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 	}
 
 	loginLimit := middleware.RateLimit(middleware.NewStoredLimiter(db, "login", 10, 15*time.Minute), cfg.TrustProxy)
+	// A device login is polled every 2 s for up to 10 min (300 polls), so polling
+	// gets its own budget instead of the 10-per-15-min login limit (ADR 0027).
+	devicePollLimit := middleware.RateLimit(middleware.NewStoredLimiter(db, "device-poll", 400, 10*time.Minute), cfg.TrustProxy)
 	spa, err := spaHandler()
 	if err != nil {
 		return nil, err
@@ -143,7 +146,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 		api.With(loginLimit).Post("/passkey/begin", passkeyHandler.HandleLoginBegin)
 		api.With(loginLimit).Post("/passkey", passkeyHandler.HandleLoginFinish)
 		api.With(loginLimit).Post("/auth/device", deviceStore.HandleBegin(cfg.BaseURL+"/device"))
-		api.With(loginLimit).Post("/auth/device/token", deviceStore.HandleToken)
+		api.With(devicePollLimit).Post("/auth/device/token", deviceStore.HandleToken)
 
 		api.Group(func(protected chi.Router) {
 			protected.Use(authService.RequireAuth)
@@ -167,6 +170,7 @@ func New(cfg configuration.Config, db *sql.DB) (*Server, error) {
 			protected.Get("/photos/{sha256}", inventoryHandler.HandleGetPhoto)
 			protected.Get("/lookup/barcode/{code}", lookupHandler.HandleLookup)
 			protected.Post("/codes/batch", inventoryHandler.HandleCodesBatch)
+			protected.Get("/auth/device", deviceStore.HandleLookup)
 			protected.Post("/auth/device/approve", deviceStore.HandleApprove)
 			protected.Delete("/auth/device/token", authService.HandleRevoke)
 			protected.Post("/mcp", mcpServer.ServeHTTP)

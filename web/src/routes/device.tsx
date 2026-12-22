@@ -17,6 +17,21 @@ function DeviceScreen() {
   const t = useT()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
+  const [checked, setChecked] = useState<string | null>(null)
+  const lookup = useMutation({
+    mutationFn: (userCode: string) =>
+      api.get<{ name: string }>(`/auth/device?userCode=${encodeURIComponent(userCode)}`),
+    onSuccess: (data, userCode) => {
+      setError('')
+      setChecked(userCode)
+      setDeviceName(data.name)
+    },
+    onError: () => {
+      setChecked(null)
+      setError(t('device.error.unknown'))
+    },
+  })
+  const [deviceName, setDeviceName] = useState('')
   const approve = useMutation({
     mutationFn: (userCode: string) => api.post<void>('/auth/device/approve', { userCode }),
     onSuccess: () => setError(''),
@@ -31,7 +46,12 @@ function DeviceScreen() {
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault()
-          approve.mutate(code.trim())
+          const value = code.trim()
+          if (checked !== value) {
+            lookup.mutate(value)
+            return
+          }
+          approve.mutate(value)
         }}
       >
         <Label htmlFor="device-code">{t('device.code')}</Label>
@@ -44,10 +64,15 @@ function DeviceScreen() {
           onChange={(event) => setCode(event.target.value)}
           required
         />
+        {checked && deviceName && (
+          <p role="status" className="text-sm">
+            {t('device.confirm', { name: deviceName })}
+          </p>
+        )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {approve.isSuccess && <p role="status" className="text-sm">{t('device.done')}</p>}
-        <Button type="submit" disabled={approve.isPending || code.trim() === ''}>
-          {t('device.approve')}
+        <Button type="submit" disabled={approve.isPending || lookup.isPending || code.trim() === ''}>
+          {checked === code.trim() ? t('device.approve') : t('device.check')}
         </Button>
       </form>
     </AuthShell>

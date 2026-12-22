@@ -741,4 +741,6 @@ export const en = {
   'device.done': 'Approved. You can return to the terminal.',
   'device.error.unknown': 'This code is unknown, expired or already used.',
   'device.error.generic': 'Approval failed. Please try again.',
+  'device.check': 'Check code',
+  'device.confirm': 'Device: {name}. Approve only if this is your device.',
 } satisfies typeof de

@@ -392,6 +392,24 @@ paths:
                   verificationUrl: { type: string }
                   interval: { type: integer, description: Seconds between polls. }
                   expiresIn: { type: integer }
+    get:
+      summary: Show the device name for a pending user code
+      parameters:
+        - name: userCode
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The name the CLI sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Unknown or expired code. }
   /api/auth/device/approve:
     post:
       summary: Approve a device login with the user code
