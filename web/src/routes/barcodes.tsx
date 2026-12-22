@@ -72,7 +72,7 @@ function BarcodesScreen() {
   }
 
   return (
-    <section className="px-5 pb-28 pt-6">
+    <section className="page-wide px-5 pb-28 pt-6">
       <div className="mb-6">
         <p className="eyebrow mb-2">{t('barcode.listEyebrow')}</p>
         <h1 className="display-title">{t('barcode.listTitle')}<span className="text-primary">.</span></h1>
