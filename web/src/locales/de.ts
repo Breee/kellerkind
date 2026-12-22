@@ -205,6 +205,8 @@ export const de = {
   'route.settings.title': 'Einstellungen',
   'scan.tabBoxes': 'Boxen',
   'scan.tabBarcodes': 'Barcodes',
+  'scan.nameNoItems': 'Noch kein Artikel mit diesem Barcode',
+  'scan.nameSaved': 'Name gespeichert',
   'nav.barcodes': 'Barcodes',
   'barcode.listEyebrow': 'Barcodes',
   'barcode.listTitle': 'Barcodes',

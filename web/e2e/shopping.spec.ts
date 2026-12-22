@@ -411,3 +411,20 @@ test('Scannen has Boxes and Barcodes tabs; the Barcodes tab looks up a product',
   await page.getByTestId('scan-barcode-again').click()
   await expect(page.getByTestId('scan-barcode-result')).toHaveCount(0)
 })
+
+test('a scanned barcode can be named right away on the Barcodes tab', async ({ page }) => {
+  const code = '4000000000055'
+  await createBox(page, 'ScanNameBox')
+  await addBarcodeItem(page, 'Platzhalter', code)
+  await page.goto('/scan?tab=barcodes')
+  const panel = page.getByRole('tabpanel')
+  await panel.getByRole('button', { name: 'Code eingeben', exact: true }).click()
+  await panel.getByLabel('Code eingeben', { exact: true }).fill(code)
+  await panel.getByRole('button', { name: 'Öffnen', exact: true }).click()
+  await expect(page.getByTestId('scan-barcode-result')).toBeVisible()
+  await page.getByTestId('scan-name').fill('Schnell Name')
+  await page.getByTestId('scan-name-save').click()
+  await expect(page.getByTestId('scan-name-save')).toHaveText('Name gespeichert')
+  await page.goto('/barcodes')
+  await expect(page.getByTestId('barcode-row').filter({ hasText: code }).getByTestId('barcode-name')).toHaveValue('Schnell Name')
+})

@@ -6,6 +6,11 @@ import { ScanReviewInfo, useScannedProduct } from '@/components/ScanReviewInfo'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { saveBarcodeName } from '@/lib/autoname'
+import { knownProduct } from '@/lib/itemtypes'
+import { useReplicaList } from '@/replica/hooks'
+import type { ItemRow } from '@/replica/types'
 
 type ScanTab = 'boxes' | 'barcodes'
 
@@ -56,10 +61,27 @@ function BarcodeScan() {
 function BarcodeResult({ barcode, onAgain }: { barcode: string; onAgain: () => void }) {
   const t = useT()
   const product = useScannedProduct(barcode)
+  const items = useReplicaList<ItemRow>('item', false)
+  const rows = items.filter((item) => item.barcode === barcode && !item.deleted_at)
+  const current = knownProduct(items, barcode)
+  const [draft, setDraft] = useState(current ?? '')
+  const [saved, setSaved] = useState(false)
   return (
     <Card className="p-4" data-testid="scan-barcode-result">
       <p className="font-mono text-[12px] text-muted-foreground" data-testid="scan-barcode-code">{barcode}</p>
       <ScanReviewInfo barcode={barcode} product={product} />
+      <form className="mt-4 flex flex-col gap-2" onSubmit={(event) => {
+        event.preventDefault()
+        void saveBarcodeName(rows, current, draft).then(() => setSaved(true))
+      }}>
+        <label className="text-[11px] font-semibold text-muted-foreground" htmlFor="scan-name">{t('barcode.colOverride')}</label>
+        <Input id="scan-name" value={draft} maxLength={80} disabled={rows.length === 0}
+          placeholder={rows.length === 0 ? t('scan.nameNoItems') : t('barcode.needsName')}
+          onChange={(event) => { setDraft(event.target.value); setSaved(false) }} data-testid="scan-name" />
+        <Button type="submit" disabled={rows.length === 0 || !draft.trim() || draft.trim() === current} data-testid="scan-name-save">
+          {saved ? t('scan.nameSaved') : t('barcode.repairSave')}
+        </Button>
+      </form>
       <Button className="mt-4 w-full" onClick={onAgain} data-testid="scan-barcode-again">{t('scan.again')}</Button>
     </Card>
   )

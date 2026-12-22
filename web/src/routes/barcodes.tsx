@@ -3,9 +3,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useT } from '@/lib/i18n'
 import { useOnline } from '@/lib/online'
 import { knownProduct } from '@/lib/itemtypes'
-import { syncBarcode, useNameLookup } from '@/lib/autoname'
+import { saveBarcodeName, syncBarcode, useNameLookup } from '@/lib/autoname'
 import { barcodePresence } from '@/lib/scan-review'
-import { writeEntity } from '@/replica/db'
 import { useReplicaList } from '@/replica/hooks'
 import type { BoxRow, CodeRow, ItemRow, LocationRow } from '@/replica/types'
 import { Badge } from '@/components/ui/badge'
@@ -66,17 +65,7 @@ function BarcodesScreen() {
     return !q || group.barcode.toLowerCase().includes(q) || (group.name ?? '').toLowerCase().includes(q)
   })
 
-  // Saving a name writes it to every live item with this barcode, through ordinary offline mutations.
-  async function saveName(rows: ItemRow[], current: string | null, value: string) {
-    const name = value.trim()
-    if (!name || name === current) return
-    for (const item of rows) {
-      // F14-11: only placeholders (name = barcode) and the shared remembered name follow the override.
-      if (item.deleted_at || item.name === name) continue
-      if (item.name !== item.barcode && item.name !== current) continue
-      await writeEntity('item', { name }, item.id)
-    }
-  }
+  const saveName = saveBarcodeName
 
   return (
     <section className="page-wide px-5 pb-28 pt-6">

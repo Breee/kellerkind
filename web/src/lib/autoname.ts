@@ -149,3 +149,14 @@ export function useAutoNames(): void {
     return () => clearInterval(timer)
   }, [online, items])
 }
+
+// F14-11: a household name override writes only placeholders and the shared remembered name.
+export async function saveBarcodeName(rows: ItemRow[], current: string | null, value: string): Promise<void> {
+  const name = value.trim()
+  if (!name || name === current) return
+  for (const item of rows) {
+    if (item.deleted_at || item.name === name) continue
+    if (item.name !== item.barcode && item.name !== current) continue
+    await writeEntity('item', { name }, item.id)
+  }
+}
