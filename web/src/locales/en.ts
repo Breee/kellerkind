@@ -205,6 +205,8 @@ export const en = {
   'account.offline': 'You need to be online and signed in to change this.',
   'account.unknown': 'Unknown device',
   'route.settings.title': 'Settings',
+  'scan.tabBoxes': 'Boxes',
+  'scan.tabBarcodes': 'Barcodes',
   'nav.barcodes': 'Barcodes',
   'barcode.listEyebrow': 'Barcodes',
   'barcode.listTitle': 'Barcodes',

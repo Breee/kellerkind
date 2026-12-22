@@ -203,6 +203,8 @@ export const de = {
   'account.offline': 'Zum Ändern musst du online und angemeldet sein.',
   'account.unknown': 'Unbekanntes Gerät',
   'route.settings.title': 'Einstellungen',
+  'scan.tabBoxes': 'Boxen',
+  'scan.tabBarcodes': 'Barcodes',
   'nav.barcodes': 'Barcodes',
   'barcode.listEyebrow': 'Barcodes',
   'barcode.listTitle': 'Barcodes',

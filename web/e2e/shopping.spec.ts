@@ -396,3 +396,18 @@ test('the Barcodes sync button fetches the external name and shows it', async ({
   expect(calls).toBeGreaterThan(0)
   await expect(row.getByTestId('barcode-name')).toHaveValue('Eigener Saft')
 })
+
+test('Scannen has Boxes and Barcodes tabs; the Barcodes tab looks up a product', async ({ page }) => {
+  await page.route('**/api/lookup/barcode/4000000000031', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ barcode: '4000000000031', product_name: 'Tab Produkt', brand: 'B', quantity: '1' }) }))
+  await page.goto('/scan')
+  await expect(page.getByTestId('scan-tab-boxes')).toHaveAttribute('data-state', 'active')
+  await page.getByTestId('scan-tab-barcodes').click()
+  await expect(page).toHaveURL(/tab=barcodes/)
+  const panel = page.getByRole('tabpanel')
+  await panel.getByRole('button', { name: 'Code eingeben', exact: true }).click()
+  await panel.getByLabel('Code eingeben', { exact: true }).fill('4000000000031')
+  await panel.getByRole('button', { name: 'Öffnen', exact: true }).click()
+  await expect(page.getByTestId('database-name')).toHaveText('Tab Produkt')
+  await page.getByTestId('scan-barcode-again').click()
+  await expect(page.getByTestId('scan-barcode-result')).toHaveCount(0)
+})
