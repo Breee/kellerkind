@@ -378,3 +378,21 @@ test('the Barcodes table groups codes, overrides placeholder names offline and k
   await page.getByTestId('filter-needs').click()
   await expect(page.getByTestId('barcode-row').filter({ hasText: code })).toHaveCount(0)
 })
+
+test('the Barcodes sync button fetches the external name and shows it', async ({ page }) => {
+  const code = '4000000000024'
+  await createBox(page, 'SyncBox')
+  await addBarcodeItem(page, 'Eigener Saft', code)
+  let calls = 0
+  await page.route(`**/api/lookup/barcode/${code}`, (route) => {
+    calls++
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ barcode: code, product_name: 'Apfelsaft Extern', brand: 'B', quantity: '1 l' }) })
+  })
+  await page.goto('/barcodes')
+  const row = page.getByTestId('barcode-row').filter({ hasText: code })
+  await row.getByTestId('barcode-sync').click()
+  await expect(row).toContainText('Apfelsaft Extern')
+  await expect(row.getByTestId('barcode-external')).toHaveText(/./)
+  expect(calls).toBeGreaterThan(0)
+  await expect(row.getByTestId('barcode-name')).toHaveValue('Eigener Saft')
+})

@@ -109,24 +109,34 @@ export async function resolveNames(items: ItemRow[]): Promise<void> {
 }
 
 // Explicit per-barcode retry (#91): one lookup, outcome remembered like the automatic path.
-export async function syncBarcode(items: ItemRow[], barcode: string): Promise<void> {
-  const known = knownProduct(items, barcode)
-  if (known) {
-    for (const item of items) {
-      if (item.barcode === barcode && !item.deleted_at && namePending(item)) {
-        await writeEntity('item', { name: known, product_name: known }, item.id)
-      }
-    }
-    return
-  }
+// Always asks the external database; stores its name as product_name on every
+// occurrence and names only placeholder rows, so user-entered names are kept.
+export async function syncBarcode(items: ItemRow[], barcode: string): Promise<NameLookup['state'] | 'found'> {
   try {
     const product = await lookupBarcode(barcode)
-    for (const item of items) {
-      if (item.barcode === barcode && !item.deleted_at) await applyLookup(item, product)
+    const name = [...product.product_name.trim()].slice(0, 80).join('')
+    if (!name) {
+      await remember(barcode, { state: 'not_found', at: Date.now() })
+      return 'not_found'
     }
+    for (const item of items) {
+      if (item.barcode !== barcode || item.deleted_at) continue
+      const current = await getRow<ItemRow>('item', item.id)
+      if (!current || current.deleted_at) continue
+      const patch: Partial<ItemRow> = {}
+      if (current.product_name !== name) patch.product_name = name
+      if (namePending(current)) patch.name = name
+      if (Object.keys(patch).length) await writeEntity('item', patch, item.id)
+    }
+    await (await dbPromise).delete('meta', key(barcode))
+    cache.set(barcode, null)
+    notify()
+    return 'found'
   } catch (cause) {
     const notFound = cause instanceof LookupError && cause.code === 'not_found'
-    await remember(barcode, { state: notFound ? 'not_found' : 'unavailable', at: Date.now() })
+    const state = notFound ? 'not_found' : 'unavailable'
+    await remember(barcode, { state, at: Date.now() })
+    return state
   }
 }
 

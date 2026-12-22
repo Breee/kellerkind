@@ -39,6 +39,13 @@ function BarcodesScreen() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const online = useOnline()
+  const [syncing, setSyncing] = useState<Set<string>>(new Set())
+  async function sync(barcode: string) {
+    setSyncing((prev) => new Set(prev).add(barcode))
+    try { await syncBarcode(items, barcode) } finally {
+      setSyncing((prev) => { const next = new Set(prev); next.delete(barcode); return next })
+    }
+  }
 
   const groups = useMemo(() => {
     const byCode = new Map<string, ItemRow[]>()
@@ -138,8 +145,8 @@ function BarcodesScreen() {
                       </div>
                     </TableCell>
                     <TableCell className="px-2 py-3 text-right">
-                      <button type="button" aria-label={t('barcode.sync')} title={t('barcode.sync')} disabled={!online} onClick={() => void syncBarcode(items, group.barcode)} data-testid="barcode-sync" className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[.06] hover:text-primary disabled:opacity-40">
-                        <RefreshCw className="size-4" aria-hidden />
+                      <button type="button" aria-label={t('barcode.sync')} title={t('barcode.sync')} disabled={!online || syncing.has(group.barcode)} aria-busy={syncing.has(group.barcode)} onClick={() => void sync(group.barcode)} data-testid="barcode-sync" className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-white/[.06] hover:text-primary disabled:opacity-40">
+                        <RefreshCw className={syncing.has(group.barcode) ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
                       </button>
                     </TableCell>
                   </TableRow>
