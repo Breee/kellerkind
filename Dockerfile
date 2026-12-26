@@ -8,7 +8,7 @@ COPY web/ ./
 ARG VERSION=dev
 RUN VITE_APP_VERSION="$VERSION" npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS backend
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS backend
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
